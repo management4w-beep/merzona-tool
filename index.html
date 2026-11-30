@@ -3064,8 +3064,17 @@ function onItemTextInput(inputEl, allowFuzzy){
   // هلق بعد ما يوقف كتابة: القديم بينشال (إذا ما عاد مستعمل) والاسم الجديد بينضاف.
   else if(tr) tr.__mzCustomT = setTimeout(() => mzApplyCustomItemName(tr, val), 700);
 }
+// قبل أي حفظ/طباعة: الأسماء يلي لسا عم تستنى (المستخدم وقف كتابة من أقل من 700ms) بتنطبق فوراً
+function mzFlushCustomItemNames(){
+  document.querySelectorAll('#qty-rows tr').forEach(tr => {
+    if(!tr.__mzCustomT) return;
+    clearTimeout(tr.__mzCustomT); tr.__mzCustomT = null;
+    const inp = tr.querySelector('.item-input'); if(inp) mzApplyCustomItemName(tr, inp.value.trim());
+  });
+}
 const mzNameKey = (x) => String(x || '').toLowerCase().replace(/[\s\u00a0]+/g, ' ').trim();
 function mzApplyCustomItemName(tr, val){
+  if(tr) tr.__mzCustomT = null;
   if(!tr || !tr.isConnected) return;
   const inp = tr.querySelector('.item-input');
   if(inp && inp.value.trim() !== val) return; // انكتب شي تاني بعدين
@@ -4773,6 +4782,7 @@ function toggleQuoteSection(sectionBodyId, show){
 }
 
 function captureFullQuotationData(){
+  try{ mzFlushCustomItemNames(); }catch(e){}
   // مهم: خانات input/textarea بتحدّث قيمتها (property) وقت الكتابة، بس الـattribute/النص جوا الوسم
   // ما بيتحدّث تلقائيًا - فلازم "نخبز" القيمة الحالية بالattribute/النص قبل ما نقرأ innerHTML،
   // وإلا رح نلتقط القيمة الأصلية القديمة بس مش يلي كتبها المستخدم فعليًا (نفس خطوة buildBakedHtmlSnapshot).
@@ -7715,6 +7725,7 @@ function restoreSelectsAfterPdfCapture(){
 
 // 📤 2026-11-10: بصمة محتوى العرض (بدون أوقات الحفظ) - زر "أرسل للزبون" ما بيعيد الحفظ إذا ما تغيّر شي من آخر حفظ ناجح
 function mzQuoteSig(){
+  try{ mzFlushCustomItemNames(); }catch(e){}
   // 🔧 2026-11-10: من القيم نفسها (مش من HTML الصفوف - هاد بيتغيّر بس من ارتفاعات الخانات وقت الطباعة)
   try{
     const parts = [];
