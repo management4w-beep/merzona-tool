@@ -151,7 +151,7 @@
   }
 
   /* ---------- 5) قراءة كائن ---------- */
-  const T_TEXT = 1, T_ATTRIB = 2, T_ATTDEF = 3, T_INSERT = 7, T_MINSERT = 8, T_MTEXT = 44, T_BLOCK_HEADER = 49;
+  const T_TEXT = 1, T_ATTRIB = 2, T_ATTDEF = 3, T_INSERT = 7, T_MINSERT = 8, T_MTEXT = 44, T_BLOCK_HEADER = 49, T_DIM_LINEAR = 21, T_DIM_ALIGNED = 22;
   function absRef(h, base) {
     switch (h.code) { case 6: return base + 1; case 8: return base - 1; case 0xA: return base + h.v; case 0xC: return base - h.v; default: return h.v; }
   }
@@ -173,7 +173,7 @@
     if (size <= 0 || start + size > buf.length) return null;
     const r = new Bits(buf, start, size, ver);
     const type = ver >= R2010 ? r.BOT() : r.BS();
-    const want = type === T_TEXT || type === T_ATTRIB || type === T_INSERT || type === T_MINSERT || type === T_MTEXT || type === T_BLOCK_HEADER;
+    const want = type === T_TEXT || type === T_ATTRIB || type === T_INSERT || type === T_MINSERT || type === T_MTEXT || type === T_BLOCK_HEADER || type === T_DIM_LINEAR || type === T_DIM_ALIGNED;
     if (!want) return { type };
     let bitsize;
     if (ver >= R2010) bitsize = size * 8 - hs; else bitsize = r.RL();
@@ -250,6 +250,20 @@
       const ins = r.BD3(); r.BD3(); r.BD3(); r.BD(); if (ver >= R2007) r.BD();
       o.h = r.BD(); r.BS(); r.BS(); r.BD(); r.BD();
       o.text = T(S); o.mtext = true; o.x = ins[0]; o.y = ins[1];
+    } else if (type === T_DIM_LINEAR || type === T_DIM_ALIGNED) {
+      // 📏 2026-11-30: خطوط الأبعاد (Linear / Aligned) - القيمة المقاسة + النص إذا انكتب بإيد
+      if (ver >= R2010) r.RC();
+      r.BD3(); const mid = r.RD2(); r.BD(); r.RC();
+      o.dimText = T(S); r.BD(); r.BD(); r.BD3(); r.BD();
+      let meas = NaN;
+      if (ver >= R2000) { r.BS(); r.BS(); r.BD(); meas = r.BD(); }
+      if (ver >= R2007) { r.B(); r.B(); r.B(); }
+      r.RD2();
+      const p13 = r.BD3(), p14 = r.BD3(); r.BD3(); r.BD();
+      let calc;
+      if (type === T_DIM_LINEAR) { const rot = r.BD(); calc = Math.abs((p14[0] - p13[0]) * Math.cos(rot) + (p14[1] - p13[1]) * Math.sin(rot)); }
+      else calc = Math.hypot(p14[0] - p13[0], p14[1] - p13[1]);
+      o.dim = true; o.value = isFinite(meas) && meas > 0 ? meas : calc; o.x = mid[0]; o.y = mid[1];
     } else if (type === T_INSERT || type === T_MINSERT) {
       const ins = r.BD3(); let sx = 1, sy = 1;
       if (ver >= R2000) {
@@ -325,7 +339,7 @@
       try { o = parseObject(objs, off, ver, T); } catch (e) { bad++; continue; }
       if (!o || o.handle === undefined) continue;
       if (o.type === T_BLOCK_HEADER) blocksByHandle.set(o.handle, { name: (/^\*[A-Za-z]$/.test(o.name || '') ? o.name + o.handle.toString(16).toUpperCase() : o.name || ''), bx: o.base ? o.base[0] : 0, by: o.base ? o.base[1] : 0, items: [] });
-      else if (o.type !== undefined && (o.text !== undefined || o.block !== undefined)) ents.push(o);
+      else if (o.type !== undefined && (o.text !== undefined || o.block !== undefined || o.dim)) ents.push(o);
       if (opts.onProgress && n % 5000 === 0) opts.onProgress(n, map.size);
     }
     // ترتيب الكيانات حسب مالكها
@@ -337,6 +351,7 @@
       let item;
       if (e.type === T_INSERT || e.type === T_MINSERT) { item = { kind: 'insert', name: nameOf(e.block) || '', x: e.x, y: e.y, sx: e.sx, sy: e.sy, rot: (e.rot || 0) * 180 / Math.PI, layer: '', attribs: [] }; e.item = item; doc.stats.inserts++; }
       else if (e.type === T_ATTRIB) continue;
+      else if (e.dim) { item = { kind: 'dim', value: e.value, text: e.dimText || '', x: e.x, y: e.y, layer: '' }; doc.stats.dims = (doc.stats.dims || 0) + 1; }
       else { item = { kind: 'text', x: e.x, y: e.y, h: e.h || 0, raw: e.text || '', mtext: !!e.mtext, layer: '' }; doc.stats.texts++; }
       const ob = e.entmode === 0 ? blocksByHandle.get(e.owner) : null;
       if (ob) ob.items.push(item);
