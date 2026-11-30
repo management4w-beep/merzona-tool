@@ -1217,6 +1217,37 @@ async def t_print_hides_toasts(p, b, port):
     check(not errs, 'بلا أخطاء ' + str(errs[:2]))
     await ctx.close()
 
+async def t_note_pdf_import(p, b, port):
+    """📄 حمدي: "بدي النوت يكون فيها زر استيراد من ملف بي دي اف بكون فيها صورة وفيها مقاسات" """
+    print('• النوت: استيراد من PDF (صورة + مقاسات)')
+    ctx = await new_ctx(p, b, mobile=True); FX = os.path.join(os.path.dirname(__file__), 'fixtures')
+    async def sv(route):
+        u = route.request.url.split('?')[0]
+        J = lambda o, st=200: route.fulfill(status=st, content_type='application/json', body=json.dumps(o, ensure_ascii=False))
+        if u.endswith('/quote-items'): return await J({'items': [{'en': 'Hinged Window', 'ar': 'شباك مفصلي'}]})
+        if u.endswith('/survey/ai-photo'): return await J({'kind': 'photo', 'openings': [{'type': 'شباك سحاب', 'where': 'الصالون', 'w': 2400, 'h': 1600, 'qty': 1}]})
+        if u.endswith('/survey/status'): return await J({'voice': True, 'ai': True})
+        return await J({'status': 'approved'} if '/access/status' in u else {'ok': True})
+    await ctx.route(SRV + '/**', sv)
+    await ctx.route('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/**', lambda r: r.fulfill(status=200, content_type='application/javascript', body=open(os.path.join(FX, 'pdfjs', 'pdf.worker.min.js' if 'worker' in r.request.url else 'pdf.min.js'), 'rb').read()))
+    pg = await ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200])); pg.on('dialog', lambda d: asyncio.ensure_future(d.accept()))
+    await pg.goto(f'http://127.0.0.1:{port}/survey.html'); await pg.wait_for_timeout(2000)
+    await pg.click('#svNew'); await pg.wait_for_timeout(400)
+    check(await pg.is_visible('#svPdfBtn'), 'زر «📄 استيراد PDF» موجود بالنوت')
+    await pg.set_input_files('#svPdfFile', os.path.join(FX, 'note-import.pdf'))
+    for _ in range(60):
+        await pg.wait_for_timeout(300)
+        if await pg.locator('#svPdfUse').count(): break
+    found = await pg.evaluate("Array.prototype.slice.call(document.querySelectorAll('[data-pdf]')).map(function(c){ return c.closest('label').innerText.replace(/\\s+/g, ' '); })")
+    check(len(found) == 4 and '1200 × 1500' in found[0] and '×2' in found[0] and '900 × 2100' in found[1] and '600 × 800' in found[2] and '2400 × 1600' in found[3], 'لقى المقاسات من نص الصفحة (وحوّل السم) + قرا صفحة الصورة بالذكاء الاصطناعي ' + str(found))
+    await pg.click('#svPdfUse'); await pg.wait_for_timeout(500)
+    ops = await pg.evaluate("SV._state.cur.openings.map(function(o){ return [o.w, o.h, o.qty, (o.photo || '').slice(0, 15), /صفحة/.test(o.note)]; })")
+    check(len(ops) == 4 and ops[0][:3] == [1200, 1500, 2] and ops[2][:2] == [600, 800] and ops[3][:2] == [2400, 1600] and all(o[3].startswith('data:image/jpeg') and o[4] for o in ops), 'انضافت 4 فتحات بصور صفحاتها ومقاساتها ' + str([o[:3] for o in ops]))
+    check(await pg.locator('.op-photo img').count() == 4, 'الصور ظاهرة بالبطاقات')
+    check(await pg.evaluate("JSON.stringify(SV._dimsFromText('شباك 120 على 150 سم عدد 3 · باب 1.2 x 2.4'))") == '[{"w":1200,"h":1500,"qty":3,"unitGuess":"","ctx":"شباك"},{"w":1200,"h":2400,"qty":1,"unitGuess":"m","ctx":"· باب"}]', 'قراءة المقاسات بالعربي والسم والمتر')
+    check(not errs, 'بلا أخطاء ' + str(errs[:2]))
+    await ctx.close()
+
 async def t_handrail_template(p, b, port):
     """📐 عرض 260010: مسقط هاندريل مشروع قديم كان يطلع ببند الهاندريل بعرض سعر جديد (قالب البند)"""
     print('• الهاندريل: قالب البند ما بينقل مسقط مشروع تاني')
@@ -3692,7 +3723,7 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch()
         only = sys.argv[sys.argv.index('--only') + 1].split(',') if '--only' in sys.argv else None
-        for fn, args in [(t_types_and_roundtrip, ()), (t_old_misguessed, ()), (t_handrail_plan, ()), (t_handrail_template, ()), (t_print_hides_toasts, ()), (t_plan_any_item, ()), (t_wd_header_toggle, ()), (t_shower_mount, ()), (t_design_partial_ref, ()), (t_handrail_draw, (False,)), (t_handrail_draw, (True,)), (t_edit_panel, (False,)), (t_edit_panel, (True,)), (t_catalog, ()), (t_drive_proxy, ()),
+        for fn, args in [(t_types_and_roundtrip, ()), (t_old_misguessed, ()), (t_handrail_plan, ()), (t_handrail_template, ()), (t_note_pdf_import, ()), (t_print_hides_toasts, ()), (t_plan_any_item, ()), (t_wd_header_toggle, ()), (t_shower_mount, ()), (t_design_partial_ref, ()), (t_handrail_draw, (False,)), (t_handrail_draw, (True,)), (t_edit_panel, (False,)), (t_edit_panel, (True,)), (t_catalog, ()), (t_drive_proxy, ()),
                          (t_share_pdf, ()), (t_cad_import, ()), (t_quotes_server, ()), (t_company, ()), (t_fx_bar, ()), (t_acct_ai, ()), (t_acct_en, ()), (t_dash_en, ()), (t_auth_headers, ()), (t_payroll_auto, ()), (t_warranty_template, ()), (t_hr3d_toolbar, ()), (t_print_titles, ()), (t_dash_accountant, ()), (t_quote_status, ()), (t_tickets, ()), (t_sliding_ids, ()), (t_view_version, ()), (t_shower_wall, ()), (t_camera_quad, ()), (t_real3d, ()), (t_real3d_pergola, ()), (t_pergola_posts, ()), (t_hr_sizes_steppers, ()), (t_survey, ()), (t_cutplan, ()), (t_install_checklist, ()), (t_techcat, ()), (t_catalog_manage, ()), (t_techcat_video_edit, ()), (t_back_button, ()), (t_design_new_item_confirm, ()), (t_mobile_delete_item, ()), (t_refresh_restore, ()), (t_items_sync, ()), (t_proc_products, ()), (t_collections, ()), (t_acct_statement_wa, ()), (t_acct_syp_invoice, ()), (t_owner_stale_session, ()), (t_dash_seed_load, ()), (t_users_columns, ()), (t_save_speed, ()), (t_fast_save, ()), (t_fast_save_real_pdf, ()), (t_wa_quote_draft, ()), (t_wa_pdf, ()), (t_price_sync, ()), (t_sufiya_site, (tmp,))]:
             if only and fn.__name__ not in only: continue
             await fn(p, b, port, *args)

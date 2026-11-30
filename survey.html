@@ -558,12 +558,14 @@ label.f input:focus,label.f select:focus,label.f textarea:focus{outline:2px soli
       <button class="btn ghost" onclick="SV.addOpening()">➕ فتحة</button>
       <button class="btn ghost" onclick="SV.pickPhoto(null)">📷 صورة</button>
       <button class="btn ghost" onclick="SV.aiPhoto()">🤖 اقرا صورة/مخطط</button>
+      <button class="btn ghost" id="svPdfBtn" onclick="SV.pdfImport()">📄 استيراد PDF</button>
       <button class="btn" onclick="SV.toQuote()">📄 حوّل لعرض سعر</button>
     </div>
   </div>
 </div>
 <input type="file" id="svFile" accept="image/*" capture="environment" style="display:none" onchange="SV.photoPicked(this)">
 <input type="file" id="svAiFile" accept="image/*,application/pdf" style="display:none" onchange="SV.aiPicked(this)">
+<input type="file" id="svPdfFile" accept="application/pdf,.pdf" style="display:none" onchange="SV.pdfPicked(this)">
 <div class="toast" id="svToast"></div>
 <div class="modal" id="svModal" onclick="if(event.target===this)SV.closeModal()"><div class="box" id="svModalBox"></div></div>
 <datalist id="svRooms"></datalist>
@@ -900,6 +902,99 @@ SV.aiPicked = function(inp){
     h += '<div class="row" style="margin-top:10px"><button class="btn" onclick="SV.aiUse()">✓ ضيفهن للنوت</button><button class="btn ghost" onclick="SV.closeModal()">إلغاء</button></div>';
     modal(h);
   }).catch(function(){ modal('<h3>⚠️ ما في اتصال بالسيرفر</h3><button class="btn" onclick="SV.closeModal()">تمام</button>'); });
+};
+// ---------- 📄 استيراد من PDF (2026-11-30 - حمدي: "بدي النوت يكون فيها زر استيراد من ملف بي دي اف بكون فيها صورة وفيها مقاسات") ----------
+// كل صفحة بتصير صورة بالنوت. المقاسات: أول شي من نص الـPDF نفسه (1200×2400 / W1200 H2400 / 120 x 240 سم)، وإذا الصفحة
+// صورة بلا نص (سكان) والنت موجود، منقراها بالذكاء الاصطناعي متل «اقرا صورة/مخطط». بتطلع قائمة بتنقّي منها قبل ما تنضاف.
+var PDFJS_URL = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js', PDFJS_WORKER = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+function loadPdfJs(){
+  if(window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+  return new Promise(function(res, rej){ var sc = document.createElement('script'); sc.src = PDFJS_URL; sc.onload = function(){ if(window.pdfjsLib){ try{ pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER; }catch(e){} res(window.pdfjsLib); } else rej(new Error('pdfjs')); }; sc.onerror = function(){ rej(new Error('pdfjs')); }; document.head.appendChild(sc); });
+}
+// مقاسات من نص: بترجع [{w,h,qty,unitGuess,ctx}] بالملم
+function dimsFromText(t){
+  t = String(t || '').replace(/[٠-٩]/g, function(d){ return '٠١٢٣٤٥٦٧٨٩'.indexOf(d); }).replace(/٫/g, '.').replace(/\s+/g, ' ');
+  var out = [], seen = {};
+  function mm(v, unit){ v = parseFloat(String(v).replace(',', '.')); if(!Number.isFinite(v) || v <= 0) return null;
+    if(/^m$|متر/.test(unit || '')) return Math.round(v * 1000); if(/cm|سم|سانت/.test(unit || '')) return Math.round(v * 10); return v; }
+  function push(w, h, unit, ctx, qty, pos){
+    w = mm(w, unit); h = mm(h, unit); if(!w || !h) return;
+    var g = '';
+    if(!unit){ if(w < 10 && h < 10 && (w % 1 || h % 1)){ w *= 1000; h *= 1000; g = 'm'; } else if(w <= 400 && h <= 400){ w *= 10; h *= 10; g = 'cm'; } }
+    w = Math.round(w); h = Math.round(h);
+    if(w < 150 || h < 150 || w > 20000 || h > 20000) return;
+    var k = w + 'x' + h; if(seen[k]){ seen[k].qty += (qty || 1); return; }
+    seen[k] = { w: w, h: h, qty: qty || 1, unitGuess: g, ctx: String(ctx || '').trim().slice(0, 60), _p: pos || 0 }; out.push(seen[k]);
+  }
+  var N = '(\\d{1,5}(?:[.,]\\d{1,3})?)', U = '\\s*(mm|cm|m|مم|سم|سانتي|متر)?';
+  var re1 = new RegExp('([^\\d\\n]{0,40}?)' + N + U + '\\s*(?:[x×X*]|بـ?|على)\\s*' + N + U + '(?:\\s*(?:عدد|qty|pcs|×|x)\\s*(\\d{1,3}))?', 'gi'), m;
+  while((m = re1.exec(t))){ push(m[2], m[4], m[3] || m[5] || '', m[1], m[6] ? +m[6] : 1, m.index); }
+  var re2 = new RegExp('(?:W|عرض)\\s*[:=]?\\s*' + N + U + '[^\\d]{0,12}?(?:H|ارتفاع)\\s*[:=]?\\s*' + N + U, 'gi');
+  while((m = re2.exec(t))){ push(m[1], m[3], m[2] || m[4] || '', '', 1, m.index); }
+  out.sort(function(a, b){ return a._p - b._p; }); out.forEach(function(o){ delete o._p; });
+  return out;
+}
+SV._dimsFromText = dimsFromText;
+SV.pdfImport = function(){ if(!S.cur) return; $('svPdfFile').click(); };
+SV.pdfPicked = function(inp){
+  var f = inp.files && inp.files[0]; inp.value = ''; if(!f) return;
+  modal('<h3>📄 عم يقرا الـPDF...</h3><div class="hint" id="svPdfProg">عم يحمّل القارئ</div>');
+  var prog = function(t){ var e = $('svPdfProg'); if(e) e.textContent = t; };
+  var pages = [];
+  loadPdfJs().then(function(lib){
+    return f.arrayBuffer().then(function(buf){ return lib.getDocument({ data: buf }).promise; });
+  }).then(function(doc){
+    var n = Math.min(doc.numPages, 15), chain = Promise.resolve();
+    for(var i = 1; i <= n; i++) (function(pi){ chain = chain.then(function(){
+      prog('صفحة ' + pi + ' من ' + n);
+      return doc.getPage(pi).then(function(pg){
+        var vp0 = pg.getViewport({ scale: 1 }), sc = Math.min(2.5, 1400 / Math.max(vp0.width, vp0.height)), vp = pg.getViewport({ scale: sc });
+        var cv = document.createElement('canvas'); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
+        var cx = cv.getContext('2d'); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height);
+        return pg.render({ canvasContext: cx, viewport: vp }).promise.then(function(){ return pg.getTextContent(); }).then(function(tc){
+          var txt = tc.items.map(function(x){ return x.str; }).join(' ');
+          pages.push({ no: pi, img: cv.toDataURL('image/jpeg', 0.78), text: txt, dims: dimsFromText(txt) });
+        });
+      });
+    }); })(i);
+    return chain.then(function(){ return doc.numPages; });
+  }).then(function(total){
+    // صفحات بلا نص (سكان): بالذكاء الاصطناعي إذا في نت
+    var scans = pages.filter(function(p){ return !p.dims.length && p.text.replace(/\s/g, '').length < 15; });
+    if(!scans.length || !online()) return total;
+    var chain = Promise.resolve();
+    scans.forEach(function(p){ chain = chain.then(function(){ prog('🤖 عم يقرا صفحة ' + p.no + ' (صورة)'); return srv('POST', '/survey/ai-photo', { image: p.img }).then(function(r){
+      if(r.status === 200 && r.j && r.j.openings) p.dims = r.j.openings.filter(function(o){ return o.w && o.h; }).map(function(o){ return { w: o.w, h: o.h, qty: o.qty || 1, unitGuess: '', ctx: o.type + (o.where ? ' · ' + o.where : ''), ai: true }; });
+    }).catch(function(){}); }); });
+    return chain.then(function(){ return total; });
+  }).then(function(total){
+    S._pdf = { name: f.name, pages: pages };
+    var cnt = pages.reduce(function(a, p){ return a + Math.max(1, p.dims.length); }, 0);
+    var h = '<h3>📄 ' + esc(f.name) + '</h3><div class="hint">' + pages.length + ' صفحة' + (total > pages.length ? ' (أول ' + pages.length + ' من ' + total + ')' : '') + '. نقّي شو بدك تضيف — كل وحدة بتصير فتحة بالنوت مع صورة صفحتها.</div><div style="max-height:60vh;overflow:auto">';
+    pages.forEach(function(p, pi){
+      h += '<div class="card" style="padding:8px;margin:8px 0"><div style="display:flex;gap:8px;align-items:flex-start"><img src="' + p.img + '" style="width:96px;border-radius:6px;border:1px solid #ddd"><div style="flex:1"><b>صفحة ' + p.no + '</b>';
+      if(p.dims.length) p.dims.forEach(function(d, di){ h += '<label class="ai-op" style="display:flex;gap:6px;align-items:center;margin-top:4px"><input type="checkbox" checked data-pdf="' + pi + ':' + di + '"><span><b dir="ltr">' + d.w + ' × ' + d.h + '</b>' + (d.qty > 1 ? ' ×' + d.qty : '') + (d.ai ? ' 🤖' : '') + ' <span class="hint">' + esc(d.ctx || '') + (d.unitGuess === 'cm' ? ' (حوّلت من سم)' : d.unitGuess === 'm' ? ' (حوّلت من متر)' : '') + '</span></span></label>'; });
+      else h += '<label class="ai-op" style="display:flex;gap:6px;align-items:center;margin-top:4px"><input type="checkbox" checked data-pdf="' + pi + ':-1"><span class="hint">ما لقيت مقاسات مكتوبة — بتنضاف الصورة لحالها وبتعبّي المقاس بإيدك</span></label>';
+      h += '</div></div></div>';
+    });
+    h += '</div><div class="row" style="margin-top:10px"><button class="btn" id="svPdfUse" onclick="SV.pdfUse()">✓ ضيف (' + cnt + ')</button><button class="btn ghost" onclick="SV.closeModal()">إلغاء</button></div>';
+    modal(h);
+  }).catch(function(e){
+    modal('<h3>⚠️ ما قدرت إفتح الـPDF</h3><div class="hint">' + (online() ? 'يمكن الملف محمي بكلمة سر أو تالف.' : 'أول مرة بدها نت لتحميل قارئ الـPDF.') + '</div><button class="btn" onclick="SV.closeModal()">تمام</button>');
+  });
+};
+SV.pdfUse = function(){
+  var P = S._pdf; if(!P || !S.cur) return SV.closeModal();
+  var picks = Array.prototype.slice.call(document.querySelectorAll('[data-pdf]')).filter(function(c){ return c.checked; }).map(function(c){ var a = c.getAttribute('data-pdf').split(':'); return { p: P.pages[+a[0]], d: +a[1] >= 0 ? P.pages[+a[0]].dims[+a[1]] : null }; });
+  SV.closeModal(); if(!picks.length) return;
+  var prev = S.cur.openings[S.cur.openings.length - 1], first = null;
+  picks.forEach(function(x){
+    var d = x.d || {};
+    var o = newOpening({ room: prev ? prev.room : '', w: d.w || null, h: d.h || null, qty: d.qty || 1, photo: x.p.img, unitGuess: d.unitGuess || '', itemText: d.ai && d.ctx ? String(d.ctx).split(' · ')[0] : '', note: '📄 ' + P.name + ' · صفحة ' + x.p.no + (d.ctx && !d.ai ? ' · ' + d.ctx : '') });
+    if(!first) first = o;
+  });
+  S._pdf = null; render(); touch(); if(first) scrollTo(first.id);
+  toast('✅ انضافت ' + picks.length + ' فتحة من الـPDF — راجع المقاسات والبنود.');
 };
 SV.aiUse = function(){
   var picks = Array.prototype.slice.call(document.querySelectorAll('[data-ai]')).filter(function(c){ return c.checked; }).map(function(c){ return S._ai.openings[+c.getAttribute('data-ai')]; });
