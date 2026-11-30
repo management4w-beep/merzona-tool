@@ -38,6 +38,10 @@ for (const v of ['2000', '2004', '2010', '2013', '2018']) {
   const ra = C.extract(doc), rb = C.extract(ref);
   ok(JSON.stringify(ra.rows) === JSON.stringify(rb.rows), v + ': نفس نتيجة الاستخراج');
   ok(ms < 3000, v + ': سرعة ' + ms + 'ms');
+  // 📏 خطوط الأبعاد (Linear / Aligned): نفس القيم يلي بالـDXF
+  const dv = (d) => C.flatten(d).dims.map((x) => x.value.toFixed(3));
+  const da = dv(doc).sort(), db = dv(ref);
+  ok(da.length === 5 && da.every((x) => db.indexOf(x) >= 0), v + ': خطوط الأبعاد متل الـDXF ' + da.join(','));
 }
 // ملفات تانية من نفس المجموعة: ما لازم ولا كائن يفشل
 for (const f of ['sample_2000.dwg', 'sample_2018.dwg', '2004/Leader.dwg', '2018/Leader.dwg', '2010/Text.dwg', '2013/Text.dwg']) {
