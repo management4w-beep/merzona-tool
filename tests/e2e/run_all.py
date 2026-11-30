@@ -1217,6 +1217,67 @@ async def t_print_hides_toasts(p, b, port):
     check(not errs, 'بلا أخطاء ' + str(errs[:2]))
     await ctx.close()
 
+async def t_items_manager_audit(p, b, port):
+    """🔍🩺 حمدي: "اعمل فحص لقسم المواد واعمل زر بحث فيه وشوف اذا فيه مواد مو نازلة فيه او اذا فيه مشاكل او كتابات اضافية وصلحها" """
+    print('• إدارة البنود: بحث + فحص + تصليح')
+    ctx = await new_ctx(p, b); pg = await ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
+    pg.on('dialog', lambda d: asyncio.ensure_future(d.accept()))
+    await pg.goto(f'http://127.0.0.1:{port}/index.html'); await pg.wait_for_timeout(4500)
+    check(await pg.evaluate("ITEMS.length === ITEMS_DEFAULT.length && mzItemsAudit(false).issues.filter(function(x){return x.fixable}).length === 0"), 'القائمة الأصلية نضيفة بعد التصليح ' + str(await pg.evaluate("JSON.stringify(mzItemsAudit(false).issues.slice(0,5))")))
+    # بيانات قديمة متل يلي عند حمدي (قبل التصليح): اسم مكرر ضاع منو بند، أسماء غلط، مسافات، عربي ناقص
+    await pg.evaluate("""(function(){
+      ITEMS = JSON.parse(JSON.stringify(ITEMS_DEFAULT));
+      var g = ITEMS.findIndex(function(x){ return x.en === 'Aluminum (Casting) Gate "Hinged"'; }); ITEMS[g].en = '(Automatic Motor) For Hinged Door (Casting)';
+      ITEMS = ITEMS.filter(function(x, i){ return !(x.en === '(Automatic Motor) For Hinged Door (Casting)' && i !== g); });
+      ITEMS.find(function(x){ return x.en === 'Lift & Slide Slim System'; }).en = 'Life & Slide Slim System';
+      var d = ITEMS.find(function(x){ return x.en === 'Aluminum Door'; }); d.ar = 'تصميم جداري بشرائح ألومنيوم، مقاس المقطع حسب الطلب';
+      var h = ITEMS.find(function(x){ return x.en === 'Handrail (Hidden Glass)'; }); h.ar = 'هاندريل  12 ملم (درابزين) مخفية تحت الأرض ';
+      var s = ITEMS.find(function(x){ return x.en === 'Slim Sliding System - SL450s'; }); s.glassAr = '';
+      ITEMS.push({ en: 'Test undefined item', ar: 'بند تجربة', specEn: '', glassEn: '', glassAr: '' });
+      itemPriceMemory['syria|usd|Life & Slide Slim System'] = '210';
+      toggleItemsManager(); })()""")
+    await pg.wait_for_timeout(500)
+    aud = await pg.inner_text('#itemsMgrAudit')
+    check('اسمو مكرر' not in aud and 'Lift & Slide Slim System · رجّعو' not in aud and 'Automatic Motor) For Hinged Door (Casting) · رجّعو' in aud and 'Life & Slide' in aud and 'مسافات زيادة' in aud and 'بلا عربي' in aud and 'undefined' in aud and 'مو موجود عندك' in aud and '🔧 صلّح التلقائي' in aud, 'الفحص لقى المشاكل ' + aud[:600])
+    await pg.fill('#itemsMgrSearch', 'هاندريل جانب'); await pg.wait_for_timeout(200)
+    vis = await pg.evaluate("Array.prototype.filter.call(document.querySelectorAll('#items-manager-rows .item-mgr-row'), function(r){ return r.style.display !== 'none'; }).map(function(r){ return ITEMS[+r.dataset.idx].en; })")
+    check(len(vis) >= 2 and all('Side Installation' in v for v in vis), 'البحث بالعربي (كلمتين) ' + str(vis) + ' ' + await pg.inner_text('#itemsMgrCount'))
+    await pg.fill('#itemsMgrSearch', ''); await pg.wait_for_timeout(200)
+    await pg.click('#itemsMgrAudit button'); await pg.wait_for_timeout(400)
+    st = await pg.evaluate("""(function(){ function f(n){ return ITEMS.find(function(x){ return x.en === n; }); }
+      return { motor: !!f('(Automatic Motor) For Hinged Door (Casting)') && /ماكينة/.test(f('(Automatic Motor) For Hinged Door (Casting)').ar), gate: !!f('Aluminum (Casting) Gate "Hinged"') && /بوابة/.test(f('Aluminum (Casting) Gate "Hinged"').ar),
+        lift: !!f('Lift & Slide Slim System'), price: itemPriceMemory['syria|usd|Lift & Slide Slim System'], door: f('Aluminum Door').ar, rail: f('Handrail (Hidden Glass)').ar,
+        slim: !!f('Slim Sliding System - SL450s').glassAr, left: mzItemsAudit(false).issues.map(function(x){ return x.msg; }), saved: JSON.parse(localStorage.getItem('merzona-items')).length === ITEMS.length }; })()""")
+    check(st['motor'] and st['gate'] and st['lift'] and st['price'] == '210' and 'باب' in st['door'] and st['rail'] == 'هاندريل 12 ملم (درابزين) مخفية تحت الأرض' and st['slim'] and st['saved'], 'التصليح: رجع البند الضايع + الأسماء + السعر انتقل + المسافات + العربي ' + str(st))
+    check(len(st['left']) == 1 and 'undefined' in st['left'][0], 'بس الكتابة الغريبة بتضل (بدها تعديل يدوي) ' + str(st['left']))
+    check(not errs, 'بلا أخطاء ' + str(errs[:2]))
+    await ctx.close()
+
+async def t_supply_item_change(p, b, port):
+    """🐞 حمدي: "لما عم غير بند بعرض السعر ماعم يتبدل بأول صفحة تبع توريد وتركيب البنود" """
+    print('• عرض السعر: تغيير البند بيتبدّل بـ«توريد وتركيب»')
+    ctx = await new_ctx(p, b); pg = await ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
+    pg.on('dialog', lambda d: asyncio.ensure_future(d.accept()))
+    await open_tool(pg, port, [[1000, 1000, 'Hinged Window'], [2000, 1000, 'Glass Room']])
+    sup = "Array.prototype.map.call(document.querySelectorAll('#supply-rows .bi-row'), function(r){ return r.querySelector('textarea:not(.ar)').value + '|' + r.querySelector('textarea.ar').value; })"
+    async def setname(v, wait=1000):
+        await pg.evaluate("(function(v){ var rows = Array.prototype.filter.call(document.querySelectorAll('#qty-rows tr'), function(t){ return t.dataset.itemName === 'Hinged Window' || t.__mzT; }); var tr = rows[0]; tr.__mzT = 1; var inp = tr.querySelector('.item-input'); inp.value = v; inp.dispatchEvent(new Event('input', {bubbles:true})); })(%s)" % json.dumps(v))
+        await pg.wait_for_timeout(wait)
+        return [x.split('|')[0] or x for x in await pg.evaluate(sup)]
+    a = await setname('Aluminum Pivot Door', 300)
+    check(a == ['Glass Room', 'Aluminum Pivot Door'], 'بند من القائمة: القديم انشال والجديد انضاف ' + str(a))
+    for part in ['Alu', 'Aluminum Spe', 'Aluminum Special Door']: c = await setname(part, 150)
+    await pg.wait_for_timeout(1000); c = [x.split('|')[0] or x for x in await pg.evaluate(sup)]
+    check(c == ['Glass Room', 'Aluminum Special Door'], 'اسم مكتوب بإيد: بيحل محل القديم (بلا الأحرف النص كتابة) ' + str(c))
+    d = await setname('باب خاص للمطبخ')
+    check(d == ['Glass Room', '|باب خاص للمطبخ'], 'اسم عربي بينحط بالخانة العربية ' + str(d))
+    e = await setname('Hinged Window', 300)
+    check(e == ['Glass Room', 'Hinged Window'], 'رجعنا لبند من القائمة: العربي انشال ' + str(e))
+    f = await setname('')
+    check(f == ['Glass Room'], 'مسحنا الاسم: البند انشال من توريد وتركيب ' + str(f))
+    check(not errs, 'بلا أخطاء ' + str(errs[:2]))
+    await ctx.close()
+
 async def t_note_pdf_import(p, b, port):
     """📄 حمدي: "بدي النوت يكون فيها زر استيراد من ملف بي دي اف بكون فيها صورة وفيها مقاسات" """
     print('• النوت: استيراد من PDF (صورة + مقاسات)')
@@ -3723,7 +3784,7 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch()
         only = sys.argv[sys.argv.index('--only') + 1].split(',') if '--only' in sys.argv else None
-        for fn, args in [(t_types_and_roundtrip, ()), (t_old_misguessed, ()), (t_handrail_plan, ()), (t_handrail_template, ()), (t_note_pdf_import, ()), (t_print_hides_toasts, ()), (t_plan_any_item, ()), (t_wd_header_toggle, ()), (t_shower_mount, ()), (t_design_partial_ref, ()), (t_handrail_draw, (False,)), (t_handrail_draw, (True,)), (t_edit_panel, (False,)), (t_edit_panel, (True,)), (t_catalog, ()), (t_drive_proxy, ()),
+        for fn, args in [(t_types_and_roundtrip, ()), (t_old_misguessed, ()), (t_handrail_plan, ()), (t_handrail_template, ()), (t_note_pdf_import, ()), (t_supply_item_change, ()), (t_items_manager_audit, ()), (t_print_hides_toasts, ()), (t_plan_any_item, ()), (t_wd_header_toggle, ()), (t_shower_mount, ()), (t_design_partial_ref, ()), (t_handrail_draw, (False,)), (t_handrail_draw, (True,)), (t_edit_panel, (False,)), (t_edit_panel, (True,)), (t_catalog, ()), (t_drive_proxy, ()),
                          (t_share_pdf, ()), (t_cad_import, ()), (t_quotes_server, ()), (t_company, ()), (t_fx_bar, ()), (t_acct_ai, ()), (t_acct_en, ()), (t_dash_en, ()), (t_auth_headers, ()), (t_payroll_auto, ()), (t_warranty_template, ()), (t_hr3d_toolbar, ()), (t_print_titles, ()), (t_dash_accountant, ()), (t_quote_status, ()), (t_tickets, ()), (t_sliding_ids, ()), (t_view_version, ()), (t_shower_wall, ()), (t_camera_quad, ()), (t_real3d, ()), (t_real3d_pergola, ()), (t_pergola_posts, ()), (t_hr_sizes_steppers, ()), (t_survey, ()), (t_cutplan, ()), (t_install_checklist, ()), (t_techcat, ()), (t_catalog_manage, ()), (t_techcat_video_edit, ()), (t_back_button, ()), (t_design_new_item_confirm, ()), (t_mobile_delete_item, ()), (t_refresh_restore, ()), (t_items_sync, ()), (t_proc_products, ()), (t_collections, ()), (t_acct_statement_wa, ()), (t_acct_syp_invoice, ()), (t_owner_stale_session, ()), (t_dash_seed_load, ()), (t_users_columns, ()), (t_save_speed, ()), (t_fast_save, ()), (t_fast_save_real_pdf, ()), (t_wa_quote_draft, ()), (t_wa_pdf, ()), (t_price_sync, ()), (t_sufiya_site, (tmp,))]:
             if only and fn.__name__ not in only: continue
             await fn(p, b, port, *args)
