@@ -1253,6 +1253,36 @@ async def t_items_manager_audit(p, b, port):
     check(not errs, 'بلا أخطاء ' + str(errs[:2]))
     await ctx.close()
 
+async def t_syria_wording(p, b, port):
+    """🇸🇾 حمدي: "كل البنود اللي بتخص سوريا مش عازلة للحرارة ماعدا ال GXI ... وكل شي مكتوب Guardian لازم يستبدل بكلمة سعودي" """
+    print('• عرض سوريا: بلا عزل حراري (إلا GXI) + زجاج سعودي')
+    ctx = await new_ctx(p, b); pg = await ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
+    pg.on('dialog', lambda d: asyncio.ensure_future(d.accept()))
+    await pg.goto(f'http://127.0.0.1:{port}/index.html'); await pg.wait_for_timeout(2500)
+    await pg.evaluate("""(function(){ ITEMS.push({ en: 'GXI Sliding System', ar: 'سحاب GXI العازل', specEn: 'GXI Thermal Break Section 70mm', specAr: 'مقطع GXI حراري 70 ملم', glassEn: 'Guardian Glass 24 mm double', glassAr: 'زجاج غارديان 24 ملم دبل' });
+      var b = document.getElementById('m-branch'); b.value = 'syria'; onBranchChange(); })()""")
+    await pg.wait_for_timeout(300)
+    await pg.evaluate(ADD % json.dumps([[1000, 1000, 'Hinged Window'], [2000, 2000, 'Glass Curtain wall with Aluminum Door 600 Series Thermal'], [3000, 2000, 'GXI Sliding System']]))
+    await pg.wait_for_timeout(300)
+    rd = """(function(){ function g(id){ return Array.prototype.map.call(document.querySelectorAll('#' + id + ' .bi-row'), function(r){ return r.querySelector('textarea:not(.ar)').value + ' || ' + r.querySelector('textarea.ar').value; }); }
+      return { sup: g('supply-rows'), alum: g('alum-spec-rows'), gl: g('specs-rows') }; })()"""
+    r = await pg.evaluate(rd); allt = ' '.join(r['sup'] + r['alum'] + r['gl'])
+    nongxi = ' '.join([x for x in r['sup'] + r['alum'] if 'GXI' not in x])
+    check('Guardian' not in allt and 'غارديان' not in allt and 'Saudi Glass' in allt and 'زجاج سعودي' in allt, 'سوريا: Guardian ← سعودي ' + str(r['gl'])[:300])
+    check(not any(w in nongxi for w in ['Thermal', 'thermal', 'حراري', 'عازل']) and 'Aluminum Section 600 Series' in nongxi and 'مقطع ألمنيوم من سلسلة 600' in nongxi and '600 Series ||' in nongxi, 'سوريا: البنود العادية بلا عزل حراري ' + str(r['sup'] + r['alum'])[:500])
+    check(any('GXI Thermal Break Section' in x and 'حراري' in x for x in r['alum']) and any('العازل' in x for x in r['sup'] if 'GXI' in x), 'سوريا: الـGXI بيضل عازل ' + str([x for x in r['alum'] if 'GXI' in x]))
+    st = await pg.evaluate("Array.prototype.map.call(document.querySelectorAll('#alum-spec-rows .bi-row'), function(r){ return r.querySelector('textarea:not(.ar)').value + ' || ' + r.querySelector('textarea.ar').value; }).filter(function(x){ return /^Using below/.test(x); })")
+    check(st and 'Aluminum System' in st[0] and 'مقاطع الألمنيوم' in st[0] and 'Ghurair' not in st[0], 'جملة النظام بسوريا بلا عزل ' + str(st))
+    orig = await pg.evaluate("ITEMS.find(function(x){ return x.en === 'Hinged Window'; }).specEn")
+    check('Thermal' in orig, 'البند نفسو بالقائمة ما تغيّر ' + orig)
+    await pg.evaluate("(function(){ var b = document.getElementById('m-branch'); b.value = 'uae'; onBranchChange(); })()"); await pg.wait_for_timeout(300)
+    u = await pg.evaluate(rd); ut = ' '.join(u['sup'] + u['alum'] + u['gl'])
+    check('Guardian' in ut and 'غارديان' in ut and 'Aluminum Thermal Section 600 Series' in ut and '600 Series Thermal' in ut, 'رجع للإمارات: النص الأصلي رجع ' + ut[:300])
+    st2 = await pg.evaluate("Array.prototype.map.call(document.querySelectorAll('#alum-spec-rows .bi-row textarea:not(.ar)'), function(t){ return t.value; }).filter(function(x){ return /^Using below/.test(x); })")
+    check(st2 and 'Al Ghurair Thermal Break System' in st2[0], 'جملة النظام بالإمارات رجعت ' + str(st2))
+    check(not errs, 'بلا أخطاء ' + str(errs[:2]))
+    await ctx.close()
+
 async def t_supply_item_change(p, b, port):
     """🐞 حمدي: "لما عم غير بند بعرض السعر ماعم يتبدل بأول صفحة تبع توريد وتركيب البنود" """
     print('• عرض السعر: تغيير البند بيتبدّل بـ«توريد وتركيب»')
@@ -3784,7 +3814,7 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch()
         only = sys.argv[sys.argv.index('--only') + 1].split(',') if '--only' in sys.argv else None
-        for fn, args in [(t_types_and_roundtrip, ()), (t_old_misguessed, ()), (t_handrail_plan, ()), (t_handrail_template, ()), (t_note_pdf_import, ()), (t_supply_item_change, ()), (t_items_manager_audit, ()), (t_print_hides_toasts, ()), (t_plan_any_item, ()), (t_wd_header_toggle, ()), (t_shower_mount, ()), (t_design_partial_ref, ()), (t_handrail_draw, (False,)), (t_handrail_draw, (True,)), (t_edit_panel, (False,)), (t_edit_panel, (True,)), (t_catalog, ()), (t_drive_proxy, ()),
+        for fn, args in [(t_types_and_roundtrip, ()), (t_old_misguessed, ()), (t_handrail_plan, ()), (t_handrail_template, ()), (t_note_pdf_import, ()), (t_supply_item_change, ()), (t_syria_wording, ()), (t_items_manager_audit, ()), (t_print_hides_toasts, ()), (t_plan_any_item, ()), (t_wd_header_toggle, ()), (t_shower_mount, ()), (t_design_partial_ref, ()), (t_handrail_draw, (False,)), (t_handrail_draw, (True,)), (t_edit_panel, (False,)), (t_edit_panel, (True,)), (t_catalog, ()), (t_drive_proxy, ()),
                          (t_share_pdf, ()), (t_cad_import, ()), (t_quotes_server, ()), (t_company, ()), (t_fx_bar, ()), (t_acct_ai, ()), (t_acct_en, ()), (t_dash_en, ()), (t_auth_headers, ()), (t_payroll_auto, ()), (t_warranty_template, ()), (t_hr3d_toolbar, ()), (t_print_titles, ()), (t_dash_accountant, ()), (t_quote_status, ()), (t_tickets, ()), (t_sliding_ids, ()), (t_view_version, ()), (t_shower_wall, ()), (t_camera_quad, ()), (t_real3d, ()), (t_real3d_pergola, ()), (t_pergola_posts, ()), (t_hr_sizes_steppers, ()), (t_survey, ()), (t_cutplan, ()), (t_install_checklist, ()), (t_techcat, ()), (t_catalog_manage, ()), (t_techcat_video_edit, ()), (t_back_button, ()), (t_design_new_item_confirm, ()), (t_mobile_delete_item, ()), (t_refresh_restore, ()), (t_items_sync, ()), (t_proc_products, ()), (t_collections, ()), (t_acct_statement_wa, ()), (t_acct_syp_invoice, ()), (t_owner_stale_session, ()), (t_dash_seed_load, ()), (t_users_columns, ()), (t_save_speed, ()), (t_fast_save, ()), (t_fast_save_real_pdf, ()), (t_wa_quote_draft, ()), (t_wa_pdf, ()), (t_price_sync, ()), (t_sufiya_site, (tmp,))]:
             if only and fn.__name__ not in only: continue
             await fn(p, b, port, *args)
