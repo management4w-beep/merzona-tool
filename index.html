@@ -9771,6 +9771,27 @@ window.wdApplyBack = function(results){
           <select id="inProfileThickness" onchange="onProfileThicknessChange()"><option value="50">50 مم (الأكثر طلبًا)</option><option value="36">36 مم</option><option value="31">31 مم</option></select>
           <p class="hint" style="margin-top:5px;" id="thicknessHint">بتنخصم هاي السماكة تلقائيًا من مقاسات الزجاج الظاهرة فوق كل قسم (القياس الكلي بيضل زي ما هو).</p>
         </div>
+        <div style="margin-top:10px; display:none;" id="gpBlock">
+          <div class="check-row" style="display:flex;"><input type="checkbox" id="gpOn" onchange="gpToggle(this.checked)"><label for="gpOn">🪟 فواصل زجاج بدون إطار (بارتشن مكاتب)</label></div>
+          <div id="gpBody" style="display:none;margin-top:8px;">
+            <div class="row2">
+              <div><label>الخصم بين كل لوحين (مم)</label><input type="text" inputmode="decimal" id="gpGap" onchange="gpSetVal('gpGap', this.value)"></div>
+              <div><label>خصم يسار / يمين (مم)</label><div style="display:flex;gap:4px;"><input type="text" inputmode="decimal" id="gpEdgeL" onchange="gpSetVal('gpEdgeL', this.value)" title="يسار"><input type="text" inputmode="decimal" id="gpEdgeR" onchange="gpSetVal('gpEdgeR', this.value)" title="يمين"></div></div>
+            </div>
+            <div class="row2" style="margin-top:6px;">
+              <div><label>خصم فوق (مم)</label><input type="text" inputmode="decimal" id="gpEdgeT" onchange="gpSetVal('gpEdgeT', this.value)"></div>
+              <div><label>خصم تحت (مم)</label><input type="text" inputmode="decimal" id="gpEdgeB" onchange="gpSetVal('gpEdgeB', this.value)"></div>
+            </div>
+            <label style="margin-top:8px;display:block;">التقسيم: مقاسات الأقسام من اليسار (مم) - أو عدد ألواح متساوية</label>
+            <div style="display:flex;gap:6px;align-items:center;">
+              <input type="text" id="gpWidths" placeholder="مثال: 1000+1200+800" style="flex:2;">
+              <input type="number" id="gpCount" min="1" max="30" placeholder="عدد" style="flex:1;width:60px;">
+              <button type="button" id="gpSplitBtn" onclick="gpApplySplit()">قسّم</button>
+            </div>
+            <p class="hint" style="margin-top:4px;">المقاسات يلي بتكتبها هي مقاسات الأقسام بالسكتش (مجموعها = العرض الكلي، وإذا نقص بيصير الباقي آخر لوح). الخصومات بتنطرح لحالها. فيك كمان تقسم من الرسمة وتخلّي أي لوح باب.</p>
+            <div id="gpCuts" class="hint" style="margin-top:6px;line-height:1.7;"></div>
+          </div>
+        </div>
         <div style="margin-top:10px; display:none;" id="slidingThicknessBlock">
           <div class="row2">
             <div>
@@ -13049,6 +13070,7 @@ function renderThicknessOptions(it){
     sel.innerHTML = opts.map(o=>`<option value="${o.v}">${o.label}</option>`).join('');
     sel.value = it.profileThickness;
   }
+  try{ gpRefreshPanel(); }catch(e){}
 }
 
 function loadSelectedIntoControls(){
@@ -13719,7 +13741,98 @@ function cellSymbol(x0,y0,x1,y1,type,isDoor,color){
   return '';
 }
 
+/* 🪟 2026-12-01 (حمدي: "نزلت البند بعرض السعر كان باب بارتشن مكتب بس للاسف ما قدرت اقسمه متل ما بدي و بدي اقدر حط الخصميات
+   بين كل تقسيمات الزجاج"): وضع «فواصل زجاج بدون إطار» للشبابيك/البارتشن:
+   - ما في قطاع ألمنيوم يتخصم (كان ينخصم 50 مم من كل طرف وبين الأقسام).
+   - خصم بين كل لوحين (افتراضي 5 مم) وخصم لكل طرف (يسار/يمين/فوق/تحت) - كلهن بيتعدّلو.
+   - تقسيم دقيق: عدد ألواح متساوية، أو مقاسات بالمم (1000+1200+800) - ومقاس قص كل لوح بيطلع تحت. */
+const GP_GAP_DEFAULT = 5, GP_EDGE_DEFAULT = 5;
+function isGlassPartition(it){ return !!it && it.shapeType === 'window' && !!it.glassPartition; }
+function isOfficePartitionName(n){ n = String(n || ''); return /partition|بارتشن|بارتيشن|فواصل|فاصل زجاج/i.test(n) && !/shower|شاور|\(دش\)/i.test(n); }
+function gpNum(v, d){ v = parseFloat(String(v == null ? '' : v).replace(',', '.')); return Number.isFinite(v) && v >= 0 ? Math.min(200, v) : d; }
+function gpGap(it){ return gpNum(it && it.gpGap, GP_GAP_DEFAULT); }
+function gpEdge(it, k){ return gpNum(it && it['gpEdge' + k], GP_EDGE_DEFAULT); }
+function computeNetMapPartition(it){
+  // كل قسم إله مقاسه بالسكتش (نسبة من العرض/الارتفاع الكلي)، وزجاجه = مقاسه − خصم كل جهة:
+  // جهة لازقة بطرف البارتشن = خصم الطرف، وجهة بين لوحين = نص الخصم بين الألواح (النص التاني عاللوح الجار)
+  const map = {}, g = gpGap(it), h2 = g / 2;
+  (function walk(node, W, H, e){
+    if(node.kind === 'leaf'){ map[node.id] = { w: Math.max(0, W - e.l - e.r), h: Math.max(0, H - e.t - e.b) }; return; }
+    const n = node.children.length;
+    node.children.forEach((ch, i) => {
+      if(node.direction === 'row') walk(ch.node, W * ch.frac / 100, H, { l: i === 0 ? e.l : h2, r: i === n - 1 ? e.r : h2, t: e.t, b: e.b });
+      else walk(ch.node, W, H * ch.frac / 100, { l: e.l, r: e.r, t: i === 0 ? e.t : h2, b: i === n - 1 ? e.b : h2 });
+    });
+  })(it.layout, it.width, it.height, { l: gpEdge(it, 'L'), r: gpEdge(it, 'R'), t: gpEdge(it, 'T'), b: gpEdge(it, 'B') });
+  return map;
+}
+// تقسيم عرضي: widths = مقاسات الأقسام من اليسار (بالمم، مجموعها = العرض الكلي)
+function gpSplit(it, widths){
+  const W = it.width, n = widths.length;
+  if(n < 2){ it.layout = leaf(); return; }
+  if(widths.some(x => !(x > 0))) throw new Error('مقاس قسم مش صحيح');
+  const sum = widths.reduce((a, x) => a + x, 0), old = it.layout;
+  it.layout = makeSplit('row', widths.map(x => ({ frac: x / sum * 100, node: leaf() })));
+  const cuts = gpCutList(it); if(cuts.some(c => !(c.w > 0))){ it.layout = old; throw new Error('في قسم أصغر من الخصم'); }
+}
+function gpParseWidths(it, txt, count){
+  const W = Math.round(it.width);
+  const parts = String(txt || '').split(/[+,،\s]+/).map(x => parseFloat(x.replace(/[^\d.]/g, ''))).filter(x => x > 0);
+  if(!parts.length){ const n = Math.max(1, Math.min(30, parseInt(count, 10) || 1)); return Array.from({ length: n }, () => W / n); }
+  const sum = parts.reduce((a, b) => a + b, 0);
+  if(Math.abs(sum - W) <= 2) return parts;
+  if(sum < W && parts.length >= 1){ return parts.concat([W - sum]); } // الباقي بيصير اللوح الأخير
+  throw new Error('مجموع المقاسات ' + Math.round(sum) + ' مم أكبر من العرض الكلي ' + W + ' مم');
+}
+// مقاسات القص للألواح (من اليسار لليمين، ومن فوق لتحت)
+function gpCutList(it){
+  const net = computeNetMapPartition(it), out = [];
+  (function walk(node){ if(node.kind === 'leaf'){ const m = net[node.id]; if(m) out.push({ w: Math.round(m.w * 10) / 10, h: Math.round(m.h * 10) / 10, type: node.type }); return; } node.children.forEach(ch => walk(ch.node)); })(it.layout);
+  return out;
+}
+function gpRefreshPanel(){
+  const it = getSelected(), blk = document.getElementById('gpBlock'); if(!blk) return;
+  const isWin = !!it && it.shapeType === 'window';
+  blk.style.display = isWin ? 'block' : 'none'; if(!isWin) return;
+  const on = isGlassPartition(it);
+  document.getElementById('gpOn').checked = on;
+  document.getElementById('gpBody').style.display = on ? 'block' : 'none';
+  const hb = document.getElementById('hingeThicknessBlock'); if(hb && on) hb.style.display = 'none';
+  if(!on) return;
+  const set = (id, v) => { const el = document.getElementById(id); if(el && document.activeElement !== el) el.value = v; };
+  set('gpGap', gpGap(it)); set('gpEdgeL', gpEdge(it, 'L')); set('gpEdgeR', gpEdge(it, 'R')); set('gpEdgeT', gpEdge(it, 'T')); set('gpEdgeB', gpEdge(it, 'B'));
+  const cuts = gpCutList(it);
+  const lst = document.getElementById('gpCuts');
+  if(lst) lst.innerHTML = '<b>مقاسات قص الزجاج (' + cuts.length + ' لوح):</b><br>' + cuts.map((c, i) => (i + 1) + ') ' + c.w + ' × ' + c.h + (c.type && c.type !== 'plain' && c.type !== 'fixed' ? ' (' + c.type + ')' : '')).join('<br>');
+}
+function gpToggle(on){
+  const it = getSelected(); if(!it || it.shapeType !== 'window') return;
+  pushHistory();
+  it.glassPartition = !!on;
+  if(on){ it.__ptBeforeGp = it.profileThickness; it.profileThickness = Math.max(4, gpGap(it)); }
+  else { it.profileThickness = it.__ptBeforeGp || 50; delete it.__ptBeforeGp; }
+  try{ renderThicknessOptions(it); }catch(e){}
+  gpRefreshPanel(); renderGallery();
+}
+function gpSetVal(key, val){
+  const it = getSelected(); if(!isGlassPartition(it)) return;
+  const v = gpNum(val, key === 'gpGap' ? GP_GAP_DEFAULT : GP_EDGE_DEFAULT);
+  if(it[key] === v) return;
+  pushHistory(); it[key] = v;
+  if(key === 'gpGap') it.profileThickness = Math.max(4, v);
+  gpRefreshPanel(); renderGallery();
+}
+function gpApplySplit(){
+  const it = getSelected(); if(!isGlassPartition(it)) return;
+  try{
+    const ws = gpParseWidths(it, document.getElementById('gpWidths').value, document.getElementById('gpCount').value);
+    pushHistory(); gpSplit(it, ws); it.gpWidths = ws.map(x => Math.round(x * 10) / 10);
+    gpRefreshPanel(); renderGallery();
+  }catch(e){ alert('⚠️ ' + e.message); }
+}
+window.gpToggle = gpToggle; window.gpSetVal = gpSetVal; window.gpApplySplit = gpApplySplit; window.gpCutList = gpCutList; window.__gpSel = () => getSelected(); window.__gpNet = (it) => computeNetMap(it);
 function computeNetMap(it){
+  if(isGlassPartition(it)) return computeNetMapPartition(it);
   if(isSlidingType(it)) return computeNetMapSliding(it);
   if(isShowerDoor(it)) return { [it.layout.id]: { w: it.width, h: it.height } }; // بدون فريم - الزجاج ياخد كامل المقاس تقريبًا
   const map = {};
@@ -22423,7 +22536,8 @@ function renderGallery(){
   gallery.innerHTML = '';
   const visibleItems = items.filter(it => !it.isCameraTemp);
   if(visibleItems.length === 0){
-    gallery.innerHTML = '<p class="hint">ما في عناصر بعد. ضيف شباك أو باب من القائمة على اليمين.</p>';
+    gallery.innerHTML = '<p class="hint">ما في عناصر بعد. ضيف شباك أو باب من القائمة على اليمين.</p><p style="text-align:center"><button type="button" class="mz-empty-add" onclick="mzEdOpenAdd()" style="padding:10px 18px;border-radius:10px;border:1px solid var(--wd-cyan,#5ec8ff);background:var(--wd-cyan-dim,rgba(94,200,255,.12));color:var(--wd-cyan,#5ec8ff);font-weight:700;font-size:15px;">➕ إضافة بند جديد</button></p>';
+    try{ mzUpdateEdBar(); }catch(e){}
     return;
   }
   visibleItems.forEach(it=>{
@@ -22771,13 +22885,22 @@ function mzUpdateEdBar(){
   if(n) n.textContent = it ? (it.label || '') + (it.refCode ? ' (' + it.refCode + ')' : '') : '—';
   if(pos) pos.textContent = it ? ((SHAPE_LABELS[it.shapeType] || 'شباك') + ' · ' + (list.indexOf(it) + 1) + ' من ' + list.length) : '';
   if(now) now.textContent = it ? '(الحالي: ' + (SHAPE_LABELS[it.shapeType] || 'شباك') + ')' : '';
+  const fab = document.getElementById('mzEdFab'); if(fab) fab.textContent = list.length ? '✏️ تعديل البند المحدد' : '➕ إضافة بند';
 }
 function mzEdShowCard(id){
   const card = document.getElementById('card-' + id); if(!card) return;
   try{ card.scrollIntoView({ behavior:'smooth', block: mzEdIsSheet() ? 'start' : 'nearest' }); }catch(e){ card.scrollIntoView(); }
 }
+// 🐞 2026-12-01 (حمدي: "فتت على المصمم اول شي فما قدرت ضيف او ارسم ولا بند"): بالموبايل لما المصمم فاضي، زر «✏️ تعديل البند المحدد»
+// ما كان يعمل شي (ما في بند محدد) فما كان في طريق لقائمة «➕ إضافة بند جديد». هلق بيفتح اللوحة على الإضافة مباشرة.
+function mzEdOpenAdd(){
+  const ov = document.getElementById('wdOverlay'); if(ov && mzEdIsSheet()) ov.classList.add('mz-sheet-open');
+  const d = document.getElementById('mzAddDetails'); if(d) d.open = true;
+  setTimeout(()=>{ try{ d.scrollIntoView({ behavior:'smooth', block:'start' }); }catch(e){} }, 60);
+}
+window.mzEdOpenAdd = mzEdOpenAdd;
 function mzEditItem(id){
-  if(id == null){ const l = mzEdVisible(); if(!l.length) return; id = l.some(it => it.id === selectedId) ? selectedId : l[0].id; }
+  if(id == null){ const l = mzEdVisible(); if(!l.length){ mzEdOpenAdd(); return; } id = l.some(it => it.id === selectedId) ? selectedId : l[0].id; }
   if(selectedId !== id) selectItem(id); else { renderChips(); loadSelectedIntoControls(); }
   const ov = document.getElementById('wdOverlay');
   const panel = document.querySelector('#wdOverlay .panel.controls');
@@ -22998,6 +23121,7 @@ WD.loadFromRows = function(rowData){
       mzInitHandrailFromRow(it, rd);
       mzInitPergolaFromRow(it, rd);
       if(mzIsUncertainGuess(rd.itemName, guessType)) it.mzUncertainType = true;
+    if(guessType === 'window' && isOfficePartitionName(rd.itemName)){ it.glassPartition = true; it.profileThickness = Math.max(4, gpGap(it)); }
       const hasLouver = /louver|لوفر/i.test(rd.itemName || '');
       if(hasLouver && guessType === 'door' && it.layout.kind === 'leaf'){
         it.layout.type = 'louver'; // اسم البند فيه "لوفر" - نبدأ مباشرة بشكل شرائح اللوفر بدل الشكل الفاضي
@@ -23059,6 +23183,7 @@ WD.resetAllFromRows = function(rowData){
     mzInitHandrailFromRow(it, rd);
       mzInitPergolaFromRow(it, rd);
     if(mzIsUncertainGuess(rd.itemName, guessType)) it.mzUncertainType = true;
+    if(guessType === 'window' && isOfficePartitionName(rd.itemName)){ it.glassPartition = true; it.profileThickness = Math.max(4, gpGap(it)); }
     if(oldElevationFlags[rd.uid]) it.isRoomWallElevation = true;
     const hasLouver = /louver|لوفر/i.test(rd.itemName || '');
     if(hasLouver && guessType === 'door' && it.layout.kind === 'leaf'){

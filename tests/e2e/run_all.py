@@ -1253,6 +1253,40 @@ async def t_items_manager_audit(p, b, port):
     check(not errs, 'بلا أخطاء ' + str(errs[:2]))
     await ctx.close()
 
+async def t_glass_partition(p, b, port):
+    """🪟 حمدي: "فتت على المصمم اول شي فما قدرت ضيف او ارسم ولا بند ... باب بارتشن مكتب ما قدرت اقسمه متل ما بدي و بدي اقدر حط الخصميات بين كل تقسيمات الزجاج" """
+    print('• المصمم: فاضي بالموبايل + بارتشن زجاج بدون إطار بخصميات')
+    ctx = await new_ctx(p, b, mobile=True); pg = await ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
+    pg.on('dialog', lambda d: asyncio.ensure_future(d.accept()))
+    await pg.goto(f'http://127.0.0.1:{port}/index.html'); await pg.wait_for_timeout(2500)
+    await pg.evaluate("openDesignerFromToolbar()"); await pg.wait_for_timeout(1000)
+    fab = await pg.inner_text('#mzEdFab')
+    await pg.click('#mzEdFab'); await pg.wait_for_timeout(600)
+    await pg.click("#mzAddDetails button:has-text('+ شباك جديد')", timeout=5000); await pg.wait_for_timeout(500)
+    n = await pg.evaluate("WD.__t.items().length")
+    check('إضافة' in fab and n == 1, 'المصمم الفاضي بالموبايل: الزر بيفتح «إضافة بند» وانضاف شباك ' + str([fab, n]))
+    await pg.evaluate("document.getElementById('wdOverlay').style.display='none'")
+    await pg.evaluate("WD.__t.items().slice().forEach(function(i){ try{ deleteItem(i.id); }catch(e){} })")
+    await pg.evaluate(ADD % json.dumps([[4000, 2700, 'Glass Partitions for Office']])); await pg.wait_for_timeout(300)
+    await pg.evaluate("openDesignerFromToolbar()"); await pg.wait_for_timeout(1000)
+    st = await pg.evaluate("(function(){ var it = WD.__t.items().filter(function(i){ return /Partition/.test(i.label); })[0]; WD.__t.sel(it.id); return [it.glassPartition, it.profileThickness]; })()")
+    await pg.evaluate("mzEditItem()"); await pg.wait_for_timeout(500)
+    vis = await pg.is_visible('#gpBody')
+    check(st == [True, 5] and vis, 'بند البارتشن بيبلّش «زجاج بدون إطار» ولوحة الخصميات ظاهرة ' + str([st, vis]))
+    await pg.fill('#gpWidths', '1000+1200'); await pg.click('#gpSplitBtn'); await pg.wait_for_timeout(400)
+    cuts = await pg.evaluate("gpCutList(__gpSel()).map(function(c){ return [c.w, c.h]; })")
+    check(cuts == [[992.5, 2690], [1195, 2690], [1792.5, 2690]], 'التقسيم 1000+1200+الباقي، ومقاسات القص بعد الخصم (5 بين الألواح و5 بالأطراف) ' + str(cuts))
+    await pg.fill('#gpGap', '10'); await pg.dispatch_event('#gpGap', 'change'); await pg.fill('#gpEdgeT', '20'); await pg.dispatch_event('#gpEdgeT', 'change'); await pg.wait_for_timeout(300)
+    cuts2 = await pg.evaluate("gpCutList(__gpSel()).map(function(c){ return [c.w, c.h]; })")
+    txt = await pg.inner_text('#gpCuts')
+    check(cuts2 == [[990, 2675], [1190, 2675], [1790, 2675]] and '1190 × 2675' in txt, 'تغيير الخصم بين الألواح (10) والخصم من فوق (20) بيعيد الحساب ' + str(cuts2))
+    await pg.fill('#gpWidths', '3000+1500'); await pg.click('#gpSplitBtn'); await pg.wait_for_timeout(300)
+    check(await pg.evaluate("gpCutList(__gpSel()).length") == 3, 'مجموع أكبر من العرض: رسالة وما تغيّر التقسيم')
+    mfg = await pg.evaluate("(function(){ var it = __gpSel(); var m = __gpNet(it); return Object.keys(m).length; })()")
+    check(mfg == 3, 'مقاسات التصنيع بتاخد نفس الخصميات')
+    check(not errs, 'بلا أخطاء ' + str(errs[:2]))
+    await ctx.close()
+
 async def t_quote_options(p, b, port):
     """🗂️ حمدي: "زر اسمه اوبشن ... اوبشن 1 اوبشن 2 اوبشن 3 آخر شي اللي بيعتمد عليه وبيوقع عليه" """
     print('• عرض السعر: أوبشنات (X300 / X500 / GXI) + اعتماد + من النسخ السابقة')
@@ -3899,7 +3933,7 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch()
         only = sys.argv[sys.argv.index('--only') + 1].split(',') if '--only' in sys.argv else None
-        for fn, args in [(t_types_and_roundtrip, ()), (t_old_misguessed, ()), (t_handrail_plan, ()), (t_handrail_template, ()), (t_note_pdf_import, ()), (t_supply_item_change, ()), (t_syria_wording, ()), (t_quote_options, ()), (t_items_manager_audit, ()), (t_print_hides_toasts, ()), (t_plan_any_item, ()), (t_wd_header_toggle, ()), (t_shower_mount, ()), (t_design_partial_ref, ()), (t_handrail_draw, (False,)), (t_handrail_draw, (True,)), (t_edit_panel, (False,)), (t_edit_panel, (True,)), (t_catalog, ()), (t_drive_proxy, ()),
+        for fn, args in [(t_types_and_roundtrip, ()), (t_old_misguessed, ()), (t_handrail_plan, ()), (t_handrail_template, ()), (t_note_pdf_import, ()), (t_supply_item_change, ()), (t_syria_wording, ()), (t_quote_options, ()), (t_glass_partition, ()), (t_items_manager_audit, ()), (t_print_hides_toasts, ()), (t_plan_any_item, ()), (t_wd_header_toggle, ()), (t_shower_mount, ()), (t_design_partial_ref, ()), (t_handrail_draw, (False,)), (t_handrail_draw, (True,)), (t_edit_panel, (False,)), (t_edit_panel, (True,)), (t_catalog, ()), (t_drive_proxy, ()),
                          (t_share_pdf, ()), (t_cad_import, ()), (t_quotes_server, ()), (t_company, ()), (t_fx_bar, ()), (t_acct_ai, ()), (t_acct_en, ()), (t_dash_en, ()), (t_auth_headers, ()), (t_payroll_auto, ()), (t_warranty_template, ()), (t_hr3d_toolbar, ()), (t_print_titles, ()), (t_dash_accountant, ()), (t_quote_status, ()), (t_tickets, ()), (t_sliding_ids, ()), (t_view_version, ()), (t_shower_wall, ()), (t_camera_quad, ()), (t_real3d, ()), (t_real3d_pergola, ()), (t_pergola_posts, ()), (t_hr_sizes_steppers, ()), (t_survey, ()), (t_cutplan, ()), (t_install_checklist, ()), (t_techcat, ()), (t_catalog_manage, ()), (t_techcat_video_edit, ()), (t_back_button, ()), (t_design_new_item_confirm, ()), (t_mobile_delete_item, ()), (t_refresh_restore, ()), (t_items_sync, ()), (t_proc_products, ()), (t_collections, ()), (t_acct_statement_wa, ()), (t_acct_syp_invoice, ()), (t_owner_stale_session, ()), (t_dash_seed_load, ()), (t_users_columns, ()), (t_save_speed, ()), (t_fast_save, ()), (t_fast_save_real_pdf, ()), (t_wa_quote_draft, ()), (t_wa_pdf, ()), (t_price_sync, ()), (t_sufiya_site, (tmp,))]:
             if only and fn.__name__ not in only: continue
             await fn(p, b, port, *args)
