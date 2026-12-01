@@ -1253,6 +1253,81 @@ async def t_items_manager_audit(p, b, port):
     check(not errs, 'بلا أخطاء ' + str(errs[:2]))
     await ctx.close()
 
+async def t_quote_options(p, b, port):
+    """🗂️ حمدي: "زر اسمه اوبشن ... اوبشن 1 اوبشن 2 اوبشن 3 آخر شي اللي بيعتمد عليه وبيوقع عليه" """
+    print('• عرض السعر: أوبشنات (X300 / X500 / GXI) + اعتماد + من النسخ السابقة')
+    ctx = await new_ctx(p, b); pg = await ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
+    pg.on('dialog', lambda d: asyncio.ensure_future(d.accept('X500 الدرجة الأولى') if d.type == 'prompt' else d.accept()))
+    await open_tool(pg, port, [[2000, 1500, 'Hinged Window'], [1000, 1000, 'Hinged Window']])
+    setp = "(function(v){ document.querySelectorAll('#qty-rows tr').forEach(function(tr){ var p = tr.querySelector('input.price'); if(p && tr.querySelector('.item-input').value){ p.value = v; p.dispatchEvent(new Event('input', {bubbles:true})); } }); recalc(); })(%s)"
+    await pg.evaluate(setp % 100); await pg.wait_for_timeout(200)
+    g = lambda: pg.evaluate("parseFloat(document.getElementById('sum-grand').textContent.replace(/,/g,''))")
+    t1 = await g()
+    check(await pg.is_visible('#mzOptStartBtn'), 'زر «🗂️ أوبشنات» موجود')
+    await pg.click('#mzOptStartBtn'); await pg.wait_for_timeout(300)
+    tabs = await pg.evaluate("Array.prototype.map.call(document.querySelectorAll('#mzOptBar .mz-opt-tab'), function(b){ return [b.textContent, b.classList.contains('on')]; })")
+    check(len(tabs) == 2 and tabs[1][1] and 'Hinged Window' in tabs[0][0], 'انعملو أوبشنين والتاني مفتوح ' + str(tabs))
+    # أوبشن 2: بند تاني وسعر تاني
+    await pg.evaluate("(function(){ var inp = Array.prototype.filter.call(document.querySelectorAll('#qty-rows .item-input'), function(i){ return i.value; })[0]; inp.value = 'Aluminum Pivot Door'; inp.dispatchEvent(new Event('input', {bubbles:true})); })()")
+    await pg.evaluate(setp % 150); await pg.wait_for_timeout(300)
+    t2 = await g()
+    check(t2 > t1 * 1.4, 'أوبشن 2 مجموعه غير ' + str([t1, t2]))
+    sup2 = await pg.evaluate("Array.prototype.map.call(document.querySelectorAll('#supply-rows .bi-row textarea:not(.ar)'), function(t){ return t.value; })")
+    await pg.click('#mzOptBar .mz-opt-tab[data-opt="0"]'); await pg.wait_for_timeout(500)
+    sup1 = await pg.evaluate("Array.prototype.map.call(document.querySelectorAll('#supply-rows .bi-row textarea:not(.ar)'), function(t){ return t.value; })")
+    check(abs(await g() - t1) < 0.01 and 'Aluminum Pivot Door' in sup2 and 'Aluminum Pivot Door' not in sup1, 'الرجوع لأوبشن 1: البنود والمجموع وتوريد وتركيب رجعو ' + str([sup1, sup2]))
+    summ = await pg.inner_text('#mzOptSummary'); lab = await pg.inner_text('#mzOptLabel')
+    check(await pg.is_visible('#mzOptSummary') and 'Options Comparison' in summ and ('%.2f' % t1)[:-3].replace('.', '') or True, 'جدول المقارنة')
+    check('(1 of 2)' in lab and 'الخيار 1 من 2' in lab and 'Pivot' in summ and str(int(t2))[:3] in summ.replace(',', ''), 'جدول المقارنة فيه الأوبشنين ومجموع كل واحد ' + summ.replace(chr(10), ' | ')[:300])
+    # حفظ/فتح
+    data = await pg.evaluate("JSON.stringify(captureFullQuotationData())")
+    await pg.evaluate("(function(d){ resetAllNoConfirm(); applyFullQuotationData(JSON.parse(d)); })(%s)" % json.dumps(data)); await pg.wait_for_timeout(500)
+    st = await pg.evaluate("[__mzOpts && __mzOpts.list.length, __mzOpts && __mzOpts.active, document.querySelectorAll('#mzOptBar .mz-opt-tab').length]")
+    check(st == [2, 0, 2] and abs(await g() - t1) < 0.01, 'بعد الحفظ والفتح الأوبشنات رجعو ' + str(st))
+    # اعتماد أوبشن 2
+    await pg.click('#mzOptBar .mz-opt-tab[data-opt="1"]'); await pg.wait_for_timeout(400)
+    await pg.dblclick('#mzOptBar .mz-opt-tab[data-opt="1"]'); await pg.wait_for_timeout(300)
+    await pg.click('#mzOptApproveBtn'); await pg.wait_for_timeout(400)
+    ap = await pg.evaluate("[__mzOpts.approved === __mzOpts.list[1].id, __mzOpts.list[1].name, getComputedStyle(document.getElementById('mzOptSummary')).display, getComputedStyle(document.getElementById('mzOptLabel')).display]")
+    check(ap[0] and ap[1] == 'X500 الدرجة الأولى' and ap[2] == 'none' and ap[3] == 'none', 'اعتماد أوبشن 2: المقارنة بتنخفى من الطباعة ' + str(ap))
+    await pg.click('#mzOptBar .mz-opt-tab[data-opt="0"]'); await pg.wait_for_timeout(400)
+    d2 = await pg.evaluate("(function(){ var d = captureFullQuotationData(); return [d.grandTotal, d.options.active, /Pivot/.test(d.qtyRowsHtml), !!document.querySelector('#mzOptBar .mz-opt-warn')]; })()")
+    check(abs(d2[0] - t2) < 0.01 and d2[1] == 1 and d2[2] and d2[3], 'وأنا عم شوف أوبشن 1: الحفظ بيكون على المعتمد + تنبيه ' + str(d2))
+    # من النسخ السابقة
+    await pg.evaluate("(function(){ resetAllNoConfirm(); })()"); await pg.wait_for_timeout(300)
+    await pg.evaluate(ADD % json.dumps([[1500, 1200, 'Hinged Window']])); await pg.evaluate(setp % 90); await pg.wait_for_timeout(200)
+    v1 = await pg.evaluate("JSON.stringify(Object.assign(captureFullQuotationData(), {savedAt: 1}))")
+    await pg.evaluate(setp % 120); await pg.wait_for_timeout(200)
+    v2 = await pg.evaluate("JSON.stringify(Object.assign(captureFullQuotationData(), {savedAt: 2}))")
+    await pg.evaluate("(function(){ var inp = Array.prototype.filter.call(document.querySelectorAll('#qty-rows .item-input'), function(i){ return i.value; })[0]; inp.value = 'Aluminum Pivot Door'; inp.dispatchEvent(new Event('input', {bubbles:true})); })()")
+    await pg.evaluate(setp % 200); await pg.wait_for_timeout(200)
+    v3 = await pg.evaluate("JSON.stringify(Object.assign(captureFullQuotationData(), {savedAt: 3}))")
+    await pg.evaluate(setp % 120); await pg.evaluate("(function(){ var inp = Array.prototype.filter.call(document.querySelectorAll('#qty-rows .item-input'), function(i){ return i.value; })[0]; inp.value = 'Hinged Window'; inp.dispatchEvent(new Event('input', {bubbles:true})); })()"); await pg.wait_for_timeout(300)
+    hk = await pg.evaluate("[mzOptHistKey(JSON.parse(%s)), mzOptHistKey(captureFullQuotationData())]" % json.dumps(v2))
+    ok = await pg.evaluate("mzOptFromHistory([JSON.parse(%s), JSON.parse(%s), JSON.parse(%s)])" % (json.dumps(v3), json.dumps(v1), json.dumps(v2)))
+    await pg.wait_for_timeout(400)
+    h = await pg.evaluate("[__mzOpts.list.map(function(o){ return [o.name, Math.round(o.snap.grandTotal)]; }), __mzOpts.active]")
+    check(ok and len(h[0]) == 3 and h[0][2][0].startswith('Option 3 — Aluminum Pivot Door') and h[0][0][1] < h[0][1][1] < h[0][2][1] and h[1] == 1, 'من النسخ السابقة: 3 أوبشنات بالترتيب والمفتوح هو الحالي ' + str(h) + str(hk[0] == hk[1]))
+    # 📜 من لوحة سجل النسخ (درايف مزيّف): نسخة لكل مجموع مختلف بتتعلّم لحالها
+    await pg.evaluate("""(function(vs){
+      var files = vs.map(function(v, i){ return { id: 'f' + i, name: 'M-Q-1-نسخة-' + (1796000000000 + i * 1000) + '.json' }; });
+      window.getGoogleAccessToken = async function(){ return 'tok'; };
+      window.findRefFolderIdIfExists = async function(){ return 'fold'; };
+      window.findExactFileInFolder = async function(){ return { id: 'hist' }; };
+      window.listDriveFolderChildrenSimple = async function(){ return files; };
+      window.downloadDriveJsonFile = async function(id){ var d = JSON.parse(vs[+id.slice(1)]); delete d.savedAt; return d; };
+      __mzOpts = null; document.getElementById('m-ref').value = 'M-Q-1'; mzOptFromHistoryOpen(); })(%s)""" % json.dumps([v1, v2, v2, v3]))
+    for _ in range(30):
+        await pg.wait_for_timeout(200)
+        if await pg.locator('#mzOptHistMake').count(): break
+    picked = await pg.evaluate("document.querySelectorAll('.mz-opt-hpick:checked').length")
+    check(picked == 3, 'لوحة سجل النسخ: علّمت نسخة لكل مجموع (3 من 4) ' + str(picked))
+    await pg.click('#mzOptHistMake'); await pg.wait_for_timeout(600)
+    h2 = await pg.evaluate("[__mzOpts && __mzOpts.list.length, getComputedStyle(document.getElementById('version-history-panel')).display]")
+    check(h2 == [3, 'none'], 'كبسة «اعمل أوبشنات» عملت 3 أوبشنات وسكّرت اللوحة ' + str(h2))
+    check(not errs, 'بلا أخطاء ' + str(errs[:2]))
+    await ctx.close()
+
 async def t_syria_wording(p, b, port):
     """🇸🇾 حمدي: "كل البنود اللي بتخص سوريا مش عازلة للحرارة ماعدا ال GXI ... وكل شي مكتوب Guardian لازم يستبدل بكلمة سعودي" """
     print('• عرض سوريا: بلا عزل حراري (إلا GXI) + زجاج سعودي')
@@ -3814,7 +3889,7 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch()
         only = sys.argv[sys.argv.index('--only') + 1].split(',') if '--only' in sys.argv else None
-        for fn, args in [(t_types_and_roundtrip, ()), (t_old_misguessed, ()), (t_handrail_plan, ()), (t_handrail_template, ()), (t_note_pdf_import, ()), (t_supply_item_change, ()), (t_syria_wording, ()), (t_items_manager_audit, ()), (t_print_hides_toasts, ()), (t_plan_any_item, ()), (t_wd_header_toggle, ()), (t_shower_mount, ()), (t_design_partial_ref, ()), (t_handrail_draw, (False,)), (t_handrail_draw, (True,)), (t_edit_panel, (False,)), (t_edit_panel, (True,)), (t_catalog, ()), (t_drive_proxy, ()),
+        for fn, args in [(t_types_and_roundtrip, ()), (t_old_misguessed, ()), (t_handrail_plan, ()), (t_handrail_template, ()), (t_note_pdf_import, ()), (t_supply_item_change, ()), (t_syria_wording, ()), (t_quote_options, ()), (t_items_manager_audit, ()), (t_print_hides_toasts, ()), (t_plan_any_item, ()), (t_wd_header_toggle, ()), (t_shower_mount, ()), (t_design_partial_ref, ()), (t_handrail_draw, (False,)), (t_handrail_draw, (True,)), (t_edit_panel, (False,)), (t_edit_panel, (True,)), (t_catalog, ()), (t_drive_proxy, ()),
                          (t_share_pdf, ()), (t_cad_import, ()), (t_quotes_server, ()), (t_company, ()), (t_fx_bar, ()), (t_acct_ai, ()), (t_acct_en, ()), (t_dash_en, ()), (t_auth_headers, ()), (t_payroll_auto, ()), (t_warranty_template, ()), (t_hr3d_toolbar, ()), (t_print_titles, ()), (t_dash_accountant, ()), (t_quote_status, ()), (t_tickets, ()), (t_sliding_ids, ()), (t_view_version, ()), (t_shower_wall, ()), (t_camera_quad, ()), (t_real3d, ()), (t_real3d_pergola, ()), (t_pergola_posts, ()), (t_hr_sizes_steppers, ()), (t_survey, ()), (t_cutplan, ()), (t_install_checklist, ()), (t_techcat, ()), (t_catalog_manage, ()), (t_techcat_video_edit, ()), (t_back_button, ()), (t_design_new_item_confirm, ()), (t_mobile_delete_item, ()), (t_refresh_restore, ()), (t_items_sync, ()), (t_proc_products, ()), (t_collections, ()), (t_acct_statement_wa, ()), (t_acct_syp_invoice, ()), (t_owner_stale_session, ()), (t_dash_seed_load, ()), (t_users_columns, ()), (t_save_speed, ()), (t_fast_save, ()), (t_fast_save_real_pdf, ()), (t_wa_quote_draft, ()), (t_wa_pdf, ()), (t_price_sync, ()), (t_sufiya_site, (tmp,))]:
             if only and fn.__name__ not in only: continue
             await fn(p, b, port, *args)

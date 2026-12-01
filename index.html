@@ -1132,6 +1132,21 @@
   .item-mgr-row .full{ grid-column:1 / -1; }
   .item-mgr-row textarea{ width:100%; min-height:20px; }
   .item-mgr-row-controls{ grid-column:1 / -1; text-align:right; }
+
+  /* 🗂️ أوبشنات عرض السعر */
+  .mz-opt-bar{ display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:0 0 8px; padding:8px 10px; border:1px dashed #c9d3e0; border-radius:8px; background:#f7f9fc; direction:rtl; font-family:system-ui,Tahoma,sans-serif; font-size:13px; }
+  .mz-opt-bar .mz-opt-tab{ border:1px solid #c9d3e0; background:#fff; border-radius:16px; padding:4px 12px; cursor:pointer; font-size:13px; }
+  .mz-opt-bar .mz-opt-tab.on{ background:var(--main,#1f3b63); color:#fff; border-color:var(--main,#1f3b63); }
+  .mz-opt-bar .mz-opt-tab.ok{ box-shadow:0 0 0 2px #2e9d57 inset; }
+  .mz-opt-bar .mz-opt-sep{ flex:1; }
+  .mz-opt-bar button.small{ font-size:12px; }
+  .mz-opt-warn{ color:#b45309; font-size:12px; width:100%; }
+  #mzOptLabel{ display:none; text-align:center; font-weight:700; font-size:13px; margin:2px 0 6px; color:var(--main,#1f3b63); }
+  #mzOptSummary{ display:none; margin:10px 0 4px; }
+  #mzOptSummary table{ width:100%; border-collapse:collapse; font-size:12px; }
+  #mzOptSummary th, #mzOptSummary td{ border:1px solid #c9d3e0; padding:5px 8px; text-align:center; }
+  #mzOptSummary th{ background:#eef2f8 !important; color:#1f3b63 !important; font-weight:700; }
+  #mzOptSummary tr.cur td{ background:#fff8e6; font-weight:700; }
   .items-mgr-tools{ display:flex; gap:8px; align-items:center; margin:0 0 10px; flex-wrap:wrap; }
   .items-mgr-tools input[type=search]{ flex:1; min-width:200px; padding:8px 10px; border:1px solid var(--line); border-radius:6px; font-size:14px; }
   .items-mgr-count{ color:var(--muted); font-size:12px; }
@@ -2137,8 +2152,10 @@
         </div>
       </div>
     </div>
+    <div id="mzOptBar" class="mz-opt-bar no-print"></div>
     <div class="table-block">
     <div class="section-title banner-title banner-title-oneline"><span>Table of Qty</span><span class="ar">جدول الكميات</span></div>
+    <div id="mzOptLabel"></div>
     <table id="qty-table">
       <thead>
         <tr>
@@ -2198,6 +2215,7 @@
         <tr class="words-row words-row-ar"><td colspan="9" id="sum-words-ar" class="ar">فقط — درهم لا غير</td><td class="remove-col"></td></tr>
       </tfoot>
     </table>
+    <div id="mzOptSummary"></div>
     </div>
     <div class="add-btn-wrap"><button class="small" onclick="addQtyRow()">+ Add row</button> <button class="small" id="cadImportBtn" onclick="mzCadOpen()" title="اقرا الشبابيك والأبواب ومقاساتها وعددها من مخطط أوتوكاد (DXF)">📐 من مخطط أوتوكاد</button></div>
   </div>
@@ -4148,6 +4166,7 @@ window.addEventListener('error', function(e){ try{ window.__mzSelfErrors.push((e
 window.addEventListener('unhandledrejection', function(e){ try{ window.__mzSelfErrors.push('promise: '+((e.reason&&e.reason.message)||e.reason)); }catch(x){} });
 
 function recalc(){
+  if(window.__mzOpts) setTimeout(function(){ try{ mzOptRender(); }catch(e){} }, 0);
   document.querySelectorAll('#qty-rows tr').forEach(tr=>{
     const totalInput = tr.querySelector('.line-total');
     if(totalInput.dataset.manual === '1') return;
@@ -4246,6 +4265,7 @@ function resetAll(){
 // عندها أصلًا تأكيد منفصل خاص فيها (متل deleteQuotationFromDrive تحت)، بدون ما نطلع مربعي تأكيد
 // وراء بعض على نفس الكبسة.
 function resetAllNoConfirm(){
+  try{ window.__mzOpts = null; setTimeout(mzOptRender, 0); }catch(e){}
   clearDraft();
   try{ sessionStorage.setItem('mz-wd-open', '0'); }catch(e){} // عرض سعر جديد فاضي بالنية - ما منحتاج نرجع نقترح مسودة عرض السعر القديم بعد هلق
   // 🛠️ 2026-10-04.9 (فحص شامل - فقدان بيانات): عرض سعر جديد كان يرث هوية المسودة/التصميم القديم (draftId/
@@ -4861,6 +4881,174 @@ function toggleQuoteSection(sectionBodyId, show){
   if(el) el.classList.toggle('section-hidden', !show);
 }
 
+/* 🗂️ 2026-12-01 أوبشنات عرض السعر (حمدي: "بكون مسعر له على الاكس 300 ... بيقول لي طيب والاكس 500 ... كمان الجي اكس ...
+   أفضل زر اسمه اوبشن: اوبشن 1 اوبشن 2 اوبشن 3، آخر شي اللي بيعتمد عليه وبيوقع عليه"):
+   - نفس العرض (نفس الرقم والزبون والدفعات والملاحظات)، بس كل أوبشن إله: جدول الكميات + «توريد وتركيب» + مواصفات الألمنيوم
+     والزجاج + الإكسسوارات + الخصم + التصميم + المجموع.
+   - الطباعة: الأوبشن المفتوح بالتفصيل + جدول مقارنة بكل الأوبشنات ومجموع كل واحد.
+   - «✅ اعتماد»: العرض بيصير على الأوبشن المعتمد (الطباعة والحفظ والعقد والمشتريات)، والباقي بيضلّو محفوظين ومخفيين.
+   - «📜 من النسخ السابقة»: بيعمل أوبشنات من نسخ قديمة للعرض (سجل النسخ). */
+window.__mzOpts = null;
+const MZ_OPT_ROWS = ['supply-rows', 'alum-spec-rows', 'specs-rows', 'acc-rows'];
+const MZ_OPT_FIELDS = ['discount-amount', 'discount-pct', 'm-glassType', 'm-glassTypeOther', 'm-alumColor', 'alum-section-toggle', 'glass-section-toggle'];
+function mzOptSnapFrom(d){
+  d = d || {}; const rows = {}, fields = {};
+  MZ_OPT_ROWS.forEach(k => { if(d.rows && typeof d.rows[k] === 'string') rows[k] = d.rows[k]; });
+  MZ_OPT_FIELDS.forEach(k => { if(d.fields && Object.prototype.hasOwnProperty.call(d.fields, k)) fields[k] = d.fields[k]; });
+  return { qtyRowsHtml: d.qtyRowsHtml || '', rows, fields, discountManual: !!d.discountManual, areaExtraThird: d.areaExtraThird,
+    designItems: Array.isArray(d.designItems) ? d.designItems : [], designNextId: d.designNextId, designPurchSummaries: d.designPurchSummaries || null, grandTotal: +d.grandTotal || 0 };
+}
+function mzOptOverlay(data, snap){
+  if(!snap) return data;
+  data.qtyRowsHtml = snap.qtyRowsHtml; data.rows = Object.assign({}, data.rows || {}, snap.rows || {});
+  data.fields = Object.assign({}, data.fields || {}, snap.fields || {});
+  data.discountManual = snap.discountManual; data.areaExtraThird = snap.areaExtraThird;
+  data.designItems = snap.designItems || []; data.designNextId = snap.designNextId;
+  if(snap.designPurchSummaries) data.designPurchSummaries = snap.designPurchSummaries; else delete data.designPurchSummaries;
+  data.grandTotal = snap.grandTotal;
+  return data;
+}
+function mzOptItemNames(html){
+  const out = []; try{ const t = document.createElement('tbody'); t.innerHTML = mzSanitizeHtml(String(html || ''));
+    t.querySelectorAll('.item-input').forEach(i => { const v = (i.getAttribute('value') || '').trim(); if(v) out.push(v); }); }catch(e){}
+  return out;
+}
+function mzOptMainItems(snap){
+  const c = {}; mzOptItemNames(snap && snap.qtyRowsHtml).forEach(n => { c[n] = (c[n] || 0) + 1; });
+  return Object.keys(c).sort((a, b) => c[b] - c[a]);
+}
+function mzOptCur(){ const k = (typeof getCurrentCurrencyKey === 'function') ? getCurrentCurrencyKey() : 'aed'; return ({ aed: 'AED', usd: 'USD', syp: 'SYP' })[k] || String(k).toUpperCase(); }
+function mzOptAutoName(snap, n){ const m = mzOptMainItems(snap)[0]; return (m ? m : ('Option ' + n)); }
+function mzOptIdx(id){ const O = window.__mzOpts; return O ? O.list.findIndex(o => o.id === id) : -1; }
+function mzOptNewId(){ return 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); }
+// بتتنادى من captureFullQuotationData: بتحدّث لقطة الأوبشن المفتوح، وإذا في أوبشن معتمد غيره → البيانات الأساسية للمعتمد
+function mzOptOnCapture(data){
+  const O = window.__mzOpts; if(!O || !O.list || !O.list.length) return data;
+  if(O.active >= O.list.length) O.active = 0;
+  O.list[O.active].snap = mzOptSnapFrom(data);
+  O.list[O.active].snap.grandTotal = +data.grandTotal || 0;
+  const ai = O.approved ? mzOptIdx(O.approved) : -1;
+  if(ai >= 0 && ai !== O.active){ mzOptOverlay(data, O.list[ai].snap); }
+  data.options = JSON.parse(JSON.stringify({ v: 1, active: ai >= 0 ? ai : O.active, approved: O.approved || null, list: O.list }));
+  return data;
+}
+function mzOptOnApply(data){
+  const o = data && data.options;
+  window.__mzOpts = (o && Array.isArray(o.list) && o.list.length) ? JSON.parse(JSON.stringify({ active: Math.min(+o.active || 0, o.list.length - 1), approved: o.approved || null, list: o.list })) : null;
+  setTimeout(mzOptRender, 0);
+}
+function mzOptSwitch(i, quiet){
+  const O = window.__mzOpts; if(!O || !O.list[i]) return;
+  if(i === O.active){ mzOptRender(); return; }
+  const savedApproved = O.approved; O.approved = null; // (لحتى ما يركّب المعتمد فوق المفتوح وقت اللقطة)
+  const cur = captureFullQuotationData();
+  O.approved = savedApproved;
+  const merged = JSON.parse(JSON.stringify(cur));
+  mzOptOverlay(merged, O.list[i].snap);
+  merged.options = { active: i, approved: O.approved || null, list: O.list };
+  window.__mzOptSwitching = true;
+  try{ applyFullQuotationData(merged); } finally { window.__mzOptSwitching = false; }
+
+  if(!quiet) try{ showMerzonaToast('🗂️ ' + O.list[i].name, true); }catch(e){}
+}
+function mzOptStart(){
+  if(window.__mzOpts) return;
+  const cur = captureFullQuotationData();
+  window.__mzOpts = { active: 0, approved: null, list: [{ id: mzOptNewId(), name: '', snap: mzOptSnapFrom(cur) }] };
+  window.__mzOpts.list[0].name = 'Option 1 — ' + mzOptAutoName(window.__mzOpts.list[0].snap, 1);
+  mzOptAdd();
+}
+function mzOptAdd(){
+  const O = window.__mzOpts; if(!O){ mzOptStart(); return; }
+  captureFullQuotationData();
+  const src = O.list[O.active];
+  O.list.push({ id: mzOptNewId(), name: 'Option ' + (O.list.length + 1), snap: JSON.parse(JSON.stringify(src.snap)) });
+  const ni = O.list.length - 1;
+  O.active = ni; mzOptRender();
+  try{ showMerzonaToast('🗂️ انعمل ' + O.list[ni].name + ' (نسخة من ' + src.name + ') - غيّر البنود والأسعار متل ما بدك', true); }catch(e){}
+
+}
+function mzOptRename(i){
+  const O = window.__mzOpts; if(!O || !O.list[i]) return;
+  const v = prompt('اسم الأوبشن (بيطلع بالطباعة):', O.list[i].name); if(v == null) return;
+  O.list[i].name = String(v).trim() || O.list[i].name; mzOptRender()
+}
+function mzOptDelete(i){
+  const O = window.__mzOpts; if(!O || !O.list[i]) return;
+  if(!confirm('تحذف «' + O.list[i].name + '» من هالعرض؟')) return;
+  if(O.approved === O.list[i].id) O.approved = null;
+  if(i === O.active){ const j = i === 0 ? 1 : i - 1; if(O.list[j]) mzOptSwitch(j, true); }
+  const k = mzOptIdx(O.list[i] ? O.list[i].id : ''); // (الترتيب ما بيتغيّر بالتبديل)
+  O.list.splice(i, 1);
+  if(O.active > i) O.active--;
+  if(O.list.length <= 1){ window.__mzOpts = null; }
+  mzOptRender()
+}
+function mzOptApprove(i){
+  const O = window.__mzOpts; if(!O || !O.list[i]) return;
+  if(O.approved === O.list[i].id){
+    if(!confirm('تلغي اعتماد «' + O.list[i].name + '»؟ (بترجع كل الأوبشنات تنطبع للمقارنة)')) return;
+    O.approved = null; mzOptRender(); return;
+  }
+  if(!confirm('✅ تعتمد «' + O.list[i].name + '»؟\n\nالعرض (الطباعة والحفظ والعقد والمشتريات) بيصير عليه، والأوبشنات التانية بتضل محفوظة بس ما بتنطبع.')) return;
+  if(i !== O.active) mzOptSwitch(i, true);
+  O.approved = O.list[i].id; mzOptRender();
+
+  try{ showMerzonaToast('✅ انعتمد «' + O.list[i].name + '» - احفظ العرض', true); }catch(e){}
+}
+function mzOptRender(){
+  const bar = document.getElementById('mzOptBar'), lab = document.getElementById('mzOptLabel'), sum = document.getElementById('mzOptSummary');
+  if(!bar) return;
+  const O = window.__mzOpts, E = (t) => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  if(!O){
+    bar.innerHTML = '<button class="small" id="mzOptStartBtn" onclick="mzOptStart()" title="نفس العرض بأكتر من نظام/سعر (متل X300 وX500 وGXI) - الزبون بيختار وإنت بتعتمد">🗂️ أوبشنات</button>'
+      + '<button class="small" onclick="mzOptFromHistoryOpen()" title="اعمل أوبشنات من نسخ قديمة لهالعرض">📜 أوبشنات من النسخ السابقة</button>';
+    if(lab) lab.style.display = 'none'; if(sum){ sum.style.display = 'none'; sum.innerHTML = ''; }
+    return;
+  }
+  const ai = O.approved ? mzOptIdx(O.approved) : -1;
+  let h = '<b>🗂️ الأوبشنات:</b>';
+  O.list.forEach((o, i) => { h += '<button class="mz-opt-tab' + (i === O.active ? ' on' : '') + (i === ai ? ' ok' : '') + '" data-opt="' + i + '" onclick="mzOptSwitch(' + i + ')" ondblclick="mzOptRename(' + i + ')" title="كبسة: افتحو · كبستين: غيّر الاسم">' + (i === ai ? '✅ ' : '') + E(o.name) + '</button>'; });
+  h += '<button class="small" id="mzOptAddBtn" onclick="mzOptAdd()" title="أوبشن جديد نسخة من المفتوح">➕ أوبشن</button><span class="mz-opt-sep"></span>'
+    + '<button class="small" onclick="mzOptRename(' + O.active + ')">✏️ الاسم</button>'
+    + '<button class="small" id="mzOptApproveBtn" onclick="mzOptApprove(' + O.active + ')">' + (ai === O.active ? '↩️ إلغاء الاعتماد' : '✅ اعتماد هاد الأوبشن') + '</button>'
+    + '<button class="small" onclick="mzOptDelete(' + O.active + ')">🗑️ حذف</button>';
+  if(ai >= 0 && ai !== O.active) h += '<div class="mz-opt-warn">⚠️ عم تشوف «' + E(O.list[O.active].name) + '» - المعتمد هو «' + E(O.list[ai].name) + '» (هوي يلي بينحفظ وبينطبع بالعرض الأساسي).</div>';
+  bar.innerHTML = h;
+  const showAll = ai < 0 && O.list.length > 1;
+  if(lab){
+    lab.style.display = showAll ? 'block' : 'none';
+    const nm = O.list[O.active].name, hasNo = /^option\s*\d/i.test(nm);
+    lab.innerHTML = showAll ? ('<span dir="ltr">' + (hasNo ? '' : 'Option ' + (O.active + 1) + ': ') + E(nm) + ' (' + (O.active + 1) + ' of ' + O.list.length + ')</span> · <span dir="rtl">الخيار ' + (O.active + 1) + ' من ' + O.list.length + '</span>') : '';
+  }
+  if(sum){
+    if(!showAll){ sum.style.display = 'none'; sum.innerHTML = ''; return; }
+    const live = parseFloat(((document.getElementById('sum-grand') || {}).textContent || '0').replace(/,/g, '')) || 0;
+    let t = '<div class="section-title banner-title banner-title-oneline"><span>Options Comparison</span><span class="ar">مقارنة الخيارات</span></div><table><thead><tr><th>#</th><th>Option - الخيار</th><th>Main items - البنود الرئيسية</th><th>Total - المجموع (' + mzOptCur() + ')</th></tr></thead><tbody>';
+    O.list.forEach((o, i) => {
+      const tot = i === O.active ? live : (+(o.snap && o.snap.grandTotal) || 0);
+      t += '<tr' + (i === O.active ? ' class="cur"' : '') + '><td>' + (i + 1) + '</td><td>' + E(o.name) + '</td><td>' + E(mzOptMainItems(o.snap).slice(0, 3).join(' · ')) + '</td><td>' + (typeof fmtMoney === 'function' ? fmtMoney(tot) : tot.toFixed(2)) + '</td></tr>';
+    });
+    sum.innerHTML = t + '</tbody></table>'; sum.style.display = 'block';
+  }
+}
+// 📜 أوبشنات من سجل النسخ: منفتح لوحة سجل النسخ، وفيها خانات اختيار
+function mzOptFromHistoryOpen(){ window.__mzOptPick = true; try{ openVersionHistoryPanel(); }catch(e){ alert('ما قدرت إفتح سجل النسخ: ' + e.message); } }
+function mzOptHistKey(d){ return (Math.round((+d.grandTotal || 0) * 100) / 100) + '|' + mzOptItemNames(d.qtyRowsHtml).join('§'); }
+function mzOptFromHistory(datas){
+  datas = (datas || []).filter(d => d && typeof d.qtyRowsHtml === 'string').sort((a, b) => (a.savedAt || a.quotationSavedAt || 0) - (b.savedAt || b.quotationSavedAt || 0));
+  if(datas.length < 2){ alert('اختار نسختين أو أكتر.'); return false; }
+  const cur = captureFullQuotationData(), ck = mzOptHistKey(cur);
+  const list = datas.map((d, i) => { const snap = mzOptSnapFrom(d); return { id: mzOptNewId() + i, name: 'Option ' + (i + 1) + ' — ' + mzOptAutoName(snap, i + 1), snap, from: d.savedAt || 0 }; });
+  let act = datas.findIndex(d => mzOptHistKey(d) === ck); if(act < 0) act = list.length - 1;
+  window.__mzOpts = { active: act, approved: null, list };
+  const merged = JSON.parse(JSON.stringify(cur)); mzOptOverlay(merged, list[act].snap); merged.options = window.__mzOpts;
+  window.__mzOptSwitching = true; try{ applyFullQuotationData(merged); } finally { window.__mzOptSwitching = false; }
+
+  try{ showMerzonaToast('🗂️ انعملو ' + list.length + ' أوبشنات من النسخ السابقة - راجع أسماءهن واحفظ العرض', true); }catch(e){}
+  return true;
+}
+
 function captureFullQuotationData(){
   try{ mzFlushCustomItemNames(); }catch(e){}
   // مهم: خانات input/textarea بتحدّث قيمتها (property) وقت الكتابة، بس الـattribute/النص جوا الوسم
@@ -4918,6 +5106,7 @@ function captureFullQuotationData(){
   data.currentDesignName = currentDesignName || null;
   data.designSavedAt = currentDesignSavedAt || 0;
   data.quotationSavedAt = Date.now();
+  try{ mzOptOnCapture(data); }catch(e){ console.warn('[أوبشنات]', e); }
   return data;
 }
 
@@ -4927,6 +5116,7 @@ function applyFullQuotationData(data){
   // تربط currentDraftId بنفس القيمة المحفوظة فيها - هيك "حفظ كمسودة" التالي بيحدّث نفس ملف الـJSON
   // عالدرايف بدل ما ينشئ ملف تاني مكرر.
   try{ mzStripLeakedDesign(data); }catch(e){ console.warn('[تنظيف تصميم دخيل]', e); }
+  try{ mzOptOnApply(data); }catch(e){ console.warn('[أوبشنات]', e); }
   currentDraftId = data.draftId || null;
   window.__mzDraftBoundRef = (data.fields && data.fields['m-ref']) ? String(data.fields['m-ref']).replace(/\s+/g,'').toUpperCase() : null;
   window.__mzDesignBoundRef = window.__mzDraftBoundRef;
@@ -5006,7 +5196,7 @@ function applyFullQuotationData(data){
     // القديم (ما كان في أي طريقة لإطفائه أصلًا) - منفعّل الثلث تلقائيًا ومنطلّع تنبيه واضح بالمجموع قبل/بعد.
     let __healedThird = false;
     try{
-      if(data.areaExtraThird === false){
+      if(data.areaExtraThird === false && !window.__mzOptSwitching){ // (الأوبشنات: كل أوبشن بيضل متل ما انعمل)
         const refV = (data.fields && data.fields['m-ref']) || '', dtV = (data.fields && data.fields['m-date']) || '';
         if(getBranchFromRef(refV) === 'syria' && dtV >= '2026-10-07'){ __mzAreaExtraThird = null; __healedThird = true; }
       }
@@ -5723,6 +5913,7 @@ function mzApplyCompanyBranches(){
   }catch(e){ console.warn('[إعدادات الشركة] الفروع:', e); }
 }
 document.addEventListener('DOMContentLoaded', mzApplyCompanyBranches);
+document.addEventListener('DOMContentLoaded', function(){ try{ mzOptRender(); }catch(e){} });
 window.addEventListener('mz-company', ()=>{ mzApplyCompanyBranches(); try{ const b = getCurrentBranch(); applyBranchAddress(b); updateVatVisibility(b); updateBankInfoVisibility(b); if(typeof recalcSummary === 'function') recalcSummary(); }catch(e){} });
 function updateVatVisibility(branch){
   const row = document.getElementById('vat-row');
@@ -6903,6 +7094,13 @@ function openVersionHistoryPanel(){
   refreshVersionHistoryPanel(refRaw);
 }
 window.openVersionHistoryPanel = openVersionHistoryPanel;
+function mzOptHistMake(){
+  const ids = Array.from(document.querySelectorAll('.mz-opt-hpick:checked')).map(c => c.dataset.fileId);
+  const datas = ids.map(id => (window.__mzHistData || {})[id]).filter(Boolean);
+  if(datas.length < 2){ alert('علّم نسختين أو أكتر.'); return; }
+  if(window.__mzOpts && !confirm('العرض فيه أوبشنات هلق - بدك تستبدلهن بهالنسخ؟')) return;
+  if(mzOptFromHistory(datas)) closeVersionHistoryPanel();
+}
 
 function closeVersionHistoryPanel(){
   const panel = document.getElementById('version-history-panel');
@@ -6938,6 +7136,8 @@ async function refreshVersionHistoryPanel(refRaw){
         const f = files[nextIdx++];
         try{
           const data = await downloadDriveJsonFile(f.id, token);
+          // (ملفات سجل النسخ ما فيها savedAt - الوقت باسم الملف أو quotationSavedAt)
+          if(data && !data.savedAt){ const mt = String(f.name || '').match(/-(\d{12,})\.json$/); data.savedAt = mt ? +mt[1] : (data.quotationSavedAt || 0); }
           entries.push({ fileId: f.id, data });
         }catch(e){ console.warn('[سجل النسخ] تعذّر قراءة نسخة', f.name, e); }
       }
@@ -6969,12 +7169,19 @@ async function refreshVersionHistoryPanel(refRaw){
         diffLine = parts.length ? parts.join(' — ') : 'بدون تغيير ملحوظ بالمجموع/عدد البنود (يمكن تعديل بالتفاصيل/المواصفات فقط)';
       }
       prevEntry = entry;
-      return { fileId: entry.fileId, when, client, total, rowCount, diffLine, savedAt: d.savedAt||0 };
+      return { fileId: entry.fileId, when, client, total, rowCount, diffLine, savedAt: d.savedAt||0, okey: mzOptHistKey(d), main: mzOptMainItems(mzOptSnapFrom(d))[0] || '' };
     }).reverse(); // الأحدث فوق
-    rowsEl.innerHTML = rowsHtml.map(r=>{
+    window.__mzHistData = {}; entries.forEach(e => { window.__mzHistData[e.fileId] = e.data; });
+    // التعليم التلقائي: نسخة وحدة (الأحدث) لكل مجموع مختلف - كل سعر مختلف = أوبشن
+    const pickSeen = {}; rowsHtml.forEach(r => { const k = String(r.total); r.pick = !pickSeen[k]; pickSeen[k] = 1; });
+    const distinctN = rowsHtml.filter(r => r.pick).length, wantPick = !!window.__mzOptPick; window.__mzOptPick = false;
+    rowsEl.innerHTML = `<div class="controls" id="mzOptHistBar" style="justify-content:space-between;align-items:center;background:#f7f9fc;border:1px dashed #c9d3e0;border-radius:8px;padding:8px 10px;margin-bottom:6px;flex-wrap:wrap;gap:6px;">
+        <span style="font-size:12.5px;">🗂️ علّم النسخ يلي بدك ياها أوبشنات (علّمت نسخة لكل مجموع مختلف: ${distinctN}${wantPick ? '' : ' - علّمهن بإيدك'})</span>
+        <button class="export-btn" id="mzOptHistMake" onclick="mzOptHistMake()">🗂️ اعمل أوبشنات من المعلّم</button></div>` + rowsHtml.map(r=>{
       return `<div class="controls" style="justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);padding:8px 0;flex-wrap:wrap;gap:6px;">
         <div>
-          <b style="font-size:13px;">🕘 ${escapeHtmlForHistory(r.when)}</b><br>
+          <label style="font-size:12px;cursor:pointer;"><input type="checkbox" class="mz-opt-hpick" data-file-id="${escapeHtmlForHistory(r.fileId)}"${wantPick && r.pick ? ' checked' : ''}> أوبشن</label>
+          <b style="font-size:13px;">🕘 ${escapeHtmlForHistory(r.when)}</b>${r.main ? ' <span style="font-size:11.5px;">· ' + escapeHtmlForHistory(r.main) + '</span>' : ''}<br>
           <span style="font-size:11.5px;color:var(--muted);">${r.client ? ('الزبون: ' + escapeHtmlForHistory(r.client) + ' — ') : ''}المجموع: ${escapeHtmlForHistory(String(r.total))} — عدد البنود: ${r.rowCount}</span><br>
           <span style="font-size:11.5px;color:var(--aux1);">${escapeHtmlForHistory(r.diffLine)}</span>
         </div>
@@ -7814,7 +8021,7 @@ function mzQuoteSig(){
       if(el.closest('#mzShareModal')) return;
       parts.push(el.type === 'checkbox' || el.type === 'radio' ? (el.checked ? '1' : '0') : String(el.value || ''));
     });
-    try{ parts.push(JSON.stringify(captureFullQuotationData().designItems || [])); }catch(e){}
+    try{ const cd = captureFullQuotationData(); parts.push(JSON.stringify(cd.designItems || [])); if(cd.options) parts.push(JSON.stringify(cd.options.list.map(o => [o.id, o.name, o.snap && o.snap.grandTotal])) + '|' + cd.options.approved); }catch(e){}
     const str = parts.join('\u0001'); let h = 0;
     for(let i = 0; i < str.length; i++){ h = ((h << 5) - h + str.charCodeAt(i)) | 0; }
     return parts.length + ':' + str.length + ':' + h;
