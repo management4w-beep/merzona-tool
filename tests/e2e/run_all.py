@@ -1325,6 +1325,16 @@ async def t_quote_options(p, b, port):
     await pg.click('#mzOptHistMake'); await pg.wait_for_timeout(600)
     h2 = await pg.evaluate("[__mzOpts && __mzOpts.list.length, getComputedStyle(document.getElementById('version-history-panel')).display]")
     check(h2 == [3, 'none'], 'كبسة «اعمل أوبشنات» عملت 3 أوبشنات وسكّرت اللوحة ' + str(h2))
+    # 🗂️ عرض سهام (S-Q-260006): بيتحوّل لحاله لأوبشنات من سجل النسخ أول ما ينفتح
+    await pg.evaluate("(function(){ try{ localStorage.removeItem('mz-opt-auto-S-Q-260006'); }catch(e){} resetAllNoConfirm(); })()"); await pg.wait_for_timeout(300)
+    await pg.evaluate("(function(v){ var d = JSON.parse(v); d.fields['m-ref'] = 'S-Q-260006'; delete d.options; window.__mzOpts = null; applyFullQuotationData(d); })(%s)" % json.dumps(v3))
+    for _ in range(30):
+        await pg.wait_for_timeout(200)
+        if await pg.evaluate("!!(window.__mzOpts && __mzOpts.list.length)"): break
+    au = await pg.evaluate("[__mzOpts && __mzOpts.list.map(function(o){ return o.name; }), __mzOpts && __mzOpts.active, !!localStorage.getItem('mz-opt-auto-S-Q-260006')]")
+    check(au[0] and len(au[0]) == 3 and 'X300' in au[0][1] and 'X500' in au[0][2] and 'عادي' in au[0][0] and au[1] == 2 and au[2], 'عرض سهام تحوّل لحاله: عادي / X300 / X500 والمفتوح هو الحالي ' + str(au))
+    await pg.evaluate("(function(v){ var d = JSON.parse(v); d.fields['m-ref'] = 'S-Q-260006'; delete d.options; window.__mzOpts = null; applyFullQuotationData(d); })(%s)" % json.dumps(v3)); await pg.wait_for_timeout(2500)
+    check(await pg.evaluate("!window.__mzOpts"), 'التحويل التلقائي بيصير مرة وحدة بس')
     check(not errs, 'بلا أخطاء ' + str(errs[:2]))
     await ctx.close()
 

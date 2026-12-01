@@ -5049,6 +5049,32 @@ function mzOptFromHistory(datas){
   return true;
 }
 
+
+/* 🗂️ 2026-12-01 (حمدي: "عرض سهام ... السلايدنج العادي، وبعدين اكس 300 بعدين اكس 500 ... بدي اياك تعدل على عرض سهام نفسه"):
+   تحويل لمرة وحدة: لما ينفتح العرض وما فيه أوبشنات، منجيب سجل نسخه من درايف (نسخة لكل مجموع مختلف، بالترتيب) ومنعملهن أوبشنات بهالأسماء. */
+const MZ_OPT_AUTO = { 'S-Q-260006': ['Option 1 — Sliding (Standard) سلايدنج عادي', 'Option 2 — X300', 'Option 3 — X500'] };
+async function mzOptAutoFromHistory(ref){
+  const names = MZ_OPT_AUTO[ref]; if(!names || window.__mzOpts) return false;
+  const flag = 'mz-opt-auto-' + ref; try{ if(localStorage.getItem(flag)) return false; }catch(e){}
+  const token = await getGoogleAccessToken();
+  const folderId = await findRefFolderIdIfExists(ref, getBranchFromRef(ref), token); if(!folderId) return false;
+  const hist = await findExactFileInFolder('سجل النسخ', folderId, token); if(!hist) return false;
+  const files = await listDriveFolderChildrenSimple(hist.id, token);
+  const datas = [];
+  for(const f of files){ try{ const d = await downloadDriveJsonFile(f.id, token); if(d && !d.savedAt){ const mt = String(f.name || '').match(/-(\d{12,})\.json$/); d.savedAt = mt ? +mt[1] : (d.quotationSavedAt || 0); } if(d && typeof d.qtyRowsHtml === 'string') datas.push(d); }catch(e){} }
+  datas.sort((a, b) => a.savedAt - b.savedAt);
+  const last = {}; datas.forEach(d => { last[Math.round((+d.grandTotal || 0) * 100)] = d; });
+  const picks = Object.values(last).sort((a, b) => a.savedAt - b.savedAt);
+  const curRef = ((document.getElementById('m-ref') || {}).value || '').replace(/\s+/g, '').toUpperCase();
+  if(curRef !== ref || window.__mzOpts || picks.length < 2) return false;
+  if(!mzOptFromHistory(picks)) return false;
+  window.__mzOpts.list.forEach((o, i) => { if(names[i]) o.name = names[i]; });
+  mzOptRender();
+  try{ localStorage.setItem(flag, String(Date.now())); }catch(e){}
+  try{ mzShowNotice('🗂️ <b>عرض ' + ref + ' صار فيه ' + picks.length + ' أوبشنات</b> من نسخه السابقة: ' + window.__mzOpts.list.map(o => o.name + ' (' + fmtMoney(o.snap.grandTotal) + ')').join(' · ') + '<br>افتح الأوبشن يلي اعتمده الزبون واكبس «✅ اعتماد هاد الأوبشن»، وبعدين احفظ العرض.'); }catch(e){}
+  return true;
+}
+
 function captureFullQuotationData(){
   try{ mzFlushCustomItemNames(); }catch(e){}
   // مهم: خانات input/textarea بتحدّث قيمتها (property) وقت الكتابة، بس الـattribute/النص جوا الوسم
@@ -5205,6 +5231,8 @@ function applyFullQuotationData(data){
     recalc();
     syncPage2Header();
     try{ mzUpdateThirdBox(); }catch(e){}
+    try{ const rf = String((data.fields && data.fields['m-ref']) || '').replace(/\s+/g, '').toUpperCase();
+      if(MZ_OPT_AUTO[rf] && !data.options && !window.__mzOptSwitching && !/mzview/.test(location.hash)) setTimeout(function(){ mzOptAutoFromHistory(rf).catch(function(e){ console.warn('[أوبشنات تلقائي]', e); }); }, 1500); }catch(e){}
     // مقارنة المجموع المحفوظ بالمحسوب: أي فرق = تنبيه ظاهر فورًا (مو بصمت)
     try{
       const savedG = parseFloat(data.grandTotal), nowG = parseMoney(document.getElementById('sum-grand').textContent);
