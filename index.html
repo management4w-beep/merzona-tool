@@ -1875,6 +1875,9 @@
   .print-item-canvas svg{ max-width:100%; height:auto; }
   .print-item-caption{ font-size:10px; color:#333; margin-top:6px; text-align:center; line-height:1.5; font-family:'Tajawal',sans-serif; }
   .print-item-caption .cls{ font-weight:700; color:#A15C1E; font-family:'JetBrains Mono',monospace; }
+  .print-item-glass{ font-size:11px; color:#0d3b5c; margin-top:5px; text-align:center; line-height:1.45; border-top:1px dashed #ccc; padding-top:4px; }
+  .mz-glass-line{ margin-top:6px; font-size:12px; line-height:1.5; color:var(--wd-cyan,#5ec8ff); cursor:pointer; }
+  .mz-glass-line.mz-glass-empty{ opacity:.6; }
   .print-item-ref{ font-size:11px; color:#1a1a2e; margin-top:6px; text-align:center; font-family:'JetBrains Mono',monospace; border-top:1px dashed #ccc; padding-top:5px; }
   .print-item-ref b{ color:#A15C1E; font-size:13px; }
   .print-item-mfg{ font-size:11px; color:#1a1a2e; margin-top:6px; text-align:center; font-family:'JetBrains Mono',monospace; border-top:1px dashed #c0392b; padding-top:5px; }
@@ -13858,6 +13861,14 @@ function gpApplySplit(){
     gpRefreshPanel(); renderGallery();
   }catch(e){ alert('⚠️ ' + e.message); }
 }
+function mzEditGlassNote(id){
+  const it = items.find(x => x.id === id) || getSelected(); if(!it) return;
+  const g = mzItemGlassSpec(it);
+  const v = prompt('مواصفة الزجاج لهالبند (بتطلع تحت الرسمة). فاضي = من مواصفات عرض السعر:', it.glassNote || (g ? [g.ar, g.en].filter(Boolean).join(' / ') : ''));
+  if(v == null) return;
+  pushHistory(); it.glassNote = String(v).trim(); if(!it.glassNote) delete it.glassNote; renderGallery();
+}
+window.mzEditGlassNote = mzEditGlassNote; window.__mzPrintHtml = (o) => buildPrintSheetHTML(o || {});
 window.gpToggle = gpToggle; window.gpSetVal = gpSetVal; window.gpApplySplit = gpApplySplit; window.gpCutList = gpCutList; window.__gpSel = () => getSelected(); window.__gpNet = (it) => computeNetMap(it);
 function computeNetMap(it){
   if(isGlassPartition(it)) return computeNetMapPartition(it);
@@ -22018,6 +22029,38 @@ function renderDimChain(segments, axis, linePos, color){
 }
 
 // ---- طباعة الهاندريل: نفس هندسة الألواح (رسمة المصمم) بس بألوان الطباعة (أبيض/أسود/برتقالي القياسات) ----
+
+/* 🪟 2026-12-03 (حمدي: "بدي تنزل سماكة ومواصفات الزجاج على الرسمة"): سطر تحت كل رسمة (بالمصمم وبالطباعة) فيه سماكة
+   الزجاج ومواصفته - من مواصفات الزجاج بعرض السعر (نفس يلي بأول صفحة، يعني بتاخد «سعودي» بعروض سوريا)، وإذا ما في
+   من كتالوج البنود. وبتقدر تكتب مواصفة خاصة لأي بند بكبسة على السطر. */
+function mzShortSpec(t, ar){
+  t = String(t || '').replace(/\s+/g, ' ').trim(); if(!t) return '';
+  t = ar ? t.split(/\s+مع رقم|\s+وهو من أهم|\s+و\s*هذا الرقم/)[0] : t.split(/\s+with U Value|\s+and this number|\s+this number/i)[0];
+  return t.length > 140 ? t.slice(0, 137) + '…' : t;
+}
+function mzItemGlassSpec(it){
+  if(!it) return null;
+  if(typeof it.glassNote === 'string' && it.glassNote.trim()) return { en: '', ar: it.glassNote.trim(), custom: true };
+  const key = (typeof mzItemKey === 'function') ? mzItemKey(it.label) : String(it.label || '').toLowerCase().trim();
+  if(!key) return null;
+  try{
+    const rows = Array.from(document.querySelectorAll('#specs-rows .bi-row'));
+    const r = rows.find(row => (row.dataset.linkedItem || '').split('|').some(n => mzItemKey(n) === key));
+    if(r){ const en = (r.querySelector('textarea:not(.ar)') || {}).value || '', ar = (r.querySelector('textarea.ar') || {}).value || ''; if(en.trim() || ar.trim()) return { en: mzShortSpec(en), ar: mzShortSpec(ar, true) }; }
+  }catch(e){}
+  try{
+    let c = (typeof ITEMS !== 'undefined' ? ITEMS : []).find(x => mzItemKey(x.en) === key);
+    if(c && (c.glassEn || c.glassAr)){ if(typeof mzBranchItem === 'function'){ const v = mzBranchItem(c); if(v !== c) c = { glassEn: v.glassEnD, glassAr: v.glassArD }; } return { en: mzShortSpec(c.glassEn), ar: mzShortSpec(c.glassAr, true) }; }
+  }catch(e){}
+  return null;
+}
+function mzGlassThk(g){ const m = String((g.en || '') + ' ' + (g.ar || '')).match(/(\d+(?:\.\d+)?)\s*(?:mm|ملم|مم|ملي)/i); return m ? m[1] + ' mm' : ''; }
+function mzGlassLineHtml(it, forPrint){
+  const g = mzItemGlassSpec(it); if(!g) return forPrint ? '' : `<div class="mz-glass-line mz-glass-empty" onclick="mzEditGlassNote(${it.id})" title="اكتب مواصفة الزجاج لهالبند">🪟 + مواصفة الزجاج</div>`;
+  const E = (x) => String(x || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const thk = mzGlassThk(g);
+  return `<div class="${forPrint ? 'print-item-glass' : 'mz-glass-line'}"${forPrint ? '' : ` onclick="mzEditGlassNote(${it.id})" title="كبسة لتعدّل مواصفة الزجاج لهالبند"`}>🪟 <b>الزجاج / Glass${thk ? ': ' + E(thk) : ''}</b>${g.ar ? '<br><span dir="rtl">' + E(g.ar) + '</span>' : ''}${g.en ? '<br><span dir="ltr">' + E(g.en) + '</span>' : ''}</div>`;
+}
 window.__hrPrintSvg = (it, n) => buildHandrailPrintSVG(it, n || 1);
 function buildHandrailPrintSVG(it, pageItemCount, hFactor){
   // الهاندريل دايمًا بياخد صفحته الخاصة بعرض الصفحة كامل (forceFullFill) حتى يضل واضح ومقروء بالتفاصيل
@@ -22431,6 +22474,7 @@ function buildPrintSheetHTML(opts){
         <div class="print-item-caption">الرؤية لهذا ${typeWord} من الخارج / Outside View<br>
           <span class="cls">${cls.en} (${cls.ar})</span></div>
         ${mfgLine}
+        ${mzGlassLineHtml(it, true)}
         ${refLine}
       </div>`;
     });
@@ -22629,7 +22673,7 @@ function renderGallery(){
     const typeWord = isHandrail(it) ? 'الهاندريل' : isPergola(it) ? 'البيرغولا' : isMirror(it) ? 'المرآة' : (isRoom(it) || isGableRoof(it) ? 'المسقط' : (isDoorLike(it) ? 'الباب' : 'الشباك'));
     const cls = classifyItem(it);
     caption.innerHTML = `الرؤية لهذا ${typeWord} من الخارج<br>Outside View
-      <div class="card-classify">${cls.en} <span class="wd-ar">(${cls.ar})</span></div>`;
+      <div class="card-classify">${cls.en} <span class="wd-ar">(${cls.ar})</span></div>` + (isRoom(it) || isGableRoof(it) || isPergola(it) ? '' : mzGlassLineHtml(it, false));
     card.appendChild(head);
     card.appendChild(canvasDiv);
     // 📐 مسقط البند (محرّر الأرقام والزوايا) تحت الرسمة بنفس البطاقة
