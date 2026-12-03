@@ -22148,6 +22148,11 @@ function buildHandrailPrintSVG(it, pageItemCount, hFactor){
   let drawH = Math.min(glassH*hScale, targetH);
   const MIN_DRAWH = Math.min(90, targetH*0.5);
   if(drawH < MIN_DRAWH) drawH = MIN_DRAWH;
+  // 🔍 2026-12-03 (حمدي: "الرسمة عالطباعة عم تطلع كتير صغيرة ... لو صار الازاز اطول يمكن بتكبر"): الهاندريل المسطح الطويل
+  // (مثلاً 12.7 م × 1.18 م) كان يطلع شريط رفيع بنص الصفحة. هلق منطوّل الزجاج بالرسمة لحد ~60% من ارتفاع المساحة -
+  // المقاسات المكتوبة هي الحقيقية، والرسمة بتعبّي الصفحة وبتصير أوضح.
+  if(!isStair){ const MIN_FLAT = Math.min(targetH*0.6, Math.max(MIN_DRAWH, targetW*0.45)); if(drawH < MIN_FLAT) drawH = MIN_FLAT; }
+  const lblFs = isStair ? 11 : Math.max(11, Math.min(20, (targetW / Math.max(1, panelsMm.length)) / 7.5));
 
   const baseH = it.hrMount === 'spigot' ? 14 : (it.hrMount === 'hidden' ? 16 : 6);
   const gapPx = gap*hScale;
@@ -22181,7 +22186,7 @@ function buildHandrailPrintSVG(it, pageItemCount, hFactor){
     }
     const cx = x+pw/2, cy = (yT0+yT1+yD0+yD1)/4;
     const riseLabel = (p.type==='landing' && p.riseCm > 0) ? (p.inclined ? ` (+${p.riseCm}سم↗ مائلة)` : ` (+${p.riseCm}سم⬆)`) : '';
-    if(pw > 26) panelLabelsSvg += `<text x="${cx}" y="${cy}" font-size="11" fill="#2b6f93" text-anchor="middle" font-family="'JetBrains Mono',monospace" font-weight="700">${Math.round(p.w)}×${Math.round(glassH)}${p.tri ? '→'+Math.round(glassH*(1-p.triS1)) : ''}${riseLabel}</text>`
+    if(pw > 26) panelLabelsSvg += `<text x="${cx}" y="${cy}" font-size="${lblFs}" fill="#2b6f93" text-anchor="middle" font-family="'JetBrains Mono',monospace" font-weight="700">${Math.round(p.w)}×${Math.round(glassH)}${p.tri ? '→'+Math.round(glassH*(1-p.triS1)) : ''}${riseLabel}</text>`
       + ((!p.tri && p.panelDiag > 0 && pw > 26) ? `<text x="${cx}" y="${cy+14}" font-size="10" fill="#c0392b" text-anchor="middle" font-family="'JetBrains Mono',monospace" font-weight="700" direction="ltr">⟋ ${Math.round(p.panelDiag)} mm</text>` : '');
     if(p.tri && p.triS1 >= 0.9999){
       const tc = triCtx[p.segId];
