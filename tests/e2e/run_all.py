@@ -2683,6 +2683,65 @@ async def t_price_sync(p, b, port):
     check(not errs, 'بلا أخطاء ' + str(errs[:2]))
     await ctx.close()
 
+async def t_acct_review(p, b, port):
+    """📥 حمدي: "المساعد بيرفع ويكتب التفاصيل و بيوصل تنبيه للمحاسب ... يقراها ويوافق عليها ... المحاسب بيقرا انكليزي فقط" """
+    print('• المحاسبة: للمراجعة (من مساعد الواتس اب) - انكليزي، مرفقات، اعتماد ورفض')
+    import subprocess, urllib.request
+    sdir = os.environ.get('MZ_SERVER_DIR') or os.path.join(os.path.dirname(ROOT), 'merzona-server')
+    proc = subprocess.Popen(['node', os.path.join(ROOT, 'tests', 'e2e', 'fake_acct.js'), sdir], stdout=subprocess.PIPE, text=True)
+    aport = int(proc.stdout.readline().split()[1])
+    def submit(body):
+        rq = urllib.request.Request(f'http://127.0.0.1:{aport}/__review', data=json.dumps(body).encode(), headers={'Content-Type': 'application/json'}, method='POST')
+        return json.loads(urllib.request.urlopen(rq).read())
+    try:
+        import base64
+        jpg = base64.b64encode(open(os.path.join(ROOT, 'favicon.png'), 'rb').read()).decode() if os.path.exists(os.path.join(ROOT, 'favicon.png')) else base64.b64encode(b'\xff\xd8\xff fake').decode()
+        r1 = submit({'book': 'syria', 'by': 'المالك (واتس اب)', 'byPhone': '971500000001', 'summaryAr': 'مصروف 80$ مازوت من الصندوق', 'summaryEn': 'Expense: diesel fuel 80 USD paid from cash box',
+                     'doc': {'type': 'expense', 'date': '2026-12-03', 'currency': 'USD', 'acct': '1000', 'lines': [{'desc': 'Diesel fuel', 'acct': '6300', 'amount': 80}], 'notes': '📱 WhatsApp assistant / من مساعد الواتس اب'},
+                     'files': [{'mimetype': 'image/png', 'data': jpg, 'filename': 'bill.png'}]})
+        r2 = submit({'book': 'syria', 'by': 'المالك (واتس اب)', 'summaryAr': 'قبض 500$ من أبو سمير', 'summaryEn': 'Receipt: 500 USD from Abu Samir (cash)', 'newParty': {'name': 'أبو سمير', 'kind': 'customer'},
+                     'doc': {'type': 'receipt', 'date': '2026-12-03', 'currency': 'USD', 'acct': '1000', 'amount': 500}})
+        ctx = await b.new_context(viewport={"width": 1300, "height": 900})
+        await ctx.add_init_script("try{ localStorage.setItem('merzona-device-token','STAFFDEV'); localStorage.setItem('merzona-session-token','S1'); localStorage.setItem('merzona-acct-book','syria'); localStorage.setItem('mz-lang','en'); }catch(e){}")
+        async def fwd(route):
+            u = route.request.url
+            if '/access/status' in u: return await route.fulfill(status=200, content_type='application/json', body=json.dumps({'status': 'approved'}))
+            if '/acct/' in u or '/ai/' in u:
+                resp = await route.fetch(url=u.replace(SRV, f'http://127.0.0.1:{aport}'))
+                return await route.fulfill(response=resp)
+            await route.fulfill(status=200, content_type='application/json', body='{}')
+        await ctx.route(SRV + '/**', fwd)
+        pg = await ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
+        dlg = []; pg.on('dialog', lambda d: (dlg.append(d.message), asyncio.ensure_future(d.accept('Wrong amount, please check the receipt') if d.type == 'prompt' else d.accept())))
+        await pg.goto(f'http://127.0.0.1:{port}/accounting.html#review'); await pg.wait_for_timeout(3500)
+        btn = await pg.inner_text('#rvBtn')
+        check('To review' in btn and '(2)' in btn, 'زر «للمراجعة» بالانكليزي مع العدد ' + btn)
+        txt = await pg.inner_text('#rvList')
+        check('Expense: diesel fuel 80 USD paid from cash box' in txt and 'Receipt: 500 USD from Abu Samir' in txt and 'Review & post' in txt and 'bill.png' in txt, 'القائمة انفتحت لحالها (#review) بالانكليزي مع المرفق ' + txt[:300])
+        # اعتماد الأولى: بيفتح نموذج الحفظ معبّى ← حفظ ← المراجعة بتتعلّم انعتمدت
+        await pg.click('[data-rvok="%s"]' % r1['item']['id']); await pg.wait_for_timeout(800)
+        check(await pg.locator('.modal-bg').count() == 1, 'نموذج الحفظ انفتح معبّى')
+        await pg.click('.modal-bg .mf button.pri'); await pg.wait_for_timeout(2500)
+        st = await pg.evaluate("fetch('" + SRV + "/acct/syria/review', { headers: {'x-device':'STAFFDEV','x-session':'S1'} }).then(function(r){ return r.json(); })")
+        it1 = [x for x in st['items'] if x['id'] == r1['item']['id']][0]
+        docs = await pg.evaluate("Object.values(__acctT.S().book.docs).map(function(d){ return [d.type, d.no, (d.lines||[]).map(function(l){return l.desc}).join(',')]; })")
+        check(it1['status'] == 'approved' and it1['docNo'] and it1['reviewer'] == 'sami' and any('Diesel fuel' in d[2] for d in docs), 'انحفظت بالدفتر والمراجعة انعتمدت (مين: sami) ' + str([it1.get('status'), it1.get('docNo'), docs]))
+        # رفض التانية
+        await pg.keyboard.press('Escape'); await pg.wait_for_timeout(300)
+        await pg.click('#rvBtn'); await pg.wait_for_timeout(800)
+        await pg.click('[data-rvno="%s"]' % r2['item']['id']); await pg.wait_for_timeout(1500)
+        st = await pg.evaluate("fetch('" + SRV + "/acct/syria/review', { headers: {'x-device':'STAFFDEV','x-session':'S1'} }).then(function(r){ return r.json(); })")
+        it2 = [x for x in st['items'] if x['id'] == r2['item']['id']][0]
+        check(it2['status'] == 'rejected' and 'Wrong amount' in it2['reason'] and st['pending'] == 0, 'الرفض مع السبب ' + str([it2.get('status'), it2.get('reason')]))
+        f = await pg.evaluate("fetch('" + SRV + "/acct/syria/review/%s/file/0', { headers: {'x-device':'STAFFDEV','x-session':'S1'} }).then(function(r){ return [r.status, r.headers.get('content-type')]; })" % r1['item']['id'])
+        check(f == [200, 'image/png'], 'المرفق بينفتح (بس بصلاحية) ' + str(f))
+        nf = await pg.evaluate("fetch('" + SRV + "/acct/syria/review/%s/file/0').then(function(r){ return r.status; })" % r1['item']['id'])
+        check(nf == 401, 'بلا صلاحية: ممنوع ' + str(nf))
+        check(not errs, 'بلا أخطاء ' + str(errs[:2]))
+        await ctx.close()
+    finally:
+        proc.kill()
+
 async def t_acct_en(p, b, port):
     """🌐 المحاسبة بالانكليزي: الواجهة مترجمة واتجاهها ltr، البيانات ما بتتغيّر، والعربي ما تأثّر."""
     print('• المحاسبة بالانكليزي')
@@ -4023,7 +4082,7 @@ async def main():
         b = await p.chromium.launch()
         only = sys.argv[sys.argv.index('--only') + 1].split(',') if '--only' in sys.argv else None
         for fn, args in [(t_types_and_roundtrip, ()), (t_old_misguessed, ()), (t_handrail_plan, ()), (t_handrail_template, ()), (t_note_pdf_import, ()), (t_supply_item_change, ()), (t_syria_wording, ()), (t_quote_options, ()), (t_glass_partition, ()), (t_dup_quote_new_client, ()), (t_glass_on_sketch, ()), (t_hr_print_total, ()), (t_row_insert_below, ()), (t_items_manager_audit, ()), (t_print_hides_toasts, ()), (t_plan_any_item, ()), (t_wd_header_toggle, ()), (t_shower_mount, ()), (t_design_partial_ref, ()), (t_handrail_draw, (False,)), (t_handrail_draw, (True,)), (t_edit_panel, (False,)), (t_edit_panel, (True,)), (t_catalog, ()), (t_drive_proxy, ()),
-                         (t_share_pdf, ()), (t_cad_import, ()), (t_quotes_server, ()), (t_company, ()), (t_fx_bar, ()), (t_acct_ai, ()), (t_acct_en, ()), (t_dash_en, ()), (t_auth_headers, ()), (t_payroll_auto, ()), (t_warranty_template, ()), (t_hr3d_toolbar, ()), (t_print_titles, ()), (t_dash_accountant, ()), (t_quote_status, ()), (t_tickets, ()), (t_sliding_ids, ()), (t_view_version, ()), (t_shower_wall, ()), (t_camera_quad, ()), (t_real3d, ()), (t_real3d_pergola, ()), (t_pergola_posts, ()), (t_hr_sizes_steppers, ()), (t_survey, ()), (t_cutplan, ()), (t_install_checklist, ()), (t_techcat, ()), (t_catalog_manage, ()), (t_techcat_video_edit, ()), (t_back_button, ()), (t_design_new_item_confirm, ()), (t_mobile_delete_item, ()), (t_refresh_restore, ()), (t_items_sync, ()), (t_proc_products, ()), (t_collections, ()), (t_acct_statement_wa, ()), (t_acct_syp_invoice, ()), (t_owner_stale_session, ()), (t_dash_seed_load, ()), (t_users_columns, ()), (t_save_speed, ()), (t_fast_save, ()), (t_fast_save_real_pdf, ()), (t_wa_quote_draft, ()), (t_wa_pdf, ()), (t_price_sync, ()), (t_sufiya_site, (tmp,))]:
+                         (t_share_pdf, ()), (t_cad_import, ()), (t_quotes_server, ()), (t_company, ()), (t_fx_bar, ()), (t_acct_ai, ()), (t_acct_en, ()), (t_acct_review, ()), (t_dash_en, ()), (t_auth_headers, ()), (t_payroll_auto, ()), (t_warranty_template, ()), (t_hr3d_toolbar, ()), (t_print_titles, ()), (t_dash_accountant, ()), (t_quote_status, ()), (t_tickets, ()), (t_sliding_ids, ()), (t_view_version, ()), (t_shower_wall, ()), (t_camera_quad, ()), (t_real3d, ()), (t_real3d_pergola, ()), (t_pergola_posts, ()), (t_hr_sizes_steppers, ()), (t_survey, ()), (t_cutplan, ()), (t_install_checklist, ()), (t_techcat, ()), (t_catalog_manage, ()), (t_techcat_video_edit, ()), (t_back_button, ()), (t_design_new_item_confirm, ()), (t_mobile_delete_item, ()), (t_refresh_restore, ()), (t_items_sync, ()), (t_proc_products, ()), (t_collections, ()), (t_acct_statement_wa, ()), (t_acct_syp_invoice, ()), (t_owner_stale_session, ()), (t_dash_seed_load, ()), (t_users_columns, ()), (t_save_speed, ()), (t_fast_save, ()), (t_fast_save_real_pdf, ()), (t_wa_quote_draft, ()), (t_wa_pdf, ()), (t_price_sync, ()), (t_sufiya_site, (tmp,))]:
             if only and fn.__name__ not in only: continue
             await fn(p, b, port, *args)
         await b.close()
