@@ -35,13 +35,14 @@ const sketch = createAiSketch({ keyFile: path.join(DATA, 'ai-key.json'), fetch: 
 mountAiRoutes(app, sketch, { who: (req) => { const w = acct.who(req); return w && !w.needLogin ? w : w; } });
 const ai = createAcctAi({ dataDir: DATA, getKey: () => sketch.key(), fetch: fakeFetch, log: { error() {} } });
 mountAcctAiRoutes(app, ai, { who: acct.who, books: acct.BOOK_IDS });
+app.post('/__review', (req, res) => { try { res.json({ ok: true, item: acct.submitReview(req.body.book || 'syria', req.body) }); } catch (e) { res.status(400).json({ error: e.message }); } });
 app.get('/__asked', (req, res) => res.json({ n: asked.length, last: asked[asked.length - 1] ? { model: asked[asked.length - 1].model, types: (asked[asked.length - 1].messages.slice(-1)[0].content || []).map ? asked[asked.length - 1].messages.slice(-1)[0].content.map((c) => c.type) : [] } : null }));
 
 http.createServer((req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*'); res.setHeader('Access-Control-Allow-Headers', '*'); res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,OPTIONS');
   if (req.method === 'OPTIONS') { res.statusCode = 204; return res.end(); }
   const u = new URL(req.url, 'http://x');
-  res.status = (c) => { res.statusCode = c; return res; }; res.json = (o) => { res.setHeader('content-type', 'application/json'); res.end(JSON.stringify(o)); }; res.set = (k, v) => res.setHeader(k, v);
+  res.status = (c) => { res.statusCode = c; return res; }; res.json = (o) => { res.setHeader('content-type', 'application/json'); res.end(JSON.stringify(o)); }; res.set = (k, v) => res.setHeader(k, v); res.send = (b) => res.end(b);
   req.query = Object.fromEntries(u.searchParams); req.path = u.pathname;
   const r = routes.find((x) => x.m === req.method && x.re.test(u.pathname));
   if (!r) { res.statusCode = 404; return res.end('{}'); }

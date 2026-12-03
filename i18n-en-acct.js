@@ -3,6 +3,8 @@
   if (!window.MZ_I18N) return;
   if (window.MZ_I18N.lang() === 'en') { var st = document.createElement('style'); st.textContent = 'html.mz-en th{text-align:left} html.mz-en td.n,html.mz-en th.n{text-align:right} html.mz-en .kpi .v{text-align:left}'; document.head.appendChild(st); }
   window.MZ_I18N.add({
+    // ---- 📥 للمراجعة ----
+    '📥 للمراجعة': '📥 To review', 'حركات من مساعد الواتس اب بانتظار مراجعة المحاسب': 'Entries from the WhatsApp assistant waiting for the accountant\'s review',
     // ---- عام ----
     'المحاسبة': 'Accounting', 'المساعد': 'Assistant', 'المساعد المحاسبي': 'Accounting assistant', 'الرئيسية': 'Home',
     'التقارير': 'Reports', 'الإعدادات': 'Settings', 'إعدادات': 'Settings', 'إعدادات الشركة': 'Company settings', 'حفظ الإعدادات': 'Save settings',
