@@ -1278,6 +1278,21 @@ async def t_row_insert_below(p, b, port):
     check(not errs, 'بلا أخطاء ' + str(errs[:2]))
     await ctx.close()
 
+async def t_hr_print_total(p, b, port):
+    """🐞 حمدي: "الطول الرئيسي مو ظاهر بالطباعة" + "المقاس تبع كل قطعة غير ظاهر" (هاندريل مسطح طويل) """
+    print('• هاندريل مسطح: الطول الكلي داخل حدود رسمة الطباعة')
+    ctx = await new_ctx(p, b, mobile=True); pg = await ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
+    await open_tool(pg, port, [[12700, 1180, 'Handrail (Hidden Glass)']])
+    await pg.evaluate("openDesignerFromToolbar()"); await pg.wait_for_timeout(1500)
+    await pg.evaluate("WD.__t.sel(WD.__t.items()[0].id); onHandrailKindChange('flat')"); await pg.wait_for_timeout(500)
+    r = await pg.evaluate("""(function(){ var it = WD.__t.items()[0]; var d = document.createElement('div'); d.style.cssText = 'position:fixed;left:0;top:0;width:2000px'; d.innerHTML = __hrPrintSvg(it, 1); document.body.appendChild(d);
+      var svg = d.querySelector('svg'), vb = svg.viewBox.baseVal; var out = [];
+      svg.querySelectorAll('text').forEach(function(t){ if(/^\\d+ mm$/.test(t.textContent.trim()) || /بعد خصم/.test(t.textContent)){ var b = t.getBBox(); out.push([t.textContent.trim(), b.y >= vb.y - 0.5 && b.y + b.height <= vb.y + vb.height + 0.5]); } });
+      d.remove(); return out; })()""")
+    check(len(r) >= 2 and all(x[1] for x in r) and any(x[0] == '12700 mm' for x in r), 'الطول الكلي وملاحظة الفاصل جوّا حدود الرسمة ' + str(r))
+    check(not errs, 'بلا أخطاء ' + str(errs[:2]))
+    await ctx.close()
+
 async def t_glass_partition(p, b, port):
     """🪟 حمدي: "فتت على المصمم اول شي فما قدرت ضيف او ارسم ولا بند ... باب بارتشن مكتب ما قدرت اقسمه متل ما بدي و بدي اقدر حط الخصميات بين كل تقسيمات الزجاج" """
     print('• المصمم: فاضي بالموبايل + بارتشن زجاج بدون إطار بخصميات')
@@ -3958,7 +3973,7 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch()
         only = sys.argv[sys.argv.index('--only') + 1].split(',') if '--only' in sys.argv else None
-        for fn, args in [(t_types_and_roundtrip, ()), (t_old_misguessed, ()), (t_handrail_plan, ()), (t_handrail_template, ()), (t_note_pdf_import, ()), (t_supply_item_change, ()), (t_syria_wording, ()), (t_quote_options, ()), (t_glass_partition, ()), (t_row_insert_below, ()), (t_items_manager_audit, ()), (t_print_hides_toasts, ()), (t_plan_any_item, ()), (t_wd_header_toggle, ()), (t_shower_mount, ()), (t_design_partial_ref, ()), (t_handrail_draw, (False,)), (t_handrail_draw, (True,)), (t_edit_panel, (False,)), (t_edit_panel, (True,)), (t_catalog, ()), (t_drive_proxy, ()),
+        for fn, args in [(t_types_and_roundtrip, ()), (t_old_misguessed, ()), (t_handrail_plan, ()), (t_handrail_template, ()), (t_note_pdf_import, ()), (t_supply_item_change, ()), (t_syria_wording, ()), (t_quote_options, ()), (t_glass_partition, ()), (t_hr_print_total, ()), (t_row_insert_below, ()), (t_items_manager_audit, ()), (t_print_hides_toasts, ()), (t_plan_any_item, ()), (t_wd_header_toggle, ()), (t_shower_mount, ()), (t_design_partial_ref, ()), (t_handrail_draw, (False,)), (t_handrail_draw, (True,)), (t_edit_panel, (False,)), (t_edit_panel, (True,)), (t_catalog, ()), (t_drive_proxy, ()),
                          (t_share_pdf, ()), (t_cad_import, ()), (t_quotes_server, ()), (t_company, ()), (t_fx_bar, ()), (t_acct_ai, ()), (t_acct_en, ()), (t_dash_en, ()), (t_auth_headers, ()), (t_payroll_auto, ()), (t_warranty_template, ()), (t_hr3d_toolbar, ()), (t_print_titles, ()), (t_dash_accountant, ()), (t_quote_status, ()), (t_tickets, ()), (t_sliding_ids, ()), (t_view_version, ()), (t_shower_wall, ()), (t_camera_quad, ()), (t_real3d, ()), (t_real3d_pergola, ()), (t_pergola_posts, ()), (t_hr_sizes_steppers, ()), (t_survey, ()), (t_cutplan, ()), (t_install_checklist, ()), (t_techcat, ()), (t_catalog_manage, ()), (t_techcat_video_edit, ()), (t_back_button, ()), (t_design_new_item_confirm, ()), (t_mobile_delete_item, ()), (t_refresh_restore, ()), (t_items_sync, ()), (t_proc_products, ()), (t_collections, ()), (t_acct_statement_wa, ()), (t_acct_syp_invoice, ()), (t_owner_stale_session, ()), (t_dash_seed_load, ()), (t_users_columns, ()), (t_save_speed, ()), (t_fast_save, ()), (t_fast_save_real_pdf, ()), (t_wa_quote_draft, ()), (t_wa_pdf, ()), (t_price_sync, ()), (t_sufiya_site, (tmp,))]:
             if only and fn.__name__ not in only: continue
             await fn(p, b, port, *args)

@@ -22018,6 +22018,7 @@ function renderDimChain(segments, axis, linePos, color){
 }
 
 // ---- طباعة الهاندريل: نفس هندسة الألواح (رسمة المصمم) بس بألوان الطباعة (أبيض/أسود/برتقالي القياسات) ----
+window.__hrPrintSvg = (it, n) => buildHandrailPrintSVG(it, n || 1);
 function buildHandrailPrintSVG(it, pageItemCount, hFactor){
   // الهاندريل دايمًا بياخد صفحته الخاصة بعرض الصفحة كامل (forceFullFill) حتى يضل واضح ومقروء بالتفاصيل
   const _ap = getPrintAvailPx(pageItemCount, true);
@@ -22030,7 +22031,7 @@ function buildHandrailPrintSVG(it, pageItemCount, hFactor){
   const numGaps = panelsMm.slice(0,-1).filter(p=>!p.mergeWithNext).length;
   const totalLenMm = panelsMm.reduce((s,p)=>s+p.w,0) + numGaps*gap;
 
-  const estPadSide = 100, estPadTop = 56, estPadBottom = 46;
+  const estPadSide = 100, estPadTop = 88, estPadBottom = 46;
   const targetW = Math.max(50, availW - estPadSide*2);
   const targetH = Math.max(50, availH - estPadTop - estPadBottom);
   const RAKE_ANGLE_DEG = 28;
@@ -22126,12 +22127,13 @@ function buildHandrailPrintSVG(it, pageItemCount, hFactor){
   }
 
   const yMin = Math.min(...allYs);
-  const padTop = 56, padSide = 70, padBottom = 46;
+  // 🐞 2026-12-03 (حمدي: "الطول الرئيسي مو ظاهر بالطباعة"): الطول الكلي كان مرسوم فوق حدود الرسمة (padTop 56 والنص على -55 و-72) فينقص بالطباعة
+  const padTop = 88, padSide = 70, padBottom = 46;
   const viewX = -padSide, viewY = yMin - padTop;
   const totalW = drawW + padSide*2;
   const totalH = (Math.max(...allYs) - yMin) + padTop + padBottom;
 
-  const dimY = yMin - 46;
+  const dimY = yMin - 32;
   const dim = `
     <line x1="0" y1="${dimY}" x2="${drawW}" y2="${dimY}" stroke="#A15C1E" stroke-width="1.2"/>
     <line x1="0" y1="${dimY-5}" x2="0" y2="${dimY+5}" stroke="#A15C1E" stroke-width="1.2"/>
