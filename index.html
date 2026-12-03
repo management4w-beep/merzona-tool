@@ -738,6 +738,12 @@
      لفوق بتصير صعبة") - مقبض سحب (drag handle) فوق زري ▲▼ بنفس عمود الحذف، بيسمح تسحب السطر بالفأرة
      مباشرة لأي مكان بالجدول دفعة وحدة، بدل ما تضغطي ▲ عشر مرات. نفس منطق الإخفاء بالطباعة/PDF أصلًا
      موجود (remove-col مخفي بالكامل هناك) فمنحتاج قاعدة إضافية. */
+  /* ➕ 2026-12-03 (حمدي: "جمب اشارة الاكس بالجدول لحذف البند يكون في إشارة + لاضافة بند اسفل البند اللي ضغطت فيه"):
+     بنفس عمود الحذف (remove-col) - فبينخفى بالطباعة والـPDF لحالو. */
+  .row-ins-del{ display:flex; gap:2px; justify-content:center; }
+  button.row-insert{ color:#1d7a3e; border-color:#a9d8b8; font-weight:700; padding:1px 6px; }
+  @media print{ button.row-insert{ display:none; } }
+  body.pdf-capturing button.row-insert{ display:none !important; }
   .row-drag-handle{ width:100%; cursor:grab; font-size:13px; padding:1px 4px; margin-bottom:2px; letter-spacing:1px; }
   .row-drag-handle:active{ cursor:grabbing; }
   #qty-rows tr.row-dragging{ opacity:.35; }
@@ -2192,7 +2198,7 @@
         <button type="button" class="small row-move-up" onclick="moveQtyRowUp(this)" title="Move row up / تحريك السطر لأعلى">▲</button>
         <button type="button" class="small row-move-down" onclick="moveQtyRowDown(this)" title="Move row down / تحريك السطر لأسفل">▼</button>
       </div>
-      <button class="small danger row-remove" onclick="removeQtyRow(this)">×</button>
+      <div class="row-ins-del"><button type="button" class="small row-insert" onclick="insertQtyRowBelow(this)" title="إضافة بند تحت هالبند / Add item below">+</button><button class="small danger row-remove" onclick="removeQtyRow(this)">×</button></div>
     </td></tr></tbody>
       <tfoot>
         <tr class="tot-row"><td colspan="8">Total Price - إجمالي السعر</td><td id="sum-total">0</td><td class="remove-col"></td></tr>
@@ -3779,7 +3785,7 @@ function addQtyRow(w='',h='',qty='1',price='', selectedIdx=-1){
         <button type="button" class="small row-move-up" onclick="moveQtyRowUp(this)" title="Move row up / تحريك السطر لأعلى">▲</button>
         <button type="button" class="small row-move-down" onclick="moveQtyRowDown(this)" title="Move row down / تحريك السطر لأسفل">▼</button>
       </div>
-      <button class="small danger row-remove" onclick="removeQtyRow(this)">×</button>
+      <div class="row-ins-del"><button type="button" class="small row-insert" onclick="insertQtyRowBelow(this)" title="إضافة بند تحت هالبند / Add item below">+</button><button class="small danger row-remove" onclick="removeQtyRow(this)">×</button></div>
     </td>`;
   tbody.appendChild(tr);
   tr.dataset.elevation = lastUsedElevation; // سطر جديد بياخد نفس آخر واجهة استُخدمت افتراضيًا
@@ -3795,7 +3801,29 @@ function addQtyRow(w='',h='',qty='1',price='', selectedIdx=-1){
   recalc();
 }
 
+// ➕ إضافة بند تحت السطر يلي انكبس عليه (نفس addQtyRow، بس منحطّه تحت هالسطر بدل آخر الجدول)
+function insertQtyRowBelow(btn){
+  const cur = btn && btn.closest('tr'); const tbody = document.getElementById('qty-rows'); if(!cur || !tbody) return;
+  addQtyRow();
+  const added = tbody.lastElementChild; if(!added || added === cur) return;
+  cur.after(added);
+  if(cur.dataset.elevation != null) added.dataset.elevation = cur.dataset.elevation;
+  try{ renumber(); recalc(); }catch(e){}
+  try{ if(typeof updateMoveButtons === 'function') updateMoveButtons(); }catch(e){}
+  const inp = added.querySelector('.item-input'); if(inp) setTimeout(() => { try{ inp.focus(); }catch(e){} }, 30);
+}
+// السطور يلي انفتحت من عروض قديمة (قبل الزر) - منضيفلها «+» حد «×»
+function mzEnsureRowInsertBtns(){
+  document.querySelectorAll('#qty-rows tr').forEach(tr => {
+    const del = tr.querySelector('button.row-remove'); if(!del || tr.querySelector('button.row-insert')) return;
+    const wrap = document.createElement('div'); wrap.className = 'row-ins-del';
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'small row-insert'; b.title = 'إضافة بند تحت هالبند / Add item below'; b.textContent = '+';
+    b.setAttribute('onclick', 'insertQtyRowBelow(this)');
+    del.parentNode.insertBefore(wrap, del); wrap.appendChild(b); wrap.appendChild(del);
+  });
+}
 function renumber(){
+  try{ mzEnsureRowInsertBtns(); }catch(e){}
   const rows=document.querySelectorAll('#qty-rows tr');
   const counts={};
   rows.forEach((r,i)=>{
@@ -7304,7 +7332,7 @@ function mzMarkClean(){
 // 🛠️ 2026-10-06: فلتر الأمان كان بيشيل *كل* أوامر on* من السطور المحفوظة، فالسطور المفتوحة من مسودة/درايف/تحديث
 // الصفحة كانت تفقد الإنتر وتعديل السعر وزر الحذف. هلق منسمح بس بنصوص الأوامر الحرفية يلي بنولّدها إحنا (قائمة بيضاء
 // بالضبط - أي أمر تاني أو معدّل بيتشال متل قبل).
-const MZ_SAFE_HANDLERS = new Set(["onblur=autoTranslateRow(this)", "onblur=autoTranslateRow(this); propagateRowEditToItems(this)", "onblur=evalSumExpression(this)", "onchange=onAlumColorChange()", "onchange=onElevationChange(this)", "onchange=onGlassTypeChange()", "onchange=toggleQuoteSection('alum-section', this.checked)", "onchange=toggleQuoteSection('glass-section', this.checked)", "onclick=addBiRow('acc-rows','Accessory / guarantee (English)','التفصيل بالعربي')", "onclick=addPayRow('Payment label (English)','نسبة الدفعة بالعربي','')", "onclick=addQtyRow()", "onclick=addSystemStatementRow()", "onclick=moveQtyRowDown(this)", "onclick=moveQtyRowUp(this)", "onclick=removeQtyRow(this)", "onclick=this.closest('.bi-row').remove()", "onclick=this.closest('.notes-item').remove()", "onclick=this.closest('.pay-row').remove()", "ondragend=onQtyRowDragEnd(event)", "ondragover=onQtyRowDragOver(event)", "ondragstart=onQtyRowDragStart(event)", "ondrop=onQtyRowDrop(event)", "oninput=onDimensionInput(this)", "oninput=onDiscountAmountInput(this)", "oninput=onDiscountPctInput(this)", "oninput=onItemTextInput(this)", "oninput=onManualTotalInput(this)", "oninput=onPriceInput(this)", "oninput=restrictToNumbersAndPlus(this); onDimensionInput(this)", "onkeydown=handleRowEnter(event)"]);
+const MZ_SAFE_HANDLERS = new Set(["onclick=insertQtyRowBelow(this)", "onblur=autoTranslateRow(this)", "onblur=autoTranslateRow(this); propagateRowEditToItems(this)", "onblur=evalSumExpression(this)", "onchange=onAlumColorChange()", "onchange=onElevationChange(this)", "onchange=onGlassTypeChange()", "onchange=toggleQuoteSection('alum-section', this.checked)", "onchange=toggleQuoteSection('glass-section', this.checked)", "onclick=addBiRow('acc-rows','Accessory / guarantee (English)','التفصيل بالعربي')", "onclick=addPayRow('Payment label (English)','نسبة الدفعة بالعربي','')", "onclick=addQtyRow()", "onclick=addSystemStatementRow()", "onclick=moveQtyRowDown(this)", "onclick=moveQtyRowUp(this)", "onclick=removeQtyRow(this)", "onclick=this.closest('.bi-row').remove()", "onclick=this.closest('.notes-item').remove()", "onclick=this.closest('.pay-row').remove()", "ondragend=onQtyRowDragEnd(event)", "ondragover=onQtyRowDragOver(event)", "ondragstart=onQtyRowDragStart(event)", "ondrop=onQtyRowDrop(event)", "oninput=onDimensionInput(this)", "oninput=onDiscountAmountInput(this)", "oninput=onDiscountPctInput(this)", "oninput=onItemTextInput(this)", "oninput=onManualTotalInput(this)", "oninput=onPriceInput(this)", "oninput=restrictToNumbersAndPlus(this); onDimensionInput(this)", "onkeydown=handleRowEnter(event)"]);
 function mzSanitizeHtml(html){
   try{
     const t = document.createElement('template');
