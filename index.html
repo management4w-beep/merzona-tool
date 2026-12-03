@@ -1945,6 +1945,7 @@
     <button onclick="toggleItemsManager()">🗂️ Manage Items</button>
     <button onclick="mzRestoreLocalDraft()" title="شبكة أمان: بيرجّع آخر نسخة مؤقتة من هاد التبويب (لو الصفحة تعلقت/اتحدّثت قبل ما تحفظ). المسودات الفعلية على جوجل درايف - لوحة التحكم > المسودات والتصاميم">🛟 استرجاع آخر نسخة مؤقتة</button>
     <button onclick="mzRunSelfCheck()" title="فحص ذاتي للعرض المفتوح: بيتأكد من الحسابات والأزرار والمواصفات والدفعات والتكرار - قراءة فقط، ما بيغيّر ولا شي">🩺 فحص النظام</button>
+    <button id="mzDupQuoteBtn" onclick="mzDuplicateQuote()" title="نسخة من هالعرض لزبون جديد: نفس البنود والأسعار والمواصفات، رقم مرجعي جديد، ومعلومات الزبون فاضية - العرض الأصلي ما بيتغيّر">📑 نسخة لزبون جديد</button>
     <button onclick="mergeInAnotherQuotation()" title="بيجيب بيانات عرض سعر تاني محفوظ بجوجل درايف (برقمه المرجعي) وبيضيف كل بنوده ومواصفاته فوق هاد العرض المفتوح حاليًا، ليصير مجموع واحد للاثنين سوا">🔗 دمج عرض سعر تاني بهاد العرض</button>
     <button onclick="openVersionHistoryPanel()" title="بيعرض كل النسخ القديمة المحفوظة تلقائيًا لهاد العرض (من كل مرة ضغطتي فيها ☁️ حفظ لجوجل درايف) - فيك تشوفي شو تغيّر بين نسخة ونسخة وترجعي لأي وحدة منهم">🕘 سجل النسخ السابقة</button>
     <button class="primary" onclick="window.openCameraOverlay()">📷 كاميرا</button>
@@ -4296,6 +4297,7 @@ function resetAll(){
 // عندها أصلًا تأكيد منفصل خاص فيها (متل deleteQuotationFromDrive تحت)، بدون ما نطلع مربعي تأكيد
 // وراء بعض على نفس الكبسة.
 function resetAllNoConfirm(){
+  window.__mzDupFromRef = null;
   try{ window.__mzOpts = null; setTimeout(mzOptRender, 0); }catch(e){}
   clearDraft();
   try{ sessionStorage.setItem('mz-wd-open', '0'); }catch(e){} // عرض سعر جديد فاضي بالنية - ما منحتاج نرجع نقترح مسودة عرض السعر القديم بعد هلق
@@ -5174,6 +5176,7 @@ function applyFullQuotationData(data){
   // عالدرايف بدل ما ينشئ ملف تاني مكرر.
   try{ mzStripLeakedDesign(data); }catch(e){ console.warn('[تنظيف تصميم دخيل]', e); }
   try{ mzOptOnApply(data); }catch(e){ console.warn('[أوبشنات]', e); }
+  window.__mzDupFromRef = null; // (فتح أي عرض بيلغي قفل «نسخة لزبون جديد» - mzDuplicateQuote بترجع تحطه بعد الفتح)
   currentDraftId = data.draftId || null;
   window.__mzDraftBoundRef = (data.fields && data.fields['m-ref']) ? String(data.fields['m-ref']).replace(/\s+/g,'').toUpperCase() : null;
   window.__mzDesignBoundRef = window.__mzDraftBoundRef;
@@ -8165,8 +8168,65 @@ function mzDrivePendingSet(v){ try{ if(v) localStorage.setItem(MZ_DRIVE_PENDING_
 function mzDrivePendingGet(){ try{ return JSON.parse(localStorage.getItem(MZ_DRIVE_PENDING_KEY) || 'null'); }catch(e){ return null; } }
 
 let __mzFrontChain = Promise.resolve();
+/* 📑 2026-12-03 (حمدي: "خيار اني اعمل نسخة عن عرض السعر بس لغير زبون ... رفرنس جديد ... كل تفاصيل الزبون تكون فاضية ...
+   دير بالك يصير مشاكل او اخطاء"):
+   - منلتقط العرض متل ما هو، ومنفتحه كعرض جديد تمامًا: هوية جديدة (لا مسودة ولا تصميم ولا رابط توقيع ولا "ملكية" للرقم القديم).
+   - الزبون/الرقم/المشروع/الموقع فاضيين، التاريخ اليوم، والرقم المرجعي بينحسب جديد (متل "عرض جديد").
+   - الأوبشنات بتنتقل بلا اعتماد. العرض الأصلي ما بينلمس.
+   - قفل أمان: ما بينحفظ على نفس الرقم القديم، ولا على رقم مش كامل. */
+window.__mzDupFromRef = null;
+function mzDuplicateQuote(){
+  const refEl = document.getElementById('m-ref');
+  const oldRef = ((refEl && refEl.value) || '').trim();
+  const dirtyNote = window.__mzDirty ? '\n\n⚠️ في تعديلات بالعرض الحالي ما انحفظت - رح تنتقل للنسخة الجديدة بس، والعرض الأصلي بيضل متل آخر حفظ.' : '';
+  if(!confirm('📑 تعمل نسخة من العرض ' + (oldRef || '') + ' لزبون جديد؟\n\nنفس البنود والأسعار والمواصفات والتصاميم، برقم مرجعي جديد ومعلومات زبون فاضية. العرض الأصلي ما بيتغيّر.' + dirtyNote)) return false;
+  let data;
+  try{ data = JSON.parse(JSON.stringify(captureFullQuotationData())); }catch(e){ alert('ما قدرت إنسخ العرض: ' + e.message); return false; }
+  // هوية العرض القديم - كلها بتنشال
+  ['draftId', 'signToken', 'currentDesignId', 'currentDesignName', 'designSavedAt', 'quotationSavedAt', 'savedAt', 'rev', 'clientSignature', 'signed', 'signedAt', 'status', 'mergedFrom'].forEach(k => { delete data[k]; });
+  if(data.options){ data.options.approved = null; }
+  data.fields = data.fields || {};
+  ['m-client', 'm-number', 'm-project', 'm-location'].forEach(k => { data.fields[k] = ''; });
+  const d = new Date(), pad = n => String(n).padStart(2, '0');
+  data.fields['m-date'] = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  const branch = getCurrentBranch();
+  const cfg = getBranchConfig(branch), yy = String(d.getFullYear()).slice(-2);
+  const defaultRef = cfg.refPrefix + '-Q-' + yy + '0';
+  data.fields['m-ref'] = defaultRef;
+  data.isDraft = true;   // (ما يبلّغ لوحة التحكم بمجموع على رقم مش كامل)
+  data.__noOwn = true;   // (ما ياخد "ملكية" أي رقم)
+  try{ resetAllNoConfirm(); }catch(e){ console.warn('[نسخة لزبون جديد] reset', e); }
+  try{ applyFullQuotationData(data); }catch(e){ alert('صار خطأ وما كملت النسخة: ' + e.message); return false; }
+  // هوية جديدة 100% (applyFullQuotationData بترجّع currentDraftId من البيانات - شلناه فوق، بس منتأكد)
+  currentDraftId = null; currentDesignId = null; currentDesignName = null; currentDesignSavedAt = 0;
+  window.__mzOpenedAsDesign = false; window.__mzDesignBoundRef = null; window.__mzDraftBoundRef = null;
+  window.__quotationSavedAtBaseline = 0; window.__mzMergedFromRefs = []; window.__mzOwnedRefSafe = null;
+  window.__mzDupFromRef = oldRef || null;
+  if(refEl) refEl.value = defaultRef;
+  try{ syncPage2Header(); }catch(e){}
+  try{ renderClientSignBox && renderClientSignBox(); }catch(e){}
+  try{ autoSuggestNextReference(); }catch(e){}
+  window.__mzDirty = true;
+  try{ mzShowNotice('📑 <b>هاي نسخة جديدة من ' + (oldRef || 'العرض') + '</b> - عبّي معلومات الزبون الجديد. الرقم المرجعي الجديد بينحسب لحالو (أو اكبس 🔄 جنبه)، وبعدين احفظ. العرض الأصلي ما تغيّر.'); }catch(e){}
+  setTimeout(() => { try{ const c = document.getElementById('m-client'); c.focus(); c.scrollIntoView({ block: 'center' }); }catch(e){} }, 400);
+  return true;
+}
+window.mzDuplicateQuote = mzDuplicateQuote;
+// 🔒 قفل الحفظ للنسخة: لا على رقم العرض الأصلي، ولا على رقم ناقص (بلا تسلسل)
+function mzDupSaveGuard(){
+  const ref = ((document.getElementById('m-ref') || {}).value || '').trim();
+  if(window.__mzDupFromRef && ref.replace(/\s+/g, '').toUpperCase() === String(window.__mzDupFromRef).replace(/\s+/g, '').toUpperCase()){
+    throw new Error('⛔ هاي نسخة لزبون جديد - ما فيك تحفظها على نفس رقم العرض الأصلي (' + ref + '). اكبس 🔄 جنب الرقم المرجعي لياخد رقم جديد.');
+  }
+  if(window.__mzDupFromRef && !/\d{5,}/.test(ref.replace(/\D+/g, ' ').split(' ').sort((a, b) => b.length - a.length)[0] || '')){
+    throw new Error('⛔ الرقم المرجعي لسا مش كامل (' + ref + '). اكبس 🔄 جنب الرقم المرجعي لياخد رقم جديد، أو اكتبه.');
+  }
+  return true;
+}
+
 async function saveToGoogleDriveInner(opts){
   opts = opts || {};
+  mzDupSaveGuard();
   // حفظتين بنفس اللحظة: التانية بتستنى الأولى تخلص قراءة الصفحة والـPDF (ما في PDF-ين على نفس الصفحة بنفس الوقت)
   const __prevFront = __mzFrontChain; let __frontDone; __mzFrontChain = new Promise(r => { __frontDone = r; });
   try{ await __prevFront; }catch(e){}

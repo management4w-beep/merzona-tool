@@ -1310,6 +1310,38 @@ async def t_glass_on_sketch(p, b, port):
     check(not errs, 'بلا أخطاء ' + str(errs[:2]))
     await ctx.close()
 
+async def t_dup_quote_new_client(p, b, port):
+    """📑 حمدي: "اعمل نسخة عن عرض السعر بس لغير زبون ... رفرنس جديد ... كل تفاصيل الزبون فاضية ... دير بالك يصير مشاكل" """
+    print('• عرض السعر: نسخة لزبون جديد')
+    ctx = await new_ctx(p, b); pg = await ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
+    pg.on('dialog', lambda d: asyncio.ensure_future(d.accept()))
+    await open_tool(pg, port, [[2000, 1500, 'Hinged Window'], [1000, 2100, 'Aluminum Door']])
+    await pg.evaluate("""(function(){ var f = {'m-client':'سهام','m-number':'0933','m-project':'فيلا','m-location':'دمشق','m-ref':'M-Q-260555','m-date':'2026-10-01'};
+      Object.keys(f).forEach(function(k){ document.getElementById(k).value = f[k]; }); syncPage2Header();
+      document.querySelectorAll('#qty-rows tr input.price').forEach(function(p){ if(p.closest('tr').querySelector('.item-input').value){ p.value = '150'; p.dispatchEvent(new Event('input', {bubbles:true})); } });
+      recalc(); window.__mzOwnedRefSafe = 'M-Q-260555'; currentDraftId = 'dOLD'; })()""")
+    await pg.wait_for_timeout(300)
+    before = await pg.evaluate("[document.getElementById('sum-grand').textContent, Array.prototype.map.call(document.querySelectorAll('#supply-rows .bi-row textarea:not(.ar)'), function(t){ return t.value; }).join('|'), captureFullQuotationData().signToken]")
+    check(await pg.evaluate("!!document.getElementById('mzDupQuoteBtn')"), 'الزر موجود'); await pg.evaluate("mzDuplicateQuote()"); await pg.wait_for_timeout(800)
+    st = await pg.evaluate("""(function(){ var g = function(id){ return document.getElementById(id).value; }; var d = captureFullQuotationData();
+      return { client: g('m-client'), num: g('m-number'), proj: g('m-project'), loc: g('m-location'), ref: g('m-ref'), date: g('m-date'),
+        total: document.getElementById('sum-grand').textContent, supply: Array.prototype.map.call(document.querySelectorAll('#supply-rows .bi-row textarea:not(.ar)'), function(t){ return t.value; }).join('|'),
+        draft: currentDraftId, owned: window.__mzOwnedRefSafe, dup: window.__mzDupFromRef, sign: d.signToken, items: Array.prototype.filter.call(document.querySelectorAll('#qty-rows .item-input'), function(i){ return i.value; }).length, ref2: document.getElementById('m-client-2').textContent }; })()""")
+    today = await pg.evaluate("(function(){ var d = new Date(), p = function(n){ return String(n).padStart(2,'0'); }; return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate()); })()")
+    check(st['client'] == '' and st['num'] == '' and st['proj'] == '' and st['loc'] == '' and st['ref2'] == '' and st['date'] == today, 'معلومات الزبون فاضية والتاريخ اليوم ' + str(st))
+    check(st['total'] == before[0] and st['supply'] == before[1] and st['items'] == 2, 'نفس البنود والأسعار وتوريد وتركيب ' + str([before[0], st['total']]))
+    check(st['ref'] == 'M-Q-260' and st['draft'] is None and not st['owned'] and st['dup'] == 'M-Q-260555' and st['sign'] != before[2], 'هوية جديدة: رقم جديد (بيتحسب) ومسودة جديدة ورابط توقيع جديد ' + str([st['ref'], st['draft'], st['owned'], st['sign'] == before[2]]))
+    # 🔒 الحفظ: لا على رقم ناقص ولا على رقم العرض الأصلي
+    e1 = await pg.evaluate("saveToGoogleDriveInner().then(function(){ return 'saved'; }, function(e){ return e.message; })")
+    await pg.evaluate("document.getElementById('m-ref').value = 'M-Q-260555'")
+    e2 = await pg.evaluate("saveToGoogleDriveInner().then(function(){ return 'saved'; }, function(e){ return e.message; })")
+    check('مش كامل' in e1 and 'نفس رقم العرض الأصلي' in e2, 'قفل الحفظ للنسخة ' + str([e1, e2]))
+    # فتح أي عرض تاني بيلغي القفل
+    await pg.evaluate("(function(){ var d = captureFullQuotationData(); d.fields['m-ref'] = 'M-Q-260555'; resetAllNoConfirm(); applyFullQuotationData(d); })()"); await pg.wait_for_timeout(300)
+    check(await pg.evaluate("window.__mzDupFromRef") is None, 'فتح عرض تاني بيشيل قفل النسخة')
+    check(not errs, 'بلا أخطاء ' + str(errs[:2]))
+    await ctx.close()
+
 async def t_glass_partition(p, b, port):
     """🪟 حمدي: "فتت على المصمم اول شي فما قدرت ضيف او ارسم ولا بند ... باب بارتشن مكتب ما قدرت اقسمه متل ما بدي و بدي اقدر حط الخصميات بين كل تقسيمات الزجاج" """
     print('• المصمم: فاضي بالموبايل + بارتشن زجاج بدون إطار بخصميات')
@@ -3990,7 +4022,7 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch()
         only = sys.argv[sys.argv.index('--only') + 1].split(',') if '--only' in sys.argv else None
-        for fn, args in [(t_types_and_roundtrip, ()), (t_old_misguessed, ()), (t_handrail_plan, ()), (t_handrail_template, ()), (t_note_pdf_import, ()), (t_supply_item_change, ()), (t_syria_wording, ()), (t_quote_options, ()), (t_glass_partition, ()), (t_glass_on_sketch, ()), (t_hr_print_total, ()), (t_row_insert_below, ()), (t_items_manager_audit, ()), (t_print_hides_toasts, ()), (t_plan_any_item, ()), (t_wd_header_toggle, ()), (t_shower_mount, ()), (t_design_partial_ref, ()), (t_handrail_draw, (False,)), (t_handrail_draw, (True,)), (t_edit_panel, (False,)), (t_edit_panel, (True,)), (t_catalog, ()), (t_drive_proxy, ()),
+        for fn, args in [(t_types_and_roundtrip, ()), (t_old_misguessed, ()), (t_handrail_plan, ()), (t_handrail_template, ()), (t_note_pdf_import, ()), (t_supply_item_change, ()), (t_syria_wording, ()), (t_quote_options, ()), (t_glass_partition, ()), (t_dup_quote_new_client, ()), (t_glass_on_sketch, ()), (t_hr_print_total, ()), (t_row_insert_below, ()), (t_items_manager_audit, ()), (t_print_hides_toasts, ()), (t_plan_any_item, ()), (t_wd_header_toggle, ()), (t_shower_mount, ()), (t_design_partial_ref, ()), (t_handrail_draw, (False,)), (t_handrail_draw, (True,)), (t_edit_panel, (False,)), (t_edit_panel, (True,)), (t_catalog, ()), (t_drive_proxy, ()),
                          (t_share_pdf, ()), (t_cad_import, ()), (t_quotes_server, ()), (t_company, ()), (t_fx_bar, ()), (t_acct_ai, ()), (t_acct_en, ()), (t_dash_en, ()), (t_auth_headers, ()), (t_payroll_auto, ()), (t_warranty_template, ()), (t_hr3d_toolbar, ()), (t_print_titles, ()), (t_dash_accountant, ()), (t_quote_status, ()), (t_tickets, ()), (t_sliding_ids, ()), (t_view_version, ()), (t_shower_wall, ()), (t_camera_quad, ()), (t_real3d, ()), (t_real3d_pergola, ()), (t_pergola_posts, ()), (t_hr_sizes_steppers, ()), (t_survey, ()), (t_cutplan, ()), (t_install_checklist, ()), (t_techcat, ()), (t_catalog_manage, ()), (t_techcat_video_edit, ()), (t_back_button, ()), (t_design_new_item_confirm, ()), (t_mobile_delete_item, ()), (t_refresh_restore, ()), (t_items_sync, ()), (t_proc_products, ()), (t_collections, ()), (t_acct_statement_wa, ()), (t_acct_syp_invoice, ()), (t_owner_stale_session, ()), (t_dash_seed_load, ()), (t_users_columns, ()), (t_save_speed, ()), (t_fast_save, ()), (t_fast_save_real_pdf, ()), (t_wa_quote_draft, ()), (t_wa_pdf, ()), (t_price_sync, ()), (t_sufiya_site, (tmp,))]:
             if only and fn.__name__ not in only: continue
             await fn(p, b, port, *args)
