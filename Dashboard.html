@@ -1190,6 +1190,9 @@ table.settlement-sign td b{ display:block; margin-bottom:6px; font-size:13px; }
         <span class="nav-pill" id="quotationsTabBtn">📋 عروض الأسعار</span>
         <!-- 📚 2026-12-04 (حمدي: "بدي مدير البنود يكون كمان بالداشبورد تحت كلمة عروض الاسعار مو بس داخل عرض السعر") -->
         <span class="nav-pill" id="itemsMgrTabBtn" title="البنود ومواصفاتها (نفس «إدارة البنود» يلي جوا عرض السعر) - أي تعديل بينرفع للسيستم ولمساعد الواتس اب">📚 إدارة البنود</span>
+        <!-- 🎨🏠 2026-12-04 (حمدي: "بدي زر المصمم يكون بالداشبورد تحت عروض الأسعار، وزر الثري دي تبع صمم بيتك بنفس المكان") -->
+        <span class="nav-pill" id="designerQuickBtn" title="المصمم (سكتش النوافذ والأبواب) - بيفتح أداة عرض السعر عالمصمم">🎨 المصمم</span>
+        <span class="nav-pill" id="house3dTabBtn" title="صمم بيتك أو غرفتك أو مجلسك بالـ3D وحوّله لبنود عرض سعر">🏠 صمم بيتك 3D</span>
         <!-- 🛠️ 2026-09-26 (طلب حمدي صراحة: "الغي التصميم اللي بالداشبورد لصير اشتغل من داخل عرض السعر") -
              تبويب أداة السكتش/التصميم المستقلة (designer.html) صار مخفي من هون بشكل متعمد، لأنه ما عم
              يعطي نتيجة مضبوطة (خصوصًا تفاصيل الغرفة/الأضلاع). التصميم هلق لازم يصير حصرًا من *داخل*
@@ -3957,6 +3960,28 @@ function mzOpenItemsManagerFromDash(){
   })();
 }
 document.getElementById('itemsMgrTabBtn').addEventListener('click', mzOpenItemsManagerFromDash);
+// يفتح أداة عرض السعر (أو المفتوحة متل ما هي) وبيشغّل دالة جواها (المصمم / صمم بيتك 3D)
+function mzOpenQuotationAndRun(fnName){
+  const fr = document.getElementById('quotationFrame');
+  if(fr && fr.getAttribute('data-loaded') && !fr.dataset.loading){
+    hideAllViews();
+    document.getElementById('quotationView').style.display = 'block';
+    document.getElementById('quotationTabBtn').classList.add('active');
+    fr.style.display = 'block';
+  } else if(!(fr && fr.dataset.loading)) showQuotationView();
+  const t0 = Date.now();
+  (function tryRun(){
+    let ok = false;
+    try{
+      const cw = fr && fr.contentWindow; const doc = cw && cw.document;
+      if(doc && doc.readyState === 'complete' && typeof cw[fnName] === 'function' && doc.getElementById('qty-rows')){ cw[fnName](); ok = true; }
+    }catch(e){}
+    if(!ok && Date.now() - t0 < 30000) setTimeout(tryRun, 300);
+  })();
+}
+document.getElementById('designerQuickBtn').addEventListener('click', ()=>mzOpenQuotationAndRun('openDesignerFromToolbar'));
+document.getElementById('house3dTabBtn').addEventListener('click', ()=>mzOpenQuotationAndRun('mzHouseOpen'));
+
 window.mzOpenItemsManagerFromDash = mzOpenItemsManagerFromDash;
 
 document.getElementById('quotationTabBtn').addEventListener('click', ()=>{
@@ -4210,6 +4235,8 @@ window.applyMerzonaPermissions = function(permissions, isOwner){
     quotationTabBtn: 'quotation',
     quotationsTabBtn: 'quotationsLog',
     itemsMgrTabBtn: 'quotation',
+    designerQuickBtn: 'quotation',
+    house3dTabBtn: 'quotation',
     procurementTabBtn: 'procurement',
     accountingTabBtn: 'accounting',
     contractsTabBtn: 'contracts',
@@ -11941,7 +11968,7 @@ window.mzRunMaintenance = runMaintenance;
   var original = [].slice.call(row.children);
   var TOP = ['homeTabBtn', 'quotationTabBtn'];
   var GROUPS = [
-    { label: '💼 المبيعات', ids: ['quotationsTabBtn', 'itemsMgrTabBtn', 'contractsTabBtn', 'clientsTabBtn', 'catalogsTabBtn'] },
+    { label: '💼 المبيعات', ids: ['quotationsTabBtn', 'itemsMgrTabBtn', 'designerQuickBtn', 'house3dTabBtn', 'contractsTabBtn', 'clientsTabBtn', 'catalogsTabBtn'] },
     { label: '🏗 المشاريع', ids: ['pmpTabBtn', 'draftsDesignsTabBtn', 'procurementTabBtn', 'designerTabBtn'] },
     { label: '💰 المالية', ids: ['accountingTabBtn', 'payrollTabBtn'] },
     { label: '📁 الملفات', ids: ['navFilesUAE', 'navFilesSY'] },

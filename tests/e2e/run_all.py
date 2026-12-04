@@ -258,6 +258,40 @@ async def t_camera_quad(p, b, port):
     await ctx.close()
 
 
+async def t_house3d(p, b, port):
+    """🏠 صمم بيتك: فتح الأداة، تغيير الأبعاد، إضافة فتحة، وتحويلها لبنود بجدول الكميات"""
+    print('• 🏠 صمم بيتك 3D')
+    fx = os.path.join(ROOT, 'tests', 'e2e', 'fixtures', 'three')
+    ctx = await new_ctx(p, b); pg = await ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
+    pg.on('dialog', lambda d: asyncio.ensure_future(d.accept()))
+    await ctx.route('**/three.min.js', lambda r: r.fulfill(status=200, content_type='application/javascript', body=open(os.path.join(fx, 'three.min.js'), 'rb').read()))
+    await ctx.route('**/OrbitControls.js', lambda r: r.fulfill(status=200, content_type='application/javascript', body=open(os.path.join(fx, 'OrbitControls.js'), 'rb').read()))
+    await open_tool(pg, port, [])
+    await pg.evaluate("mzHouseOpen()"); await pg.wait_for_timeout(1500)
+    check(await pg.evaluate("!!document.getElementById('mzHouseModal')"), 'نافذة التصميم انفتحت')
+    check(await pg.evaluate("!!document.querySelector('#hCv canvas')"), 'مشهد 3D انرسم')
+    for t in ['room', 'majlis', 'house']:
+        await pg.click(f'[data-type="{t}"]'); await pg.wait_for_timeout(300)
+        if os.environ.get('MZ_SHOTS'): await pg.wait_for_timeout(1200); await pg.screenshot(path=f'/tmp/h3d-{t}.png')
+        n = await pg.evaluate("MzHouse3D.open && document.querySelectorAll('#mzHouseModal .types button.on').length")
+        check(n == 1, 'نوع ' + t)
+    await pg.click('[data-t="1"]'); await pg.click('#hAddK'); await pg.select_option('#hAddK', 'door'); await pg.click('#hAdd'); await pg.wait_for_timeout(300)
+    cnt = await pg.evaluate("document.querySelectorAll('#hPg .ol li').length")
+    check(cnt == 7, 'انضافت فتحة: ' + str(cnt))
+    await pg.click('#hOut'); await pg.click('#hIn'); await pg.wait_for_timeout(300)
+    if os.environ.get('MZ_SHOTS'): await pg.wait_for_timeout(800); await pg.screenshot(path='/tmp/h3d-in.png')
+    await pg.click('[data-t="3"]'); await pg.wait_for_timeout(200)
+    await pg.evaluate("document.getElementById('hShot').click && 0")
+    await pg.click('#hAddQ'); await pg.wait_for_timeout(500)
+    rows = await pg.evaluate("document.querySelectorAll('#qty-rows tr').length")
+    check(rows >= 4, 'بنود انضافت لجدول الكميات: ' + str(rows))
+    ws = await pg.evaluate("Array.from(document.querySelectorAll('#qty-rows .w-input')).map(function(e){return e.value})")
+    check(all(w for w in ws), 'المقاسات معبّاة ' + str(ws))
+    check(not await pg.evaluate("!!document.getElementById('mzHouseModal')"), 'النافذة سكّرت')
+    check(not errs, 'بلا أخطاء ' + str(errs[:2]))
+    await ctx.close()
+
+
 async def t_real3d(p, b, port):
     """✨ ثري دي واقعي: كل شباك/باب بينعرض صورة WebGL واقعية + عارض تفاعلي (لون/زجاج) - وإذا ما في WebGL بتضل الرسمة"""
     print('• ✨ ثري دي واقعي')
@@ -3826,6 +3860,10 @@ async def t_dash_items_mgr(p, b, port):
     await pd.click('#homeTabBtn'); await pd.wait_for_timeout(500); await pd.click('#itemsMgrTabBtn'); await pd.wait_for_timeout(1500)
     again = await pd.evaluate("(function(){ var d = document.getElementById('quotationFrame').contentDocument; return d.getElementById('items-manager').style.display !== 'none' && getComputedStyle(document.getElementById('quotationView')).display !== 'none'; })()")
     check(again, 'كبسة تانية (الأداة محمّلة) بترجع تفتح اللوحة')
+    check(await pd.is_visible('#designerQuickBtn') and await pd.is_visible('#house3dTabBtn'), 'زرّا «المصمم» و«صمم بيتك 3D» ظاهرين بالداشبورد')
+    await pd.click('#homeTabBtn'); await pd.wait_for_timeout(500); await pd.click('#house3dTabBtn'); await pd.wait_for_timeout(3500)
+    h3 = await pd.evaluate("(function(){ try{ return !!document.getElementById('quotationFrame').contentDocument.getElementById('mzHouseModal'); }catch(e){ return 'err'; } })()")
+    check(h3 is True, 'زر صمم بيتك بالداشبورد فتح أداة التصميم 3D جوا عرض السعر ' + str(h3))
     check(not errs, 'بلا أخطاء ' + str(errs[:3]))
     await ctx.close()
 
@@ -4254,7 +4292,7 @@ async def main():
         b = await p.chromium.launch()
         only = sys.argv[sys.argv.index('--only') + 1].split(',') if '--only' in sys.argv else None
         for fn, args in [(t_types_and_roundtrip, ()), (t_old_misguessed, ()), (t_handrail_plan, ()), (t_handrail_template, ()), (t_note_pdf_import, ()), (t_supply_item_change, ()), (t_syria_wording, ()), (t_quote_options, ()), (t_glass_partition, ()), (t_dup_quote_new_client, ()), (t_glass_on_sketch, ()), (t_hr_print_total, ()), (t_row_insert_below, ()), (t_items_manager_audit, ()), (t_print_hides_toasts, ()), (t_plan_any_item, ()), (t_wd_header_toggle, ()), (t_shower_mount, ()), (t_design_partial_ref, ()), (t_handrail_draw, (False,)), (t_handrail_draw, (True,)), (t_edit_panel, (False,)), (t_edit_panel, (True,)), (t_catalog, ()), (t_drive_proxy, ()),
-                         (t_share_pdf, ()), (t_share_pick, ()), (t_cad_import, ()), (t_quotes_server, ()), (t_company, ()), (t_fx_bar, ()), (t_acct_ai, ()), (t_acct_en, ()), (t_acct_review, ()), (t_dash_en, ()), (t_auth_headers, ()), (t_payroll_auto, ()), (t_warranty_template, ()), (t_hr3d_toolbar, ()), (t_print_titles, ()), (t_dash_accountant, ()), (t_quote_status, ()), (t_tickets, ()), (t_sliding_ids, ()), (t_view_version, ()), (t_shower_wall, ()), (t_camera_quad, ()), (t_real3d, ()), (t_real3d_pergola, ()), (t_pergola_posts, ()), (t_hr_sizes_steppers, ()), (t_survey, ()), (t_cutplan, ()), (t_install_checklist, ()), (t_techcat, ()), (t_catalog_manage, ()), (t_techcat_video_edit, ()), (t_back_button, ()), (t_design_new_item_confirm, ()), (t_mobile_delete_item, ()), (t_refresh_restore, ()), (t_items_sync, ()), (t_dash_items_mgr, ()), (t_activity_log, ()), (t_proc_products, ()), (t_collections, ()), (t_acct_statement_wa, ()), (t_acct_syp_invoice, ()), (t_owner_stale_session, ()), (t_dash_seed_load, ()), (t_users_columns, ()), (t_save_speed, ()), (t_fast_save, ()), (t_fast_save_real_pdf, ()), (t_wa_quote_draft, ()), (t_wa_pdf, ()), (t_price_sync, ()), (t_sufiya_site, (tmp,))]:
+                         (t_share_pdf, ()), (t_share_pick, ()), (t_cad_import, ()), (t_quotes_server, ()), (t_company, ()), (t_fx_bar, ()), (t_acct_ai, ()), (t_acct_en, ()), (t_acct_review, ()), (t_dash_en, ()), (t_auth_headers, ()), (t_payroll_auto, ()), (t_warranty_template, ()), (t_hr3d_toolbar, ()), (t_print_titles, ()), (t_dash_accountant, ()), (t_quote_status, ()), (t_tickets, ()), (t_sliding_ids, ()), (t_view_version, ()), (t_shower_wall, ()), (t_camera_quad, ()), (t_house3d, ()), (t_real3d, ()), (t_real3d_pergola, ()), (t_pergola_posts, ()), (t_hr_sizes_steppers, ()), (t_survey, ()), (t_cutplan, ()), (t_install_checklist, ()), (t_techcat, ()), (t_catalog_manage, ()), (t_techcat_video_edit, ()), (t_back_button, ()), (t_design_new_item_confirm, ()), (t_mobile_delete_item, ()), (t_refresh_restore, ()), (t_items_sync, ()), (t_dash_items_mgr, ()), (t_activity_log, ()), (t_proc_products, ()), (t_collections, ()), (t_acct_statement_wa, ()), (t_acct_syp_invoice, ()), (t_owner_stale_session, ()), (t_dash_seed_load, ()), (t_users_columns, ()), (t_save_speed, ()), (t_fast_save, ()), (t_fast_save_real_pdf, ()), (t_wa_quote_draft, ()), (t_wa_pdf, ()), (t_price_sync, ()), (t_sufiya_site, (tmp,))]:
             if only and fn.__name__ not in only: continue
             await fn(p, b, port, *args)
         await b.close()
