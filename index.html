@@ -12784,7 +12784,9 @@ async function mzItemsSync(){
   if(!r || r.status !== 200 || !r.j || !Array.isArray(r.j.items)) return;
   const srv = r.j.items, srvAt = Number(r.j.at) || 0;
   let localTs = 0, lastSrv = 0; try{ localTs = Number(localStorage.getItem('merzona-items__ts')) || 0; lastSrv = Number(localStorage.getItem('merzona-items__srv')) || 0; }catch(e){}
-  const key = it => String(it && it.en || '').trim().toLowerCase();
+  // 🛟 2026-12-04 (حمدي: ضاف بند gx وبعدين "طلع مو موجود"): بند مكتوب اسمو بالعربي بس (الإنكليزي فاضي) كان ينحذف
+  // بالمزامنة لأنو المفتاح كان الاسم الإنكليزي بس. هلق المفتاح = الإنكليزي، وإذا فاضي = العربي.
+  const key = it => { const e = String(it && it.en || '').trim().toLowerCase(); if(e) return e; const a = String(it && it.ar || '').trim().toLowerCase(); return a ? 'ar:' + a : ''; };
   // تعديلات هالجهاز لسا ما انرفعت (أو جهاز قديم ما عمرو رفع) ← بنودو بتنضاف/بتربح
   let hasLocal = false; try{ hasLocal = localStorage.getItem('merzona-items') != null; }catch(e){}
   const localNewer = hasLocal && (!lastSrv || localTs > lastSrv); // جهاز جديد (بلا بنود محفوظة) = بنود السيستم بتربح

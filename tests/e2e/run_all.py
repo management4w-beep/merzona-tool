@@ -3800,6 +3800,10 @@ async def t_items_sync(p, b, port):
     # تعديل بند ← بينرفع لحالو
     await pg.evaluate("ITEMS.push({en:'Glazora Special', ar:'خاص', specEn:'', glassEn:'', glassAr:''}); saveItemsToStorage();"); await pg.wait_for_timeout(2800)
     check(any(x['en'] == 'Glazora Special' for x in server['items']), 'إضافة بند بتنرفع بعد ثانيتين')
+    # بند بالاسم العربي بس (الإنكليزي فاضي) ← ما بينحذف بالمزامنة وبينرفع
+    await pg.evaluate("ITEMS.push({en:'', ar:'باب سحاب gx', specEn:'', glassEn:'', glassAr:''}); saveItemsToStorage();"); await pg.wait_for_timeout(2800)
+    await pg.evaluate("mzItemsSync()"); await pg.wait_for_timeout(800)
+    check(await pg.evaluate("ITEMS.some(x => x.ar === 'باب سحاب gx')") and any(x.get('ar') == 'باب سحاب gx' for x in server['items']), 'بند بالعربي بس بيضل بعد المزامنة وبينرفع')
     check(not errs, 'بلا أخطاء ' + str(errs[:2]))
     await ctx.close()
     # 2) جهاز جديد (بلا بنود محفوظة): بياخد بنود السيستم وما بيرفع شي
