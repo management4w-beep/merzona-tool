@@ -1211,6 +1211,8 @@ table.settlement-sign td b{ display:block; margin-bottom:6px; font-size:13px; }
         <span class="nav-pill" id="maintTabBtn" title="صيانة شاملة: بتختبر كل النظام بالخلفية (بنسخ معزولة) وبتصلّح المشاكل الآمنة وبتعطيك تقرير - ما بتوقف شغلك">🛠 صيانة</span>
         <span class="nav-pill" id="syncStatusPill" title="مزامنة تلقائية مع جوجل درايف لكل الفريق - اضغط للربط أول مرة أو لإعادة المحاولة">🔄 مزامنة الفريق</span>
         <span class="nav-pill" id="usersTabBtn" style="display:none;">👤 المستخدمين</span>
+        <!-- 🕵️ 2026-12-04 (حمدي: "بدي صفحة اقدر اعرف فيها كل شخص شو عمل بالسيستم") - للمالك بس -->
+        <span class="nav-pill" id="activityTabBtn" style="display:none;">🕵️ سجل النشاط</span>
         <span id="mzLangSlot" style="margin-inline-start:auto"></span>
         <span class="nav-pill" id="companySettingsBtn" style="display:none;" onclick="mzOpenCompanySettings()">🏢 إعدادات الشركة</span>
       </div>
@@ -1756,6 +1758,22 @@ table.settlement-sign td b{ display:block; margin-bottom:6px; font-size:13px; }
       </div>
     </div>
 
+  </div>
+
+  <div id="activityView" style="display:none;">
+    <div class="panel">
+      <p class="panel-title" style="margin-bottom:6px">🕵️ سجل النشاط - مين عمل شو بالسيستم</p>
+      <p style="font-size:12px;color:var(--muted);margin:0 0 10px">عروض الأسعار، العقود والعملاء والرواتب، المحاسبة (ومراجعة المحاسب)، الدخول والأجهزة، وبنود السيستم. الأحمر = حذف/إلغاء/رفض/دخول فاشل.</p>
+      <div id="actFilters" style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px">
+        <select id="actUser" style="padding:6px 8px;border-radius:8px;border:1px solid #d1d5db"><option value="">👥 كل الأشخاص</option></select>
+        <select id="actArea" style="padding:6px 8px;border-radius:8px;border:1px solid #d1d5db"><option value="">🗂 كل الأقسام</option><option>عروض الأسعار</option><option>العقود والفريق</option><option>المحاسبة</option><option>الدخول والأجهزة</option><option>البنود</option></select>
+        <select id="actDays" style="padding:6px 8px;border-radius:8px;border:1px solid #d1d5db"><option value="1">اليوم</option><option value="7" selected>آخر 7 أيام</option><option value="30">آخر 30 يوم</option><option value="90">آخر 3 شهور</option><option value="365">آخر سنة</option></select>
+        <input id="actQ" placeholder="🔎 بحث (زبون، رقم عرض...)" style="padding:6px 8px;border-radius:8px;border:1px solid #d1d5db;min-width:180px">
+        <button type="button" id="actReload" class="btn-secondary" style="padding:6px 12px">🔄 تحديث</button>
+        <span id="actCount" style="font-size:12px;color:var(--muted)"></span>
+      </div>
+      <div id="actList" style="font-size:13px"></div>
+    </div>
   </div>
 
   <div id="catalogsView" style="display:none;">
@@ -3424,6 +3442,7 @@ function hideAllViews(){
   document.getElementById('settlementView').style.display = 'none';
   document.getElementById('sewaView').style.display = 'none';
   document.getElementById('usersView').style.display = 'none';
+  { const v = document.getElementById('activityView'); if(v) v.style.display = 'none'; const b = document.getElementById('activityTabBtn'); if(b) b.classList.remove('active'); }
   document.getElementById('contractsTabBtn').classList.remove('active');
   document.getElementById('payrollTabBtn').classList.remove('active');
   document.getElementById('clientsTabBtn').classList.remove('active');
@@ -3857,6 +3876,43 @@ document.getElementById('catalogsTabBtn').addEventListener('click', ()=>{
   const inCatalogs = document.getElementById('catalogsView').style.display !== 'none';
   if(inCatalogs) showDashboardView(); else showCatalogsView();
 });
+// 🕵️ 2026-12-04: سجل النشاط (للمالك) - من /activity عالسيرفر
+var MZ_ACT_URL = 'https://merzona-server-production.up.railway.app/activity';
+function mzActEsc(x){ return String(x == null ? '' : x).replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c])); }
+async function mzActLoad(){
+  const list = document.getElementById('actList'), cnt = document.getElementById('actCount'); if(!list) return;
+  const u = document.getElementById('actUser').value, a = document.getElementById('actArea').value, d = document.getElementById('actDays').value, q = document.getElementById('actQ').value.trim();
+  list.innerHTML = '<div style="color:var(--muted)">⏳ عم يحمّل...</div>';
+  let j = null, st = 0;
+  try{ const r = await dashFetchWithTimeout(MZ_ACT_URL + '?days=' + encodeURIComponent(d) + '&user=' + encodeURIComponent(u) + '&area=' + encodeURIComponent(a) + '&q=' + encodeURIComponent(q) + '&limit=500', { headers: mzQsHeaders(), cache: 'no-store' }, 25000); st = r.status; j = await r.json().catch(() => null); }catch(e){}
+  if(!j || !Array.isArray(j.items)){ list.innerHTML = '<div style="color:#b91c1c">ما قدرت جيب السجل' + (st === 403 ? ' (للمالك بس)' : '') + ' - جرّب 🔄</div>'; cnt.textContent = ''; return; }
+  const sel = document.getElementById('actUser'); const cur = sel.value;
+  sel.innerHTML = '<option value="">👥 كل الأشخاص</option>' + j.users.map(x => '<option value="' + mzActEsc(x.user) + '">' + mzActEsc(x.user) + ' (' + x.n + ')</option>').join('');
+  if(cur && !j.users.some(x => x.user === cur)) sel.insertAdjacentHTML('beforeend', '<option value="' + mzActEsc(cur) + '">' + mzActEsc(cur) + '</option>');
+  sel.value = cur;
+  cnt.textContent = j.total > j.items.length ? ('عم يبيّن آخر ' + j.items.length + ' من ' + j.total) : (j.total + ' عملية');
+  if(!j.items.length){ list.innerHTML = '<div style="color:var(--muted)">ما في نشاط بهالفترة.</div>'; return; }
+  let lastDay = '';
+  list.innerHTML = j.items.map(x => {
+    const dt = new Date(x.t); const day = dt.toLocaleDateString('ar-SY', { weekday:'long', day:'numeric', month:'long' }); const tm = dt.toLocaleTimeString('ar-SY', { hour:'2-digit', minute:'2-digit' });
+    const head = day !== lastDay ? '<div style="margin:12px 0 4px;font-weight:700;color:var(--main)">' + mzActEsc(day) + '</div>' : ''; lastDay = day;
+    return head + '<div class="mz-act-row" style="display:grid;grid-template-columns:56px 120px 1fr;gap:8px;padding:6px 8px;border-bottom:1px solid #eef0f3;' + (x.warn ? 'background:#fef2f2;' : '') + '">' +
+      '<span style="color:var(--muted)">' + mzActEsc(tm) + '</span><b style="overflow:hidden;text-overflow:ellipsis">' + mzActEsc(x.user) + '</b>' +
+      '<span><span style="font-size:11px;background:#eef2ff;color:#3730a3;border-radius:6px;padding:1px 6px;margin-inline-end:6px">' + mzActEsc(x.area) + '</span>' + (x.warn ? '<b style="color:#b91c1c">' : '<b>') + mzActEsc(x.action) + '</b>' + (x.detail ? ' <span style="color:#4b5563">· ' + mzActEsc(x.detail) + '</span>' : '') + '</span></div>';
+  }).join('');
+}
+function showActivityView(){
+  hideAllViews();
+  document.getElementById('activityView').style.display = 'block';
+  document.getElementById('activityTabBtn').classList.add('active');
+  mzActLoad();
+}
+document.getElementById('activityTabBtn').addEventListener('click', showActivityView);
+['actUser', 'actArea', 'actDays'].forEach(id => document.getElementById(id).addEventListener('change', mzActLoad));
+document.getElementById('actReload').addEventListener('click', mzActLoad);
+{ let __actT = null; document.getElementById('actQ').addEventListener('input', () => { clearTimeout(__actT); __actT = setTimeout(mzActLoad, 500); }); }
+window.showActivityView = showActivityView;
+
 // 📚 2026-12-04: «إدارة البنود» من الداشبورد - بيفتح أداة عرض السعر (أو العرض المفتوح فيها كما هو، بلا ما يمسح شي)
 // وبيفتح لوحة إدارة البنود فوقها. التعديلات بتنحفظ وبتنرفع للسيرفر بنفس طريقة اللوحة جوا عرض السعر.
 function mzOpenItemsManagerFromDash(){
@@ -4152,7 +4208,7 @@ window.applyMerzonaPermissions = function(permissions, isOwner){
     if(el) el.style.display = allowed(navMap[id]) ? '' : 'none';
   });
   document.querySelectorAll('.nav-row a.nav-pill').forEach(function(filesLink){ filesLink.style.display = allowed('files') ? '' : 'none'; });
-  var coBtn = document.getElementById('companySettingsBtn'); if(coBtn) coBtn.style.display = isOwner ? '' : 'none'; // 🏢 للمالك بس
+  var coBtn = document.getElementById('companySettingsBtn'); if(coBtn) coBtn.style.display = isOwner ? '' : 'none'; var actBtn = document.getElementById('activityTabBtn'); if(actBtn) actBtn.style.display = isOwner ? '' : 'none'; // 🏢 للمالك بس
   var usersBtn = document.getElementById('usersTabBtn');
   if(usersBtn) usersBtn.style.display = allowed('manageUsers') ? '' : 'none';
   // 🛠️ 2026-11-16: رسالة "اربط حسابك بجوجل درايف" بس لمين عندو مزامنة الفريق (المحاسب مثلاً ما بيحتاجها - المحاسبة كلها عالسيرفر)
@@ -11870,7 +11926,7 @@ window.mzRunMaintenance = runMaintenance;
     { label: '🏗 المشاريع', ids: ['pmpTabBtn', 'draftsDesignsTabBtn', 'procurementTabBtn', 'designerTabBtn'] },
     { label: '💰 المالية', ids: ['accountingTabBtn', 'payrollTabBtn'] },
     { label: '📁 الملفات', ids: ['navFilesUAE', 'navFilesSY'] },
-    { label: '⚙️ النظام', ids: ['maintTabBtn', 'backupTabBtn', 'usersTabBtn'], sys: true }
+    { label: '⚙️ النظام', ids: ['maintTabBtn', 'backupTabBtn', 'usersTabBtn', 'activityTabBtn'], sys: true }
   ];
   var NAMES = { 1: ['نمط 1', 'الأزرار متل ما كانت'], 2: ['نمط 2', 'شريط واحد مع قوائم منسدلة'], 3: ['نمط 3', 'قائمة جانبية (متل QuickBooks)'], 4: ['نمط 4', 'مربعات بأيقونات كبيرة'] };
 

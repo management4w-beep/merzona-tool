@@ -3768,6 +3768,50 @@ async def t_dash_items_mgr(p, b, port):
     await ctx.close()
 
 
+async def t_activity_log(p, b, port):
+    """🕵️ سجل النشاط بالداشبورد (2026-12-04): للمالك بس، فلترة بالشخص/القسم، الأحمر للحذف"""
+    print('• 🕵️ سجل النشاط')
+    seen = []
+    items = [{'t': '2026-12-04T07:00:00Z', 'user': 'سامي', 'area': 'عروض الأسعار', 'action': 'حفظ عرض سعر', 'detail': 'S-Q-260010 · أبو أحمد'},
+             {'t': '2026-12-04T06:00:00Z', 'user': 'Zoya', 'area': 'المحاسبة', 'action': 'إلغاء حركة', 'detail': 'دفتر الإمارات · EXP-1', 'warn': True}]
+    async def srv(route):
+        u = route.request.url
+        if '/activity' in u:
+            seen.append(u)
+            q = urllib.parse.parse_qs(urllib.parse.urlparse(u).query)
+            its = [x for x in items if not q.get('user') or x['user'] == q['user'][0]]
+            return await route.fulfill(status=200, content_type='application/json', body=json.dumps({'items': its, 'total': len(its), 'users': [{'user': 'سامي', 'n': 1}, {'user': 'Zoya', 'n': 1}]}))
+        body = {'status': 'approved', 'isOwner': True} if '/access/status' in u else {}
+        await route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
+    ctx = await new_ctx(p, b); await ctx.route('https://merzona-server-production.up.railway.app/**', srv)
+    pd = await ctx.new_page(); errs = []; pd.on('pageerror', lambda e: errs.append(str(e)[:200]))
+    await pd.goto(f'http://127.0.0.1:{port}/Dashboard.html'); await pd.wait_for_timeout(3000)
+    vis = await pd.evaluate("getComputedStyle(document.getElementById('activityTabBtn')).display !== 'none'")
+    if not vis: await pd.evaluate("document.getElementById('activityTabBtn').style.display = ''")
+    await pd.evaluate("showActivityView()"); await pd.wait_for_timeout(1200)
+    txt = await pd.inner_text('#actList')
+    check('سامي' in txt and 'أبو أحمد' in txt and 'إلغاء حركة' in txt, 'السجل بيبيّن مين عمل شو ' + txt[:120])
+    red = await pd.evaluate("[...document.querySelectorAll('.mz-act-row')].filter(r => r.style.background).length")
+    check(red == 1, 'الإلغاء/الحذف بالأحمر')
+    await pd.select_option('#actUser', 'Zoya'); await pd.wait_for_timeout(1000)
+    check('user=Zoya' in urllib.parse.unquote(seen[-1]) and 'سامي' not in await pd.inner_text('#actList'), 'فلترة بالشخص')
+    check(not errs, 'بلا أخطاء ' + str(errs[:3]))
+    await ctx.close()
+    # موظف مش مالك: الزر مخفي
+    ctx = await b.new_context(viewport={"width": 1400, "height": 900})
+    await ctx.add_init_script("localStorage.setItem('merzona-device-token','d2');localStorage.setItem('merzona-access-status','approved');localStorage.setItem('merzona-session-token','s2');localStorage.setItem('merzona-user-cache', JSON.stringify({username:'sami', isAdmin:false, permissions:{quotation:true}}));")
+    async def srv2(route):
+        u = route.request.url
+        if '/users/me' in u: return await route.fulfill(status=200, content_type='application/json', body=json.dumps({'username': 'sami', 'isAdmin': False, 'permissions': {'quotation': True}}))
+        body = {'status': 'approved', 'isOwner': False} if '/access/status' in u else {}
+        await route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
+    await ctx.route('https://merzona-server-production.up.railway.app/**', srv2); await ctx.route(SRV + '/**', srv2)
+    await ctx.route('https://www.googleapis.com/**', lambda r: r.fulfill(status=401, body='{}'))
+    pe = await ctx.new_page(); await pe.goto(f'http://127.0.0.1:{port}/Dashboard.html'); await pe.wait_for_timeout(3500)
+    check(not await pe.evaluate("getComputedStyle(document.getElementById('activityTabBtn')).display !== 'none'"), 'الموظف ما بيشوف سجل النشاط')
+    await ctx.close()
+
+
 async def t_items_sync(p, b, port):
     """📚 بنود السيستم بتنرفع للسيرفر وبتنجاب منه (هيك مساعد الواتس اب ومسودة الـPDF بيعرفوها)"""
     print('• 📚 مزامنة بنود السيستم مع السيرفر')
@@ -4136,7 +4180,7 @@ async def main():
         b = await p.chromium.launch()
         only = sys.argv[sys.argv.index('--only') + 1].split(',') if '--only' in sys.argv else None
         for fn, args in [(t_types_and_roundtrip, ()), (t_old_misguessed, ()), (t_handrail_plan, ()), (t_handrail_template, ()), (t_note_pdf_import, ()), (t_supply_item_change, ()), (t_syria_wording, ()), (t_quote_options, ()), (t_glass_partition, ()), (t_dup_quote_new_client, ()), (t_glass_on_sketch, ()), (t_hr_print_total, ()), (t_row_insert_below, ()), (t_items_manager_audit, ()), (t_print_hides_toasts, ()), (t_plan_any_item, ()), (t_wd_header_toggle, ()), (t_shower_mount, ()), (t_design_partial_ref, ()), (t_handrail_draw, (False,)), (t_handrail_draw, (True,)), (t_edit_panel, (False,)), (t_edit_panel, (True,)), (t_catalog, ()), (t_drive_proxy, ()),
-                         (t_share_pdf, ()), (t_cad_import, ()), (t_quotes_server, ()), (t_company, ()), (t_fx_bar, ()), (t_acct_ai, ()), (t_acct_en, ()), (t_acct_review, ()), (t_dash_en, ()), (t_auth_headers, ()), (t_payroll_auto, ()), (t_warranty_template, ()), (t_hr3d_toolbar, ()), (t_print_titles, ()), (t_dash_accountant, ()), (t_quote_status, ()), (t_tickets, ()), (t_sliding_ids, ()), (t_view_version, ()), (t_shower_wall, ()), (t_camera_quad, ()), (t_real3d, ()), (t_real3d_pergola, ()), (t_pergola_posts, ()), (t_hr_sizes_steppers, ()), (t_survey, ()), (t_cutplan, ()), (t_install_checklist, ()), (t_techcat, ()), (t_catalog_manage, ()), (t_techcat_video_edit, ()), (t_back_button, ()), (t_design_new_item_confirm, ()), (t_mobile_delete_item, ()), (t_refresh_restore, ()), (t_items_sync, ()), (t_dash_items_mgr, ()), (t_proc_products, ()), (t_collections, ()), (t_acct_statement_wa, ()), (t_acct_syp_invoice, ()), (t_owner_stale_session, ()), (t_dash_seed_load, ()), (t_users_columns, ()), (t_save_speed, ()), (t_fast_save, ()), (t_fast_save_real_pdf, ()), (t_wa_quote_draft, ()), (t_wa_pdf, ()), (t_price_sync, ()), (t_sufiya_site, (tmp,))]:
+                         (t_share_pdf, ()), (t_cad_import, ()), (t_quotes_server, ()), (t_company, ()), (t_fx_bar, ()), (t_acct_ai, ()), (t_acct_en, ()), (t_acct_review, ()), (t_dash_en, ()), (t_auth_headers, ()), (t_payroll_auto, ()), (t_warranty_template, ()), (t_hr3d_toolbar, ()), (t_print_titles, ()), (t_dash_accountant, ()), (t_quote_status, ()), (t_tickets, ()), (t_sliding_ids, ()), (t_view_version, ()), (t_shower_wall, ()), (t_camera_quad, ()), (t_real3d, ()), (t_real3d_pergola, ()), (t_pergola_posts, ()), (t_hr_sizes_steppers, ()), (t_survey, ()), (t_cutplan, ()), (t_install_checklist, ()), (t_techcat, ()), (t_catalog_manage, ()), (t_techcat_video_edit, ()), (t_back_button, ()), (t_design_new_item_confirm, ()), (t_mobile_delete_item, ()), (t_refresh_restore, ()), (t_items_sync, ()), (t_dash_items_mgr, ()), (t_activity_log, ()), (t_proc_products, ()), (t_collections, ()), (t_acct_statement_wa, ()), (t_acct_syp_invoice, ()), (t_owner_stale_session, ()), (t_dash_seed_load, ()), (t_users_columns, ()), (t_save_speed, ()), (t_fast_save, ()), (t_fast_save_real_pdf, ()), (t_wa_quote_draft, ()), (t_wa_pdf, ()), (t_price_sync, ()), (t_sufiya_site, (tmp,))]:
             if only and fn.__name__ not in only: continue
             await fn(p, b, port, *args)
         await b.close()
