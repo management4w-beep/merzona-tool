@@ -2150,7 +2150,8 @@ async def t_share_pdf(p, b, port):
       const m = document.getElementById('mzShareModal');
       const bt = m ? Array.from(m.querySelectorAll('button')).map(b => b.textContent) : [];
       let opened = null; window.open = (u) => { opened = u; return null; };
-      if(m) m.querySelector('button').click();
+      const chatBtn = m ? Array.from(m.querySelectorAll('button')).find(b => /محادثة الزبون بس/.test(b.textContent)) : null;
+      if(chatBtn) chatBtn.click();
       return { saved, bt, opened, gone: !document.getElementById('mzShareModal'), skipped, afterFail }; }""")
     check(r['saved'] == 1, 'بيحفظ العرض قبل الإرسال')
     check(r['skipped'], 'إذا ما تغيّر شي من آخر حفظ، بيبعت فورًا بدون إعادة حفظ')
@@ -2175,6 +2176,67 @@ async def t_share_pdf(p, b, port):
     check(not any('Select' in x or 'اختر' in x for x in r), 'خانة اللون الفاضية ما بتنطبع "-- Select --"')
     check(not errs, 'ما في أخطاء ' + '; '.join(errs[:2]))
     await ctx.close()
+
+async def t_share_pick(p, b, port):
+    """📤 أرسل للزبون (2026-12-04): ✓ عرض السعر / ✓ السكتش / ✓ الرابط - والملفات المختارة بتتجهّز وبتنبعت سوا"""
+    print('• 📤 أرسل للزبون: اختيار عرض السعر / السكتش')
+    ctx = await new_ctx(p, b); await ctx.add_init_script(FAKE_PDF)
+    pg = await ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
+    pg.on('dialog', lambda d: asyncio.ensure_future(d.accept()))
+    await open_tool(pg, port, [[1200, 1400, 'Hinged Window']])
+    await pg.evaluate("""() => { const set = (id, v) => { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event('input', {bubbles:true})); };
+      set('m-ref', 'M-Q-260777'); set('m-client', 'Test'); set('m-number', '+971 50 000 0099');
+      runSaveToGoogleDriveInnerShared = async () => {}; window.__mzLastPdf = { ref: 'M-Q-260777', blob: new Blob(['%PDF-1.4 quote'], {type: 'application/pdf'}) }; }""")
+    # بلا تصميم: خانة السكتش معطّلة
+    await pg.evaluate("window.__realSk = window.__mzSketchCount; window.__mzSketchCount = () => 0; shareQuotationToClient()"); await pg.wait_for_timeout(800)
+    dis = await pg.evaluate("document.getElementById('mzShS').disabled")
+    check(dis and 'ما في تصميم' in await pg.inner_text('#mzShareModal'), 'بلا تصميم: خيار السكتش معطّل')
+    await pg.evaluate("document.getElementById('mzShareModal').remove(); window.__mzSketchCount = window.__realSk;")
+    # مع تصميم
+    await pg.evaluate("openDesignerFromToolbar()"); await pg.wait_for_timeout(1200)
+    await pg.evaluate("addItem('pergola')"); await pg.wait_for_timeout(300)
+    await pg.evaluate("wdSaveAndClose()"); await pg.wait_for_timeout(1200)
+    n = await pg.evaluate("window.__mzSketchCount()")
+    await pg.evaluate("shareQuotationToClient()"); await pg.wait_for_timeout(500)
+    check(await pg.evaluate("!document.getElementById('mzShS').disabled && document.getElementById('mzShS').checked && document.getElementById('mzShQ').checked && document.querySelectorAll('input[name=mzShOr]').length === 2"), 'مع تصميم (' + str(n) + ' بند): عرض السعر والسكتش متعلّمين + اختيار عمودي/أفقي')
+    await pg.click('input[name=mzShOr][value=portrait]')
+    ready = False
+    for _ in range(40):
+        await pg.wait_for_timeout(500)
+        st = await pg.inner_text('#mzShareModal')
+        if '✅ جاهز' in st: ready = True; break
+    check(ready and 'M-Q-260777.pdf' in st and 'M-Q-260777 - Sketch.pdf' in st, 'الملفين اتجهّزو ' + st[-160:])
+    # ملف السكتش PDF حقيقي
+    sz = await pg.evaluate("""(async () => { const real = window.html2pdf; let el = null, opt = null;
+      window.html2pdf = function(){ const w = real(); const f = w.from, st = w.set; w.from = function(x){ el = x.cloneNode(true); return f.apply(w, arguments); }; w.set = function(o){ opt = o; return st.apply(w, arguments); }; return w; };
+      const b = await mzSketchPdfBlob(); window.html2pdf = real; const t = await b.slice(0, 5).text();
+      const r1 = [t, el.querySelectorAll('.mz-sk-sheet').length, el.querySelectorAll('.print-page').length, el.querySelectorAll('.print-item svg').length, !!el.querySelector('.print-letterhead'), opt.jsPDF.format, opt.margin, document.querySelectorAll('.mz-sk-sheet').length, opt.jsPDF.orientation, el.querySelector('.mz-sk-sheet').style.height];
+      window.html2pdf = function(){ const w = real(); const f = w.from, st = w.set; w.from = function(x){ el = x.cloneNode(true); return f.apply(w, arguments); }; w.set = function(o){ opt = o; return st.apply(w, arguments); }; return w; };
+      await mzSketchPdfBlob('landscape'); window.html2pdf = real;
+      return r1.concat([opt.jsPDF.orientation, el.querySelector('.mz-sk-sheet').style.height, window.__mzSketchOrient()]); })()""")
+    check(sz[0] == '%PDF-' and sz[1] >= 1 and sz[1] == sz[2] and sz[3] >= 1 and sz[4] and sz[5] == 'a4' and sz[7] == 0, 'السكتش PDF: صفحات A4 فيها الرسومات والترويسة، والنسخة المؤقتة انشالت ' + str(sz))
+    check(sz[8] == 'portrait' and sz[10] == 'landscape' and int(sz[9][:-2]) > int(sz[11][:-2]) and sz[12] == 'landscape', 'السكتش عمودي/أفقي (والإعداد الأصلي للمصمم ما تغيّر) ' + str(sz[8:]))
+    # تغيير الاتجاه ← ملف سكتش تاني (أفقي)
+    await pg.click('input[name=mzShOr][value=landscape]')
+    ok2 = False
+    for _ in range(40):
+        await pg.wait_for_timeout(500); st2 = await pg.inner_text('#mzShareModal')
+        if '✅ جاهز' in st2 and 'Sketch (Landscape).pdf' in st2: ok2 = True; break
+    check(ok2, 'اختيار أفقي بيجهّز ملف سكتش أفقي ' + st2[-120:])
+    await pg.click('input[name=mzShOr][value=portrait]'); await pg.wait_for_timeout(300)
+    # بس السكتش + بلا رابط ← الرسالة بلا رابط، والإرسال (كمبيوتر) بينزّل ملف السكتش بس وبيفتح المحادثة
+    await pg.evaluate("document.getElementById('mzShQ').click(); document.getElementById('mzShL').click();"); await pg.wait_for_timeout(300)
+    txt = await pg.inner_text('#mzShareModal')
+    check('sign.html' not in txt and 'تفضل عرض السعر' in txt, 'بلا رابط: الرسالة بلا رابط التوقيع')
+    async with pg.expect_download() as dl:
+        await pg.evaluate("window.__op = null; window.open = (u) => { window.__op = u; return null; }; [...document.querySelectorAll('#mzShareModal button')].find(b => /نزّل الملفات|أرسل المختار/.test(b.textContent)).click()")
+    d = await dl.value
+    await pg.wait_for_timeout(1200)
+    op = await pg.evaluate("window.__op")
+    check(d.suggested_filename == 'M-Q-260777 - Sketch.pdf' and op and op.startswith('https://wa.me/971500000099') and 'sign.html' not in urllib.parse.unquote(op), 'بينزل السكتش بس وبيفتح المحادثة ' + d.suggested_filename + ' ' + str(op)[:60])
+    check(not errs, 'بلا أخطاء ' + str(errs[:3]))
+    await ctx.close()
+
 
 async def t_cad_import(p, b, port):
     print('• الكميات من مخطط أوتوكاد')
@@ -3568,13 +3630,13 @@ async def t_quote_status(p, b, port):
     pg.on('dialog', lambda d: asyncio.ensure_future(d.accept()))
     await pg.goto(f'http://127.0.0.1:{port}/index.html'); await pg.wait_for_timeout(2500)
     await pg.evaluate("window.open = function(){ return null; }")
-    await pg.evaluate("mzShareModal({ ref: 'M-Q-260401', text: 'مرحبا', phone: '0501112233', wa: 'https://wa.me/971501112233?text=x', file: null })")
-    await pg.click('#mzShareModal button >> nth=0'); await pg.wait_for_timeout(400)
-    await pg.evaluate("mzShareModal({ ref: 'M-Q-260402', text: 'مرحبا', phone: '', wa: '', file: null })")
+    await pg.evaluate("mzShareModal({ ref: 'M-Q-260401', text: 'مرحبا', textNoLink: 'مرحبا', phone: '0501112233', digits: '971501112233' })")
+    await pg.click("#mzShareModal button:has-text('محادثة الزبون بس')"); await pg.wait_for_timeout(400)
+    await pg.evaluate("mzShareModal({ ref: 'M-Q-260402', text: 'مرحبا', textNoLink: 'مرحبا', phone: '', digits: '' })")
     await pg.evaluate("navigator.clipboard.writeText = async function(){}")
     await pg.click("#mzShareModal button:has-text('انسخ الرسالة')"); await pg.wait_for_timeout(400)
     cancelled_before = len(sent)
-    await pg.evaluate("mzShareModal({ ref: 'M-Q-260403', text: 'x', phone: '', wa: '', file: null })")
+    await pg.evaluate("mzShareModal({ ref: 'M-Q-260403', text: 'x', textNoLink: 'x', phone: '', digits: '' })")
     await pg.click("#mzShareModal button:has-text('إلغاء')"); await pg.wait_for_timeout(300)
     got = [(x.get('ref'), x.get('via'), x.get('_dev')) for x in sent]
     check(('M-Q-260401', 'whatsapp', 'DEV9') in got and ('M-Q-260402', 'copy', 'DEV9') in got, 'زر الواتساب ونسخ الرسالة بيسجّلوا "انبعت" (مع هوية الجهاز) ' + str(got))
@@ -4192,7 +4254,7 @@ async def main():
         b = await p.chromium.launch()
         only = sys.argv[sys.argv.index('--only') + 1].split(',') if '--only' in sys.argv else None
         for fn, args in [(t_types_and_roundtrip, ()), (t_old_misguessed, ()), (t_handrail_plan, ()), (t_handrail_template, ()), (t_note_pdf_import, ()), (t_supply_item_change, ()), (t_syria_wording, ()), (t_quote_options, ()), (t_glass_partition, ()), (t_dup_quote_new_client, ()), (t_glass_on_sketch, ()), (t_hr_print_total, ()), (t_row_insert_below, ()), (t_items_manager_audit, ()), (t_print_hides_toasts, ()), (t_plan_any_item, ()), (t_wd_header_toggle, ()), (t_shower_mount, ()), (t_design_partial_ref, ()), (t_handrail_draw, (False,)), (t_handrail_draw, (True,)), (t_edit_panel, (False,)), (t_edit_panel, (True,)), (t_catalog, ()), (t_drive_proxy, ()),
-                         (t_share_pdf, ()), (t_cad_import, ()), (t_quotes_server, ()), (t_company, ()), (t_fx_bar, ()), (t_acct_ai, ()), (t_acct_en, ()), (t_acct_review, ()), (t_dash_en, ()), (t_auth_headers, ()), (t_payroll_auto, ()), (t_warranty_template, ()), (t_hr3d_toolbar, ()), (t_print_titles, ()), (t_dash_accountant, ()), (t_quote_status, ()), (t_tickets, ()), (t_sliding_ids, ()), (t_view_version, ()), (t_shower_wall, ()), (t_camera_quad, ()), (t_real3d, ()), (t_real3d_pergola, ()), (t_pergola_posts, ()), (t_hr_sizes_steppers, ()), (t_survey, ()), (t_cutplan, ()), (t_install_checklist, ()), (t_techcat, ()), (t_catalog_manage, ()), (t_techcat_video_edit, ()), (t_back_button, ()), (t_design_new_item_confirm, ()), (t_mobile_delete_item, ()), (t_refresh_restore, ()), (t_items_sync, ()), (t_dash_items_mgr, ()), (t_activity_log, ()), (t_proc_products, ()), (t_collections, ()), (t_acct_statement_wa, ()), (t_acct_syp_invoice, ()), (t_owner_stale_session, ()), (t_dash_seed_load, ()), (t_users_columns, ()), (t_save_speed, ()), (t_fast_save, ()), (t_fast_save_real_pdf, ()), (t_wa_quote_draft, ()), (t_wa_pdf, ()), (t_price_sync, ()), (t_sufiya_site, (tmp,))]:
+                         (t_share_pdf, ()), (t_share_pick, ()), (t_cad_import, ()), (t_quotes_server, ()), (t_company, ()), (t_fx_bar, ()), (t_acct_ai, ()), (t_acct_en, ()), (t_acct_review, ()), (t_dash_en, ()), (t_auth_headers, ()), (t_payroll_auto, ()), (t_warranty_template, ()), (t_hr3d_toolbar, ()), (t_print_titles, ()), (t_dash_accountant, ()), (t_quote_status, ()), (t_tickets, ()), (t_sliding_ids, ()), (t_view_version, ()), (t_shower_wall, ()), (t_camera_quad, ()), (t_real3d, ()), (t_real3d_pergola, ()), (t_pergola_posts, ()), (t_hr_sizes_steppers, ()), (t_survey, ()), (t_cutplan, ()), (t_install_checklist, ()), (t_techcat, ()), (t_catalog_manage, ()), (t_techcat_video_edit, ()), (t_back_button, ()), (t_design_new_item_confirm, ()), (t_mobile_delete_item, ()), (t_refresh_restore, ()), (t_items_sync, ()), (t_dash_items_mgr, ()), (t_activity_log, ()), (t_proc_products, ()), (t_collections, ()), (t_acct_statement_wa, ()), (t_acct_syp_invoice, ()), (t_owner_stale_session, ()), (t_dash_seed_load, ()), (t_users_columns, ()), (t_save_speed, ()), (t_fast_save, ()), (t_fast_save_real_pdf, ()), (t_wa_quote_draft, ()), (t_wa_pdf, ()), (t_price_sync, ()), (t_sufiya_site, (tmp,))]:
             if only and fn.__name__ not in only: continue
             await fn(p, b, port, *args)
         await b.close()

@@ -6435,30 +6435,111 @@ function mzWaDigits(phone){
   if(!d.startsWith('971') && !d.startsWith('963') && d.length === 9) d = '971' + d;
   return d.length >= 9 ? d : '';
 }
+/* 📤 2026-12-04 (حمدي: "عم عاني كل مرة من ارسال التصميم للزبائن بدي لما اكبس ارسل للزبون يعطيني خيار ارسل عرض السعر
+   او السكتش متل يكون في اشارة صح بختار منها"): نافذة الإرسال فيها ✓ لكل شي (عرض السعر PDF، السكتش PDF، رابط التوقيع)،
+   والملفات المختارة بتتجهّز سلفاً، وبتنبعت سوا: عالموبايل من قائمة المشاركة (واتساب...)، وعالكمبيوتر بتنزل وبتنفتح المحادثة. */
+async function mzSketchPdfBlob(orient){
+  orient = orient === 'landscape' ? 'landscape' : 'portrait';
+  if(!window.__mzSketchCount || !window.__mzSketchCount() || !window.__mzPrintHtml) return null;
+  if(typeof window.html2pdf !== 'function') throw new Error('مكتبة الـPDF ما تحمّلت - تأكد من النت وجرّب مرة تانية');
+  // نفس شكل طباعة السكتش، كل صفحة = ورقة A4 (عرض 186مم بعد هوامش 12مم)، ومنعطيها لنفس مكتبة PDF عرض السعر
+  const cw = orient === 'landscape' ? 273 : 186, ch = orient === 'landscape' ? 186 : 273; // A4 بعد هوامش 12مم
+  const W = 760, H = Math.floor(W * ch / cw) - 14;
+  const host = document.createElement('div');
+  host.style.cssText = 'position:fixed;left:0;top:0;width:' + W + 'px;z-index:-5;pointer-events:none;background:#fff;direction:rtl;';
+  const tmp = document.createElement('div'); tmp.innerHTML = window.__mzPrintHtml({ orient });
+  const head = tmp.querySelector('.print-letterhead'); const pages = Array.from(tmp.querySelectorAll('.print-page'));
+  if(!pages.length) return null;
+  pages.forEach((pg, i) => {
+    const sh = document.createElement('div'); sh.className = 'mz-sk-sheet';
+    sh.style.cssText = 'width:' + W + 'px;height:' + H + 'px;background:#fff;display:flex;flex-direction:column;overflow:hidden;box-sizing:border-box;' + (i < pages.length - 1 ? 'page-break-after:always;break-after:page;' : '');
+    if(i === 0 && head) sh.appendChild(head);
+    pg.style.flex = '1 1 auto'; pg.style.minHeight = '0'; pg.style.margin = '0'; pg.style.pageBreakAfter = 'auto'; sh.appendChild(pg); host.appendChild(sh);
+  });
+  document.body.appendChild(host);
+  try{
+    if(document.fonts && document.fonts.ready) await document.fonts.ready;
+    await new Promise((r) => setTimeout(r, 120));
+    return await window.html2pdf().from(host).set({ margin: 12, image: { type: 'jpeg', quality: 0.92 }, html2canvas: { scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false },
+      jsPDF: { unit: 'mm', format: 'a4', orientation: orient }, pagebreak: { mode: ['css'] } }).outputPdf('blob');
+  } finally { host.remove(); }
+}
+window.mzSketchPdfBlob = mzSketchPdfBlob;
 function mzShareModal(opts){
   const old = document.getElementById('mzShareModal'); if(old) old.remove();
   const wrap = document.createElement('div');
   wrap.id = 'mzShareModal';
   wrap.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,.55);z-index:100000;display:flex;align-items:center;justify-content:center;padding:16px;direction:rtl;font-family:Tajawal,Tahoma,sans-serif;';
   const box = document.createElement('div');
-  box.style.cssText = 'background:#fff;border-radius:14px;max-width:440px;width:100%;padding:18px 18px 14px;box-shadow:0 12px 40px rgba(0,0,0,.25);';
+  box.style.cssText = 'background:#fff;border-radius:14px;max-width:460px;width:100%;padding:18px 18px 14px;box-shadow:0 12px 40px rgba(0,0,0,.25);max-height:92vh;overflow:auto;';
   const h = document.createElement('div'); h.style.cssText = 'font-weight:800;font-size:17px;margin-bottom:6px;'; h.textContent = '📤 أرسل العرض ' + opts.ref + ' للزبون';
-  const p = document.createElement('div'); p.style.cssText = 'font-size:13px;color:#555;white-space:pre-wrap;background:#f6f7f9;border-radius:8px;padding:8px 10px;margin:8px 0 12px;max-height:150px;overflow:auto;'; p.textContent = opts.text;
-  box.append(h, p);
-  const btn = (label, bg, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.style.cssText = 'display:block;width:100%;margin:6px 0;padding:11px 12px;border:0;border-radius:10px;font-size:15px;font-weight:700;cursor:pointer;color:#fff;background:' + bg + ';font-family:inherit;'; b.onclick = fn; box.appendChild(b); return b; };
-  if(opts.wa) btn('💬 افتح محادثة الزبون عالواتس اب (' + opts.phone + ')', '#1f9d55', () => { window.open(opts.wa, '_blank', 'noopener'); mzMarkQuoteSent(opts.ref, 'whatsapp'); wrap.remove(); });
-  else { const n = document.createElement('div'); n.style.cssText = 'font-size:12px;color:#b45309;margin:4px 0;'; n.textContent = '⚠️ ما في رقم موبايل صحيح للزبون بالعرض - فيك تبعت الملف أو تنسخ الرسالة.'; box.appendChild(n); }
-  if(opts.file) btn('📎 أرسل ملف الـPDF (اختار واتساب والزبون)', '#2563eb', async () => {
-    try{ await navigator.share({ files: [opts.file], text: opts.text }); mzMarkQuoteSent(opts.ref, 'pdf'); wrap.remove(); }
-    catch(e){ if(e && e.name !== 'AbortError') alert('تعذّرت مشاركة الملف: ' + (e.message || e)); }
+  box.append(h);
+  // ✓ شو بدك تبعت
+  const hasSketch = !!opts.hasSketch;
+  const pick = document.createElement('div'); pick.style.cssText = 'background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:8px 10px;margin:6px 0 8px;font-size:14.5px;';
+  pick.innerHTML = '<div style="font-weight:700;margin-bottom:4px">شو بدك تبعت؟</div>' +
+    '<label style="display:flex;gap:8px;align-items:center;padding:5px 0;cursor:pointer"><input type="checkbox" id="mzShQ" checked style="width:20px;height:20px"> 📄 عرض السعر (PDF)</label>' +
+    '<label style="display:flex;gap:8px;align-items:center;padding:5px 0;cursor:' + (hasSketch ? 'pointer' : 'not-allowed') + ';' + (hasSketch ? '' : 'color:#94a3b8') + '"><input type="checkbox" id="mzShS"' + (hasSketch ? ' checked' : ' disabled') + ' style="width:20px;height:20px"> 📐 السكتش / التصميم (PDF)' + (hasSketch ? ' <small style="color:#64748b">(' + opts.sketchCount + ' بند)</small>' : ' <small>(ما في تصميم بهالعرض)</small>') + '</label>' +
+    (hasSketch ? '<div id="mzShOr" style="display:flex;gap:14px;align-items:center;padding:0 28px 4px;font-size:13.5px"><span style="color:#64748b">اتجاه السكتش:</span>' +
+      '<label style="cursor:pointer"><input type="radio" name="mzShOr" value="portrait"' + (opts.sketchOrient === 'landscape' ? '' : ' checked') + '> ↕️ عمودي</label>' +
+      '<label style="cursor:pointer"><input type="radio" name="mzShOr" value="landscape"' + (opts.sketchOrient === 'landscape' ? ' checked' : '') + '> ↔️ أفقي</label></div>' : '') +
+    '<label style="display:flex;gap:8px;align-items:center;padding:5px 0;cursor:pointer"><input type="checkbox" id="mzShL" checked style="width:20px;height:20px"> 🔗 رابط العرض والتوقيع (بالرسالة)</label>';
+  box.append(pick);
+  const p = document.createElement('div'); p.style.cssText = 'font-size:13px;color:#555;white-space:pre-wrap;background:#f6f7f9;border-radius:8px;padding:8px 10px;margin:4px 0 8px;max-height:130px;overflow:auto;';
+  const st = document.createElement('div'); st.style.cssText = 'font-size:12.5px;color:#475569;min-height:18px;margin:2px 0 4px;';
+  box.append(p, st);
+  const $q = () => box.querySelector('#mzShQ').checked, $s = () => hasSketch && box.querySelector('#mzShS').checked, $l = () => box.querySelector('#mzShL').checked;
+  const msgText = () => $l() ? opts.text : opts.textNoLink;
+  const waUrl = () => opts.digits ? 'https://wa.me/' + opts.digits + '?text=' + encodeURIComponent(msgText()) : '';
+  // الملفات بتتجهّز سلفاً (المشاركة عالموبايل لازم تصير فوراً بعد الكبسة)
+  // الملفات بمفتاح: 'q' لعرض السعر، 's:portrait' / 's:landscape' للسكتش (تغيير الاتجاه = ملف تاني)
+  const orient = () => { const r = box.querySelector('input[name="mzShOr"]:checked'); return r ? r.value : 'portrait'; };
+  const files = {}, busy = {}; let chain = Promise.resolve(); // واحد ورا التاني (التنين بيلتقطو من الصفحة)
+  const prep = (k) => { if(files[k] || busy[k] || files[k + 'Err']) return busy[k]; const isQ = k === 'q'; const fn = isQ ? opts.getQuotePdf : opts.getSketchPdf; if(!fn) return null;
+    const o = isQ ? null : k.split(':')[1];
+    busy[k] = chain = chain.catch(() => {}).then(() => fn(o)).then((bl) => { files[k] = bl ? new File([bl], (isQ ? opts.ref : opts.ref + ' - Sketch' + (o === 'landscape' ? ' (Landscape)' : '')) + '.pdf', { type: 'application/pdf' }) : null; }).catch((e) => { files[k] = null; files[k + 'Err'] = (e && e.message) || String(e); }).finally(() => { busy[k] = null; refresh(); });
+    return busy[k]; };
+  const sel = () => [$q() ? 'q' : null, $s() ? 's:' + orient() : null].filter(Boolean);
+  let sendBtn = null;
+  function refresh(){
+    p.textContent = msgText();
+    const want = sel(); want.forEach(prep);
+    const pending = want.filter((k) => busy[k]); const failed = want.filter((k) => !busy[k] && !files[k]);
+    st.textContent = pending.length ? '⏳ عم جهّز ' + pending.map((k) => k === 'q' ? 'ملف عرض السعر' : 'ملف السكتش (' + (k === 's:landscape' ? 'أفقي' : 'عمودي') + ')').join(' و') + '...' : failed.length ? '⚠️ ما قدرت جهّز ' + failed.map((k) => (k === 'q' ? 'عرض السعر' : 'السكتش') + (files[k + 'Err'] ? ' (' + files[k + 'Err'] + ')' : '')).join(' و') : (want.length ? '✅ جاهز: ' + want.map((k) => files[k].name).join(' + ') : '');
+    if(sendBtn){ sendBtn.disabled = !!pending.length || (!want.length && !$l()); sendBtn.style.opacity = sendBtn.disabled ? '.55' : '1';
+      sendBtn.textContent = want.length ? (mzCanShareFiles() ? '📎 أرسل المختار (واتساب...)' : '📎 نزّل الملفات وافتح محادثة الزبون') : '💬 أرسل الرسالة والرابط عالواتس اب'; }
+  }
+  function mzCanShareFiles(){ try{ const f = new File(['x'], 'x.pdf', { type: 'application/pdf' }); return !!(navigator.canShare && navigator.canShare({ files: [f] })); }catch(e){ return false; } }
+  pick.addEventListener('change', () => { const r = box.querySelector('#mzShOr'); if(r) r.style.opacity = $s() ? '1' : '.45'; refresh(); });
+  const btn = (label, bg, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.style.cssText = 'display:block;width:100%;margin:6px 0;padding:11px 12px;border:0;border-radius:10px;font-size:15px;font-weight:700;color:#fff;background:' + bg + ';cursor:pointer;font-family:inherit;'; b.onclick = fn; box.appendChild(b); return b; };
+  sendBtn = btn('📎 أرسل المختار', '#1f9d55', async () => {
+    const want = sel(); const fl = want.map((k) => files[k]).filter(Boolean);
+    if(!fl.length){ // بس رسالة
+      if(opts.digits){ window.open(waUrl(), '_blank', 'noopener'); mzMarkQuoteSent(opts.ref, 'whatsapp'); wrap.remove(); }
+      else { try{ await navigator.clipboard.writeText(msgText()); alert('✅ انتسخت الرسالة (ما في رقم موبايل للزبون)'); }catch(e){ prompt('انسخ الرسالة:', msgText()); } }
+      return;
+    }
+    if(mzCanShareFiles() && navigator.canShare({ files: fl })){
+      try{ await navigator.share({ files: fl, text: msgText() }); mzMarkQuoteSent(opts.ref, fl.length > 1 ? 'pdf+sketch' : (want[0] !== 'q' ? 'sketch' : 'pdf')); wrap.remove(); }
+      catch(e){ if(e && e.name !== 'AbortError') alert('تعذّرت المشاركة: ' + (e.message || e)); }
+      return;
+    }
+    // كمبيوتر: منزّل الملفات ومنفتح المحادثة - بتسحبهن عالمحادثة
+    fl.forEach((f, i) => setTimeout(() => { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }, i * 400));
+    if(opts.digits) setTimeout(() => window.open(waUrl(), '_blank', 'noopener'), fl.length * 400 + 200);
+    mzMarkQuoteSent(opts.ref, 'download');
+    st.textContent = '✅ نزلوا الملفات (' + fl.map((f) => f.name).join(' + ') + ')' + (opts.digits ? ' وانفتحت المحادثة - اسحب الملفات عالمحادثة.' : ' - ما في رقم للزبون، ابعتهن يدوياً.');
   });
+  if(opts.digits) btn('💬 افتح محادثة الزبون بس (' + opts.phone + ')', '#0f766e', () => { window.open(waUrl(), '_blank', 'noopener'); mzMarkQuoteSent(opts.ref, 'whatsapp'); wrap.remove(); });
+  else { const n = document.createElement('div'); n.style.cssText = 'font-size:12px;color:#b45309;margin:4px 0;'; n.textContent = '⚠️ ما في رقم موبايل صحيح للزبون بالعرض - فيك تبعت الملفات من قائمة المشاركة أو تنسخ الرسالة.'; box.appendChild(n); }
   btn('📋 انسخ الرسالة', '#475569', async () => {
-    try{ await navigator.clipboard.writeText(opts.text); mzMarkQuoteSent(opts.ref, 'copy'); wrap.remove(); alert('✅ انتسخت الرسالة'); }
-    catch(e){ prompt('انسخ الرسالة من هون:', opts.text); mzMarkQuoteSent(opts.ref, 'copy'); }
+    try{ await navigator.clipboard.writeText(msgText()); mzMarkQuoteSent(opts.ref, 'copy'); wrap.remove(); alert('✅ انتسخت الرسالة'); }
+    catch(e){ prompt('انسخ الرسالة من هون:', msgText()); mzMarkQuoteSent(opts.ref, 'copy'); }
   });
   const c = document.createElement('button'); c.type = 'button'; c.textContent = 'إلغاء'; c.style.cssText = 'display:block;width:100%;margin-top:6px;padding:8px;border:0;background:transparent;color:#666;cursor:pointer;font-family:inherit;'; c.onclick = () => wrap.remove(); box.appendChild(c);
   wrap.appendChild(box); wrap.addEventListener('click', (e) => { if(e.target === wrap) wrap.remove(); });
   document.body.appendChild(wrap);
+  refresh();
 }
 /* ===== 📐 استيراد الكميات من مخطط أوتوكاد (DXF) ===== */
 function mzCadLoadScript(file, glob){
@@ -6621,16 +6702,20 @@ async function shareQuotationToClient(){
   const text = 'مرحبا' + (client ? ' ' + client : '') + '،\n'
     + 'تفضل عرض السعر رقم ' + ref + ' من ' + (window.MzCompany ? MzCompany.get().nameEn : 'Merzona') + '.\n'
     + 'فيك تشوف العرض كامل وتوقّع عليه من هالرابط:\n' + url;
+  const textNoLink = 'مرحبا' + (client ? ' ' + client : '') + '،\n'
+    + 'تفضل عرض السعر رقم ' + ref + ' من ' + (window.MzCompany ? MzCompany.get().nameEn : 'Merzona') + '.';
   const digits = mzWaDigits(phone);
-  let file = null;
-  try{
+  const refSafe = ref.replace(/[^a-zA-Z0-9-؀-ۿ]+/g, '_');
+  const getQuotePdf = async () => {
     const last = window.__mzLastPdf;
-    if(last && last.blob && last.ref === ref.replace(/[^a-zA-Z0-9-؀-ۿ]+/g, '_')){
-      const f = new File([last.blob], ref + '.pdf', { type: 'application/pdf' });
-      if(navigator.canShare && navigator.canShare({ files: [f] })) file = f;
-    }
-  }catch(e){}
-  mzShareModal({ ref, text, phone, wa: digits ? 'https://wa.me/' + digits + '?text=' + encodeURIComponent(text) : '', file });
+    if(last && last.blob && last.ref === refSafe) return last.blob;
+    const r = await mzRenderQuotationPdf(refSafe); // عرض مفتوح من الداشبورد بلا تعديل: منجهّز الـPDF هلق
+    try{ window.__mzLastPdf = { ref: refSafe, blob: r.pdfBlob, at: Date.now() }; }catch(e){}
+    return r.pdfBlob;
+  };
+  const sketchCount = window.__mzSketchCount ? window.__mzSketchCount() : 0;
+  const sketchOrient = (function(){ try{ return localStorage.getItem('mz-share-sketch-orient') || (window.__mzSketchOrient ? window.__mzSketchOrient() : 'portrait'); }catch(e){ return 'portrait'; } })();
+  mzShareModal({ ref, text, textNoLink, phone, digits, hasSketch: sketchCount > 0, sketchCount, sketchOrient, getQuotePdf, getSketchPdf: (o) => { try{ localStorage.setItem('mz-share-sketch-orient', o); }catch(e){} return mzSketchPdfBlob(o); } });
 }
 window.shareQuotationToClient = shareQuotationToClient;
 
@@ -13930,7 +14015,14 @@ function mzEditGlassNote(id){
   if(v == null) return;
   pushHistory(); it.glassNote = String(v).trim(); if(!it.glassNote) delete it.glassNote; renderGallery();
 }
-window.mzEditGlassNote = mzEditGlassNote; window.__mzPrintHtml = (o) => buildPrintSheetHTML(o || {});
+window.mzEditGlassNote = mzEditGlassNote; window.__mzPrintHtml = (o) => {
+  // 📤 2026-12-04: السكتش للزبون (A4) بالاتجاه يلي بيختارو (عمودي/أفقي) - مؤقتاً بس، ومنرجّع إعدادات الطباعة متل ما كانت
+  const sv = { paperSize, orientation };
+  if(o && o.orient){ paperSize = 'A4'; orientation = o.orient === 'landscape' ? 'landscape' : 'portrait'; }
+  try{ return buildPrintSheetHTML(o || {}); } finally { paperSize = sv.paperSize; orientation = sv.orientation; }
+};
+window.__mzSketchOrient = () => orientation;
+window.__mzSketchCount = () => items.filter(it => !it.isCameraTemp && !isRoom(it) && !isGableRoof(it)).length; // 📤 لزر أرسل للزبون (السكتش)
 window.gpToggle = gpToggle; window.gpSetVal = gpSetVal; window.gpApplySplit = gpApplySplit; window.gpCutList = gpCutList; window.__gpSel = () => getSelected(); window.__gpNet = (it) => computeNetMap(it);
 function computeNetMap(it){
   if(isGlassPartition(it)) return computeNetMapPartition(it);
