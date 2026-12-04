@@ -2227,7 +2227,7 @@
     </table>
     <div id="mzOptSummary"></div>
     </div>
-    <div class="add-btn-wrap"><button class="small" onclick="addQtyRow()">+ Add row</button> <button class="small" id="cadImportBtn" onclick="mzCadOpen()" title="اقرا الشبابيك والأبواب ومقاساتها وعددها من مخطط أوتوكاد (DXF)">📐 من مخطط أوتوكاد</button></div>
+    <div class="add-btn-wrap"><button class="small" onclick="addQtyRow()">+ Add row</button> <button class="small" id="house3dBtn" onclick="mzHouseOpen()" title="صمم بيت أو غرفة أو مجلس زجاج بالـ3D وحوّله لبنود بجدول الكميات">🏠 صمم بيتك</button> <button class="small" id="cadImportBtn" onclick="mzCadOpen()" title="اقرا الشبابيك والأبواب ومقاساتها وعددها من مخطط أوتوكاد (DXF)">📐 من مخطط أوتوكاد</button></div>
   </div>
 
   <!-- PAYMENT -->
@@ -6671,6 +6671,19 @@ function mzCadOpen(){
     wrap.remove();
     alert('✅ انضاف ' + picked.length + ' سطر لجدول الكميات. راجع الأسعار وأسماء الأصناف.');
   };
+}
+async function mzHouseOpen(){
+  try{
+    await mzCadLoadScript('house3d.js', 'MzHouse3D');
+    window.MzHouse3D.open({ items: ITEMS, onAdd: (rows) => {
+      document.querySelectorAll('#qty-rows tr').forEach((tr) => {
+        const v = (s) => (tr.querySelector(s) || {}).value || '';
+        if(!v('.item-input').trim() && !v('.w-input').trim() && !v('.h-input').trim()) tr.remove();
+      });
+      rows.forEach((r) => { addQtyRow(String(r.w), String(r.h), String(r.qty || 1), '', r.item); });
+      renumber(); recalc();
+    } });
+  }catch(e){ alert(e.message || 'ما قدرت فتح أداة التصميم'); }
 }
 async function shareQuotationToClient(){
   const btn = document.getElementById('shareClientBtn');
