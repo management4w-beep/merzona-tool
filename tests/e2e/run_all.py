@@ -3718,6 +3718,56 @@ async def t_tickets(p, b, port):
         await ctx.close()
 
 
+async def t_dash_items_mgr(p, b, port):
+    """📚 «إدارة البنود» بالداشبورد تحت «عروض الأسعار» (2026-12-04): بيفتح أداة العرض مع لوحة البنود، والإضافة بتنرفع للسيرفر"""
+    print('• 📚 إدارة البنود من الداشبورد')
+    server = {'items': [], 'specAr': {}, 'at': 0}; posts = []
+    async def srv(route):
+        u = route.request.url
+        if u.endswith('/quote-items'):
+            if route.request.method == 'POST':
+                bd = json.loads(route.request.post_data or '{}'); posts.append(bd)
+                server['items'] = bd['items']; server['at'] += 1000
+                return await route.fulfill(status=200, content_type='application/json', body=json.dumps({'ok': True, 'at': server['at']}))
+            return await route.fulfill(status=200, content_type='application/json', body=json.dumps(server))
+        body = {'status': 'approved', 'isOwner': True} if '/access/status' in u else {}
+        await route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
+    async def gh(route):
+        u = route.request.url.split('?')[0].split('#')[0]
+        rest = u.split('/merzona-tool/', 1)[1] or 'index.html'
+        fp = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), rest)
+        if not os.path.isfile(fp): return await route.fulfill(status=404, body='')
+        ct = 'text/html' if fp.endswith('.html') else ('application/javascript' if fp.endswith('.js') else 'application/octet-stream')
+        with open(fp, 'rb') as fh: await route.fulfill(status=200, content_type=ct, body=fh.read())
+    ctx = await b.new_context(viewport={"width": 1400, "height": 900})
+    await ctx.add_init_script("if(!sessionStorage.getItem('x')){sessionStorage.setItem('x','1');localStorage.setItem('merzona-device-token','dev1');localStorage.setItem('merzona-access-status','approved');}")
+    await ctx.route(SRV + '/**', srv)
+    await ctx.route('https://merzona-server-production.up.railway.app/**', srv)
+    await ctx.route('https://www.googleapis.com/**', lambda r: r.fulfill(status=401, body='{}'))
+    await ctx.route('https://management4w-beep.github.io/merzona-tool/**', gh)
+    pd = await ctx.new_page(); errs = []; pd.on('pageerror', lambda e: errs.append(str(e)[:200])); pd.on('dialog', lambda d: asyncio.ensure_future(d.accept()))
+    await pd.goto('https://management4w-beep.github.io/merzona-tool/Dashboard.html'); await pd.wait_for_timeout(3000)
+    check(await pd.is_visible('#itemsMgrTabBtn'), 'زر «📚 إدارة البنود» ظاهر بالداشبورد')
+    order = await pd.evaluate("(function(){ var a = document.getElementById('quotationsTabBtn'), b = document.getElementById('itemsMgrTabBtn'); return a.nextElementSibling === b; })()")
+    check(order, 'الزر مباشرة بعد «عروض الأسعار»')
+    await pd.click('#itemsMgrTabBtn'); await pd.wait_for_timeout(9000)
+    fr = pd.frame_locator('#quotationFrame')
+    opened = await pd.evaluate("(function(){ try{ var d = document.getElementById('quotationFrame').contentDocument; var m = d.getElementById('items-manager'); return !!m && m.style.display !== 'none'; }catch(e){ return 'err:' + e; } })()")
+    check(opened is True and await pd.is_visible('#quotationView'), 'الكبسة فتحت أداة العرض ولوحة إدارة البنود فوقها ' + str(opened))
+    f = pd.frames[1] if len(pd.frames) > 1 else None
+    if f:
+        await f.evaluate("addItemManagerRow()"); await pd.wait_for_timeout(300)
+        await f.evaluate("(function(){ var r = document.querySelectorAll('#items-manager-rows .item-mgr-row'); var inp = r[r.length-1].querySelector('input'); inp.value = 'GX'; inp.dispatchEvent(new Event('input', {bubbles:true})); })()")
+        await pd.wait_for_timeout(1200); await f.evaluate("toggleItemsManager()"); await pd.wait_for_timeout(3500)
+    check(any(x.get('en') == 'GX' for x in server['items']), 'بند GX المضاف من الداشبورد انرفع للسيرفر')
+    # كبسة تانية والأداة محمّلة: بترجع تفتح اللوحة
+    await pd.click('#homeTabBtn'); await pd.wait_for_timeout(500); await pd.click('#itemsMgrTabBtn'); await pd.wait_for_timeout(1500)
+    again = await pd.evaluate("(function(){ var d = document.getElementById('quotationFrame').contentDocument; return d.getElementById('items-manager').style.display !== 'none' && getComputedStyle(document.getElementById('quotationView')).display !== 'none'; })()")
+    check(again, 'كبسة تانية (الأداة محمّلة) بترجع تفتح اللوحة')
+    check(not errs, 'بلا أخطاء ' + str(errs[:3]))
+    await ctx.close()
+
+
 async def t_items_sync(p, b, port):
     """📚 بنود السيستم بتنرفع للسيرفر وبتنجاب منه (هيك مساعد الواتس اب ومسودة الـPDF بيعرفوها)"""
     print('• 📚 مزامنة بنود السيستم مع السيرفر')
@@ -4082,7 +4132,7 @@ async def main():
         b = await p.chromium.launch()
         only = sys.argv[sys.argv.index('--only') + 1].split(',') if '--only' in sys.argv else None
         for fn, args in [(t_types_and_roundtrip, ()), (t_old_misguessed, ()), (t_handrail_plan, ()), (t_handrail_template, ()), (t_note_pdf_import, ()), (t_supply_item_change, ()), (t_syria_wording, ()), (t_quote_options, ()), (t_glass_partition, ()), (t_dup_quote_new_client, ()), (t_glass_on_sketch, ()), (t_hr_print_total, ()), (t_row_insert_below, ()), (t_items_manager_audit, ()), (t_print_hides_toasts, ()), (t_plan_any_item, ()), (t_wd_header_toggle, ()), (t_shower_mount, ()), (t_design_partial_ref, ()), (t_handrail_draw, (False,)), (t_handrail_draw, (True,)), (t_edit_panel, (False,)), (t_edit_panel, (True,)), (t_catalog, ()), (t_drive_proxy, ()),
-                         (t_share_pdf, ()), (t_cad_import, ()), (t_quotes_server, ()), (t_company, ()), (t_fx_bar, ()), (t_acct_ai, ()), (t_acct_en, ()), (t_acct_review, ()), (t_dash_en, ()), (t_auth_headers, ()), (t_payroll_auto, ()), (t_warranty_template, ()), (t_hr3d_toolbar, ()), (t_print_titles, ()), (t_dash_accountant, ()), (t_quote_status, ()), (t_tickets, ()), (t_sliding_ids, ()), (t_view_version, ()), (t_shower_wall, ()), (t_camera_quad, ()), (t_real3d, ()), (t_real3d_pergola, ()), (t_pergola_posts, ()), (t_hr_sizes_steppers, ()), (t_survey, ()), (t_cutplan, ()), (t_install_checklist, ()), (t_techcat, ()), (t_catalog_manage, ()), (t_techcat_video_edit, ()), (t_back_button, ()), (t_design_new_item_confirm, ()), (t_mobile_delete_item, ()), (t_refresh_restore, ()), (t_items_sync, ()), (t_proc_products, ()), (t_collections, ()), (t_acct_statement_wa, ()), (t_acct_syp_invoice, ()), (t_owner_stale_session, ()), (t_dash_seed_load, ()), (t_users_columns, ()), (t_save_speed, ()), (t_fast_save, ()), (t_fast_save_real_pdf, ()), (t_wa_quote_draft, ()), (t_wa_pdf, ()), (t_price_sync, ()), (t_sufiya_site, (tmp,))]:
+                         (t_share_pdf, ()), (t_cad_import, ()), (t_quotes_server, ()), (t_company, ()), (t_fx_bar, ()), (t_acct_ai, ()), (t_acct_en, ()), (t_acct_review, ()), (t_dash_en, ()), (t_auth_headers, ()), (t_payroll_auto, ()), (t_warranty_template, ()), (t_hr3d_toolbar, ()), (t_print_titles, ()), (t_dash_accountant, ()), (t_quote_status, ()), (t_tickets, ()), (t_sliding_ids, ()), (t_view_version, ()), (t_shower_wall, ()), (t_camera_quad, ()), (t_real3d, ()), (t_real3d_pergola, ()), (t_pergola_posts, ()), (t_hr_sizes_steppers, ()), (t_survey, ()), (t_cutplan, ()), (t_install_checklist, ()), (t_techcat, ()), (t_catalog_manage, ()), (t_techcat_video_edit, ()), (t_back_button, ()), (t_design_new_item_confirm, ()), (t_mobile_delete_item, ()), (t_refresh_restore, ()), (t_items_sync, ()), (t_dash_items_mgr, ()), (t_proc_products, ()), (t_collections, ()), (t_acct_statement_wa, ()), (t_acct_syp_invoice, ()), (t_owner_stale_session, ()), (t_dash_seed_load, ()), (t_users_columns, ()), (t_save_speed, ()), (t_fast_save, ()), (t_fast_save_real_pdf, ()), (t_wa_quote_draft, ()), (t_wa_pdf, ()), (t_price_sync, ()), (t_sufiya_site, (tmp,))]:
             if only and fn.__name__ not in only: continue
             await fn(p, b, port, *args)
         await b.close()
