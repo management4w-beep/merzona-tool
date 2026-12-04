@@ -3860,6 +3860,10 @@ async def t_dash_items_mgr(p, b, port):
     await pd.click('#homeTabBtn'); await pd.wait_for_timeout(500); await pd.click('#itemsMgrTabBtn'); await pd.wait_for_timeout(1500)
     again = await pd.evaluate("(function(){ var d = document.getElementById('quotationFrame').contentDocument; return d.getElementById('items-manager').style.display !== 'none' && getComputedStyle(document.getElementById('quotationView')).display !== 'none'; })()")
     check(again, 'كبسة تانية (الأداة محمّلة) بترجع تفتح اللوحة')
+    check(await pd.is_visible('#designerQuickBtn') and await pd.is_visible('#house3dTabBtn'), 'زرّا «المصمم» و«صمم بيتك 3D» ظاهرين بالداشبورد')
+    await pd.click('#homeTabBtn'); await pd.wait_for_timeout(500); await pd.click('#house3dTabBtn'); await pd.wait_for_timeout(3500)
+    h3 = await pd.evaluate("(function(){ try{ return !!document.getElementById('quotationFrame').contentDocument.getElementById('mzHouseModal'); }catch(e){ return 'err'; } })()")
+    check(h3 is True, 'زر صمم بيتك بالداشبورد فتح أداة التصميم 3D جوا عرض السعر ' + str(h3))
     check(not errs, 'بلا أخطاء ' + str(errs[:3]))
     await ctx.close()
 
