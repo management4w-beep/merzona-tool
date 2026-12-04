@@ -1123,6 +1123,14 @@ function modal(title, bodyHtml, buttons){
 }
 
 /* ---------------------------- عرض مستند ---------------------------- */
+// 🕵️ 2026-12-04: فتح حركة من برّا (سجل النشاط بالداشبورد): بيبدّل الدفتر إذا لازم وبيفتح الحركة (أو قائمة المراجعة)
+function mzOpenDocFromOutside(book, id, review){
+  var go = function(){ if(review){ try{ rvPoll(); setTimeout(function(){ rvOpen(); }, 600); }catch(e){} return; } if(id && S.book && S.book.docs && S.book.docs[id]) viewDoc(id); else if(id) toast('⚠️ الحركة مش موجودة بالدفتر (يمكن انحذفت أو بدفتر تاني)'); };
+  if(book && book !== S.bookId && C.BOOKS[book]){ S.bookId = book; lsSet(LS_BOOK, book); S.filters = {}; renderChrome(); var p = load(); if(p && p.then) p.then(go); else setTimeout(go, 1500); }
+  else if(!S.book){ var t0 = Date.now(); (function w(){ if(S.book) go(); else if(Date.now() - t0 < 20000) setTimeout(w, 300); })(); }
+  else go();
+}
+window.mzOpenDocFromOutside = mzOpenDocFromOutside;
 function viewDoc(id){
   var B = S.book, d = B.docs[id]; if(!d) return;
   var cur = d.currency || base(), t = C.docTotals(d, B);
