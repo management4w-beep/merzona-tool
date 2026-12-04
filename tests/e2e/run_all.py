@@ -2198,7 +2198,8 @@ async def t_share_pick(p, b, port):
     await pg.evaluate("wdSaveAndClose()"); await pg.wait_for_timeout(1200)
     n = await pg.evaluate("window.__mzSketchCount()")
     await pg.evaluate("shareQuotationToClient()"); await pg.wait_for_timeout(500)
-    check(await pg.evaluate("!document.getElementById('mzShS').disabled && document.getElementById('mzShS').checked && document.getElementById('mzShQ').checked"), 'مع تصميم (' + str(n) + ' بند): عرض السعر والسكتش متعلّمين')
+    check(await pg.evaluate("!document.getElementById('mzShS').disabled && document.getElementById('mzShS').checked && document.getElementById('mzShQ').checked && document.querySelectorAll('input[name=mzShOr]').length === 2"), 'مع تصميم (' + str(n) + ' بند): عرض السعر والسكتش متعلّمين + اختيار عمودي/أفقي')
+    await pg.click('input[name=mzShOr][value=portrait]')
     ready = False
     for _ in range(40):
         await pg.wait_for_timeout(500)
@@ -2209,8 +2210,20 @@ async def t_share_pick(p, b, port):
     sz = await pg.evaluate("""(async () => { const real = window.html2pdf; let el = null, opt = null;
       window.html2pdf = function(){ const w = real(); const f = w.from, st = w.set; w.from = function(x){ el = x.cloneNode(true); return f.apply(w, arguments); }; w.set = function(o){ opt = o; return st.apply(w, arguments); }; return w; };
       const b = await mzSketchPdfBlob(); window.html2pdf = real; const t = await b.slice(0, 5).text();
-      return [t, el.querySelectorAll('.mz-sk-sheet').length, el.querySelectorAll('.print-page').length, el.querySelectorAll('.print-item svg').length, !!el.querySelector('.print-letterhead'), opt.jsPDF.format, opt.margin, document.querySelectorAll('.mz-sk-sheet').length]; })()""")
+      const r1 = [t, el.querySelectorAll('.mz-sk-sheet').length, el.querySelectorAll('.print-page').length, el.querySelectorAll('.print-item svg').length, !!el.querySelector('.print-letterhead'), opt.jsPDF.format, opt.margin, document.querySelectorAll('.mz-sk-sheet').length, opt.jsPDF.orientation, el.querySelector('.mz-sk-sheet').style.height];
+      window.html2pdf = function(){ const w = real(); const f = w.from, st = w.set; w.from = function(x){ el = x.cloneNode(true); return f.apply(w, arguments); }; w.set = function(o){ opt = o; return st.apply(w, arguments); }; return w; };
+      await mzSketchPdfBlob('landscape'); window.html2pdf = real;
+      return r1.concat([opt.jsPDF.orientation, el.querySelector('.mz-sk-sheet').style.height, window.__mzSketchOrient()]); })()""")
     check(sz[0] == '%PDF-' and sz[1] >= 1 and sz[1] == sz[2] and sz[3] >= 1 and sz[4] and sz[5] == 'a4' and sz[7] == 0, 'السكتش PDF: صفحات A4 فيها الرسومات والترويسة، والنسخة المؤقتة انشالت ' + str(sz))
+    check(sz[8] == 'portrait' and sz[10] == 'landscape' and int(sz[9][:-2]) > int(sz[11][:-2]) and sz[12] == 'landscape', 'السكتش عمودي/أفقي (والإعداد الأصلي للمصمم ما تغيّر) ' + str(sz[8:]))
+    # تغيير الاتجاه ← ملف سكتش تاني (أفقي)
+    await pg.click('input[name=mzShOr][value=landscape]')
+    ok2 = False
+    for _ in range(40):
+        await pg.wait_for_timeout(500); st2 = await pg.inner_text('#mzShareModal')
+        if '✅ جاهز' in st2 and 'Sketch (Landscape).pdf' in st2: ok2 = True; break
+    check(ok2, 'اختيار أفقي بيجهّز ملف سكتش أفقي ' + st2[-120:])
+    await pg.click('input[name=mzShOr][value=portrait]'); await pg.wait_for_timeout(300)
     # بس السكتش + بلا رابط ← الرسالة بلا رابط، والإرسال (كمبيوتر) بينزّل ملف السكتش بس وبيفتح المحادثة
     await pg.evaluate("document.getElementById('mzShQ').click(); document.getElementById('mzShL').click();"); await pg.wait_for_timeout(300)
     txt = await pg.inner_text('#mzShareModal')
@@ -3617,13 +3630,13 @@ async def t_quote_status(p, b, port):
     pg.on('dialog', lambda d: asyncio.ensure_future(d.accept()))
     await pg.goto(f'http://127.0.0.1:{port}/index.html'); await pg.wait_for_timeout(2500)
     await pg.evaluate("window.open = function(){ return null; }")
-    await pg.evaluate("mzShareModal({ ref: 'M-Q-260401', text: 'مرحبا', phone: '0501112233', wa: 'https://wa.me/971501112233?text=x', file: null })")
-    await pg.click('#mzShareModal button >> nth=0'); await pg.wait_for_timeout(400)
-    await pg.evaluate("mzShareModal({ ref: 'M-Q-260402', text: 'مرحبا', phone: '', wa: '', file: null })")
+    await pg.evaluate("mzShareModal({ ref: 'M-Q-260401', text: 'مرحبا', textNoLink: 'مرحبا', phone: '0501112233', digits: '971501112233' })")
+    await pg.click("#mzShareModal button:has-text('محادثة الزبون بس')"); await pg.wait_for_timeout(400)
+    await pg.evaluate("mzShareModal({ ref: 'M-Q-260402', text: 'مرحبا', textNoLink: 'مرحبا', phone: '', digits: '' })")
     await pg.evaluate("navigator.clipboard.writeText = async function(){}")
     await pg.click("#mzShareModal button:has-text('انسخ الرسالة')"); await pg.wait_for_timeout(400)
     cancelled_before = len(sent)
-    await pg.evaluate("mzShareModal({ ref: 'M-Q-260403', text: 'x', phone: '', wa: '', file: null })")
+    await pg.evaluate("mzShareModal({ ref: 'M-Q-260403', text: 'x', textNoLink: 'x', phone: '', digits: '' })")
     await pg.click("#mzShareModal button:has-text('إلغاء')"); await pg.wait_for_timeout(300)
     got = [(x.get('ref'), x.get('via'), x.get('_dev')) for x in sent]
     check(('M-Q-260401', 'whatsapp', 'DEV9') in got and ('M-Q-260402', 'copy', 'DEV9') in got, 'زر الواتساب ونسخ الرسالة بيسجّلوا "انبعت" (مع هوية الجهاز) ' + str(got))
