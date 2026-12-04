@@ -606,6 +606,25 @@ function mzMarketUsdSyp(){
 function fxNatural(fx, cur){ fx = Number(fx); if(!(fx > 0)) return ''; var v = cur === 'USD' && base() !== 'USD' ? 1 / fx : fx; return String(Number(v.toPrecision(10))); }
 function fxFromNatural(v, cur){ var n = pn(v); if(n === '') return ''; if(typeof n !== 'number' || !(n > 0)) return v; return cur === 'USD' && base() !== 'USD' ? Number((1 / n).toPrecision(12)) : n; }
 function fxLabel(cur){ return cur === 'USD' && base() !== 'USD' ? '1 USD = كم ' + base() : '1 ' + base() + ' = كم ' + cur; }
+/* 💱 2026-12-04: الليرة ← دولار (نفس منطق السيرفر syp-usd.js): القديمة ÷100، وبعدين ÷ سعر الدولار بالليرة الجديدة */
+function mzSypToUsd(doc, kind, rate){
+  var isN = function(v){ return v !== null && v !== '' && v !== undefined && isFinite(Number(v)); };
+  var r2 = function(x){ return Math.round(x * 100) / 100; };
+  rate = Number(rate); if(!(rate > 0)) return { error: 'need-rate' }; if(rate >= 1000) rate = rate / 100;
+  var dd = JSON.parse(JSON.stringify(doc || {})); var toNew = kind === 'old' ? 0.01 : 1; var k = toNew / rate;
+  var orig = isN(dd.amount) ? Number(dd.amount) : 0;
+  if(!orig && Array.isArray(dd.lines)) orig = dd.lines.reduce(function(s_, l){ return s_ + (isN(l && l.amount) ? Number(l.amount) : (isN(l && l.price) ? Number(l.price) * (isN(l.qty) ? Number(l.qty) : 1) : 0)); }, 0);
+  var cv = function(v){ return isN(v) ? r2(Number(v) * k) : v; };
+  if('amount' in dd) dd.amount = cv(dd.amount);
+  (dd.lines || []).forEach(function(l){ if(!l) return; ['price', 'amount', 'dr', 'cr'].forEach(function(f){ if(f in l) l[f] = cv(l[f]); }); });
+  (dd.applies || []).forEach(function(a){ if(a && 'amount' in a) a.amount = cv(a.amount); });
+  dd.currency = 'USD'; delete dd.fx;
+  var f_ = function(n){ return Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 }); };
+  var newAmt = orig * toNew, usd = r2(newAmt / rate);
+  var note = 'الأصل: ' + f_(orig) + ' ليرة ' + (kind === 'old' ? 'قديمة (= ' + f_(newAmt) + ' جديدة)' : 'جديدة') + ' · سعر الدولار ' + f_(rate) + ' ل.س جديدة = $' + f_(usd);
+  dd.notes = ((dd.notes ? String(dd.notes) + ' · ' : '') + note).slice(0, 1000);
+  return { doc: dd, note: note, usd: usd, rate: rate, orig: orig, newAmt: newAmt };
+}
 function fxPlausible(cur, nat){ nat = Number(nat); if(cur === 'USD' && base() === 'AED') return nat >= 3.5 && nat <= 3.9; if(cur === 'SYP') return nat >= 1000 && nat <= 100000; return true; }
 function pv(v){ var n = pn(v); return typeof n === 'number' && isFinite(n) ? n : 0; }
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
@@ -1187,7 +1206,10 @@ function openDoc(d){
   if(['receipt','vpayment','expense','deposit'].indexOf(t) !== -1) h += '<label>' + (t === 'receipt' || t === 'deposit' ? 'استلمنا على' : 'دفعنا من') + ' *<select id="fA"><option value="">— اختار —</option>' + moneyOptions(d.acct) + '</select></label>';
   if(t === 'transfer') h += '<label>من حساب *<select id="fFrom"><option value="">—</option>' + moneyOptions(d.from) + '</select></label><label>إلى حساب *<select id="fTo"><option value="">—</option>' + moneyOptions(d.to) + '</select></label>';
   if(t === 'expense' || t === 'deposit') h += '<label>' + (t === 'expense' ? 'المدفوع له' : 'من') + '<input id="fPay" value="' + esc(d.payee || '') + '"></label>';
-  if(t !== 'journal') h += '<label>العملة<select id="fC">' + curs.map(function(c){ return '<option' + (c === d.currency ? ' selected' : '') + '>' + c + '</option>'; }).join('') + '</select></label><label id="fxWrap"' + (d.currency === base() ? ' class="hide"' : '') + '>سعر الصرف: <span id="fxCur">' + esc(fxLabel(d.currency)) + '</span> *<input id="fX" class="num" value="' + esc(fxNatural(d.fx, d.currency)) + '"><span id="fxHint" class="muted" style="font-size:11px;"></span></label>';
+  if(t !== 'journal') h += '<label>العملة<select id="fC">' + curs.map(function(c){ return '<option' + (c === d.currency ? ' selected' : '') + '>' + c + '</option>'; }).join('') + '</select></label><label id="fxWrap"' + (d.currency === base() ? ' class="hide"' : '') + '>سعر الصرف: <span id="fxCur">' + esc(fxLabel(d.currency)) + '</span> *<input id="fX" class="num" value="' + esc(fxNatural(d.fx, d.currency)) + '"><span id="fxHint" class="muted" style="font-size:11px;"></span></label>' +
+    // 💱 2026-12-04 (حمدي: "احيانا مندفع بالليرة فلازم تتسجل بالليرة وانت تعرف قديش قيمتها بالدولار وتحولها وتنزل بالدفاتر دولار"):
+    // حركة جديدة بالليرة بدفتر بالدولار: بتكتب بالليرة (جديدة أو قديمة) وسعر الدولار بالليرة الجديدة، وبتنحفظ بالدفتر بالدولار
+    (isNew && base() === 'USD' && curs.indexOf('SYP') !== -1 ? '<label id="sypKindWrap"' + (d.currency === 'SYP' ? '' : ' class="hide"') + '>نوع الليرة<select id="fSk"><option value="new">ليرة جديدة</option><option value="old">ليرة قديمة (فيها صفرين زيادة)</option></select></label>' : '');
   if(t !== 'transfer') h += '<label>المشروع / رقم العقد<input id="fPr" list="projList" value="' + esc(d.project || '') + '"></label>' + projDatalist();
   if(t === 'receipt' || t === 'vpayment' || t === 'transfer') h += '<label>المبلغ *<input id="fAm" class="num" value="' + esc(d.amount == null ? '' : d.amount) + '"></label>';
   h += '<label>رقم مرجعي (شيك/حوالة/فاتورة المورد)<input id="fRef" value="' + esc(d.ref || '') + '"></label>';
@@ -1270,6 +1292,12 @@ function openDoc(d){
     var h_ = q('#fxHint'); if(!h_ || !q('#fC')) return;
     var cur = q('#fC').value; if(cur === base()){ h_.textContent = ''; return; }
     var nat = pn(q('#fX').value); if(nat === '' || typeof nat !== 'number' || !(nat > 0)){ h_.innerHTML = nat === '' ? '' : '<span class="dng">الرقم غلط</span>'; return; }
+    if(cur === 'SYP' && q('#fSk')){
+      var cvh = null; try { cvh = mzSypToUsd(collect(true, true), q('#fSk').value, nat); } catch(_){}
+      var badR = !(nat >= 10 && nat <= 5000);
+      h_.innerHTML = (badR ? '<span class="dng">⚠️ اكتب سعر الدولار بالليرة الجديدة (مثلاً 125). </span>' : '') + (cvh && cvh.orig ? '<b>' + esc(cvh.note) + '</b> - <span>بينسجّل بالدفتر بالدولار</span>' : '<span>بينسجّل بالدفتر بالدولار</span>');
+      return;
+    }
     var fx = fxFromNatural(nat, cur), tot = 0;
     try { tot = C.docTotals(collect(true), B).total || pn(q('#fAm') && q('#fAm').value) || 0; } catch(_){}
     h_.innerHTML = (fxPlausible(cur, nat) ? '' : '<span class="dng">⚠️ السعر غريب - تأكد منو. </span>') + (tot ? 'يعني ' + money(tot, cur) + ' = ' + money(C.r2(tot / fx), base()) : '');
@@ -1286,7 +1314,8 @@ function openDoc(d){
       var h_ = q('#fxHint'); if(h_) h_.innerHTML = '<span style="color:#1d6b3a;"><span>✓ سعر السوق اليوم</span>' + (r.at ? ' (' + esc(String(r.at).slice(0, 10)) + ')' : '') + ' - <span>عدّله إذا لازم</span>.</span> ' + h_.innerHTML;
     });
   }
-  var fC = q('#fC'); if(fC) fC.onchange = function(){ q('#fxWrap').classList.toggle('hide', fC.value === base()); q('#fxCur').textContent = fxLabel(fC.value); d.applies = []; drawApplies(); totals(); fxHint(); fxAutoFill(); };
+  var fSk = q('#fSk'); if(fSk) fSk.onchange = function(){ fxHint(); };
+  var fC = q('#fC'); if(fC) fC.onchange = function(){ q('#fxWrap').classList.toggle('hide', fC.value === base()); { var skw = q('#sypKindWrap'); if(skw) skw.classList.toggle('hide', fC.value !== 'SYP'); if(fC.value === 'SYP' && q('#fX') && pv(q('#fX').value) >= 1000) q('#fX').value = ''; } q('#fxCur').textContent = fxLabel(fC.value); d.applies = []; drawApplies(); totals(); fxHint(); fxAutoFill(); };
   fxAutoFill();
   // طرف جديد
   var pa = q('#fPadd'); if(pa) pa.onclick = function(){ editParty({ kind: def.party }, function(p){ var s = q('#fP'); s.innerHTML = partySelect(def.party, p.id); s.value = p.id; drawApplies(); }); };
@@ -1353,6 +1382,14 @@ function openDoc(d){
   }
   function save(){
     var o = collect();
+    if(o.currency === 'SYP' && q('#fSk')){
+      var rateN = pv(q('#fX') && q('#fX').value);
+      if(!(rateN >= 10 && rateN <= 5000)){ alert('اكتب سعر الدولار بالليرة الجديدة (مثلاً 125).'); return; }
+      var cvs = mzSypToUsd(collect(false, true), q('#fSk').value, rateN);
+      if(cvs.error){ alert('اكتب سعر الدولار'); return; }
+      if(!confirm(cvs.note + '\n\nبتنحفظ بالدفتر بالدولار ($' + cvs.usd + '). تمام؟')) return;
+      o = cvs.doc;
+    }
     // نفس فحص السيرفر بالضبط قبل ما نبعت (السيرفر بيعيد الفحص)
     var errs = C.validateDoc(o, B, { prevDate: isNew ? null : d.date });
     if(apBad) errs.push('في مبلغ تطبيق غلط (مأشّر بالأحمر) - صحّحو أو امسحو');

@@ -4040,7 +4040,7 @@ async def t_acct_statement_wa(p, b, port):
 
 
 async def t_acct_syp_invoice(p, b, port):
-    """💱 فاتورة سوريا بالليرة: سعر الصرف بيتعبّى لحاله من سعر السوق، والفاتورة بتنحفظ (بالإنكليزي متل المحاسب)"""
+    """💱 فاتورة سوريا بالليرة: سعر الصرف بيتعبّى لحاله من سعر السوق، والفاتورة بتنحفظ بالدفتر بالدولار (2026-12-04) مع الأصل بالليرة"""
     print('• 💱 فاتورة سوريا بالليرة (سعر الصرف التلقائي)')
     import subprocess
     sdir = os.environ.get('MZ_SERVER_DIR') or os.path.join(os.path.dirname(ROOT), 'merzona-server')
@@ -4054,7 +4054,7 @@ async def t_acct_syp_invoice(p, b, port):
                 u = route.request.url
                 if '/access/status' in u: return await route.fulfill(status=200, content_type='application/json', body=json.dumps({'status': 'approved', 'isOwner': True}))
                 if '/fx/usd-syp' in u:
-                    return await route.fulfill(status=200, content_type='application/json', body=json.dumps({'buy': 11400, 'sell': 11500, 'at': '2026-11-17T08:00:00Z'})) if fx_ok else await route.fulfill(status=503, body='{}')
+                    return await route.fulfill(status=200, content_type='application/json', body=json.dumps({'buy': 114, 'sell': 115, 'at': '2026-11-17T08:00:00Z'})) if fx_ok else await route.fulfill(status=503, body='{}')
                 if '/acct/' in u:
                     resp = await route.fetch(url=u.replace(SRV, f'http://127.0.0.1:{aport}'))
                     return await route.fulfill(response=resp)
@@ -4069,23 +4069,25 @@ async def t_acct_syp_invoice(p, b, port):
             await pg.click("button[data-new='invoice']"); await pg.wait_for_timeout(600)
             await pg.evaluate("""() => { const sel = document.getElementById('fP'); sel.selectedIndex = sel.options.length - 1; sel.dispatchEvent(new Event('change', {bubbles:true}));
               const tr = document.querySelector('.lines tbody tr'); const ins = tr.querySelectorAll('input'); ins[0].value = 'بند'; ins[0].dispatchEvent(new Event('input', {bubbles:true}));
-              tr.querySelectorAll('input.num').forEach(i => { i.value = '1000000'; i.dispatchEvent(new Event('input', {bubbles:true})); });
+              const nums = tr.querySelectorAll('input.num'); nums.forEach((i, k) => { i.value = k === 0 ? '1' : '1000000'; i.dispatchEvent(new Event('input', {bubbles:true})); });
               const fc = document.getElementById('fC'); fc.value = 'SYP'; fc.dispatchEvent(new Event('change', {bubbles:true})); }""")
             await pg.wait_for_timeout(800)
             fxv = await pg.evaluate("document.getElementById('fX').value")
             if fx_ok:
                 hint = await pg.evaluate("document.getElementById('fxHint').innerText")
-                check(fxv == '11500' and "Today's market rate" in hint and 'edit it if needed' in hint, 'اختار الليرة ← سعر الصرف تعبّى لحاله 11500 (سعر السوق) ' + repr(fxv) + ' ' + hint[:70])
+                check(fxv == '115' and 'USD' in hint.upper() or fxv == '115' and 'دولار' in hint, 'اختار الليرة ← سعر الصرف تعبّى لحاله 115 (سعر السوق، ليرة جديدة) ' + repr(fxv) + ' ' + hint[:90])
+                check(await pg.is_visible('#fSk'), 'خانة نوع الليرة (جديدة/قديمة) ظاهرة')
+                await pg.select_option('#fSk', 'old'); await pg.wait_for_timeout(300)
                 ph = await pg.evaluate("document.getElementById('fNo').placeholder")
                 check('S-INV-' in ph, 'خانة رقم الفاتورة: فاضية = رقم تلقائي ' + ph)
                 await pg.fill('#fNo', 'SY-1050')
                 await pg.locator("button:has-text('Save')").last.click(); await pg.wait_for_timeout(1500)
-                docs = await pg.evaluate("Object.values(__acctT.S().book.docs).filter(d => d.type === 'invoice' && d.currency === 'SYP').map(d => [d.no, d.fx])")
-                check(len(docs) == 1 and docs[0][0] == 'SY-1050', 'فاتورة سوريا بالليرة انحفظت برقم يدوي ' + str(docs))
+                docs = await pg.evaluate("Object.values(__acctT.S().book.docs).filter(d => d.type === 'invoice' && d.no === 'SY-1050').map(d => [d.no, d.currency, d.fx || null, d.lines[0].price, d.notes || ''])")
+                check(len(docs) == 1 and docs[0][1] == 'USD' and docs[0][2] is None and abs(docs[0][3] - 86.96) < 0.01 and '1,000,000 ليرة قديمة (= 10,000 جديدة)' in docs[0][4] and '$86.96' in docs[0][4], 'فاتورة بالليرة القديمة (1,000,000 = 10,000 جديدة) انحفظت بالدولار $86.96 بسعر 115 مع الأصل بالملاحظات ' + str(docs))
             else:
                 check(fxv == '', 'السيرفر ما عطى سعر ← الخانة بتضل فاضية (ما منحط رقم غلط) ' + repr(fxv))
-                await pg.fill('#fX', '12000'); await pg.wait_for_timeout(500)
-                check(await pg.evaluate("document.getElementById('fX').value") == '12000', 'والمحاسب بيكتب السعر بإيده عادي')
+                await pg.fill('#fX', '120'); await pg.wait_for_timeout(500)
+                check(await pg.evaluate("document.getElementById('fX').value") == '120', 'والمحاسب بيكتب السعر بإيده عادي')
             check(not errs, 'بلا أخطاء ' + str(errs[:2]))
             await ctx.close()
     finally:
