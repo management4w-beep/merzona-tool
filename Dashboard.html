@@ -3896,11 +3896,29 @@ async function mzActLoad(){
   list.innerHTML = j.items.map(x => {
     const dt = new Date(x.t); const day = dt.toLocaleDateString('ar-SY', { weekday:'long', day:'numeric', month:'long' }); const tm = dt.toLocaleTimeString('ar-SY', { hour:'2-digit', minute:'2-digit' });
     const head = day !== lastDay ? '<div style="margin:12px 0 4px;font-weight:700;color:var(--main)">' + mzActEsc(day) + '</div>' : ''; lastDay = day;
-    return head + '<div class="mz-act-row" style="display:grid;grid-template-columns:56px 120px 1fr;gap:8px;padding:6px 8px;border-bottom:1px solid #eef0f3;' + (x.warn ? 'background:#fef2f2;' : '') + '">' +
+    const lk = x.link && !(x.link.kind === 'quote' && x.link.deleted);
+    return head + '<div class="mz-act-row" data-i="' + j.items.indexOf(x) + '" title="' + (lk ? 'اكبس لتفتح' : '') + '" style="display:grid;grid-template-columns:56px 120px 1fr;gap:8px;padding:6px 8px;border-bottom:1px solid #eef0f3;' + (lk ? 'cursor:pointer;' : '') + (x.warn ? 'background:#fef2f2;' : '') + '">' +
       '<span style="color:var(--muted)">' + mzActEsc(tm) + '</span><b style="overflow:hidden;text-overflow:ellipsis">' + mzActEsc(x.user) + '</b>' +
-      '<span><span style="font-size:11px;background:#eef2ff;color:#3730a3;border-radius:6px;padding:1px 6px;margin-inline-end:6px">' + mzActEsc(x.area) + '</span>' + (x.warn ? '<b style="color:#b91c1c">' : '<b>') + mzActEsc(x.action) + '</b>' + (x.detail ? ' <span style="color:#4b5563">· ' + mzActEsc(x.detail) + '</span>' : '') + '</span></div>';
+      '<span><span style="font-size:11px;background:#eef2ff;color:#3730a3;border-radius:6px;padding:1px 6px;margin-inline-end:6px">' + mzActEsc(x.area) + '</span>' + (x.warn ? '<b style="color:#b91c1c">' : '<b>') + mzActEsc(x.action) + '</b>' + (x.detail ? ' <span style="color:#4b5563">· ' + mzActEsc(x.detail) + '</span>' : '') + (lk ? ' <span style="color:var(--main);font-size:12px;white-space:nowrap">↗ فتح</span>' : '') + '</span></div>';
   }).join('');
+  window.__mzActItems = j.items;
 }
+// 🕵️ 2026-12-04 (حمدي: "اذا ضغطت على الحركة تاخدني على الحركة لاقدر اقراها او افتحها او عدلها")
+function mzActOpen(x){
+  const L = x && x.link; if(!L) return;
+  if(L.kind === 'quote'){ if(L.deleted){ alert('هالعرض انحذف.'); return; } if(window.openQuotationWithLatestTool) openQuotationWithLatestTool(L.ref); return; }
+  if(L.kind === 'acct' || L.kind === 'acct-review'){
+    showAccountingView();
+    const fr = document.getElementById('accountingFrame'); const t0 = Date.now();
+    (function tryOpen(){
+      let ok = false; try{ const cw = fr && fr.contentWindow; if(cw && typeof cw.mzOpenDocFromOutside === 'function' && cw.document.readyState === 'complete'){ cw.mzOpenDocFromOutside(L.book, L.docId || null, L.kind === 'acct-review'); ok = true; } }catch(e){}
+      if(!ok && Date.now() - t0 < 30000) setTimeout(tryOpen, 400);
+    })();
+    return;
+  }
+  if(L.kind === 'tab'){ const map = { contracts: 'contractsTabBtn', payroll: 'payrollTabBtn', pmp: 'pmpTabBtn', clients: 'clientsTabBtn', quotations: 'quotationsTabBtn' }; const b = document.getElementById(map[L.tab]); if(b) b.click(); }
+}
+window.mzActOpen = mzActOpen;
 function showActivityView(){
   hideAllViews();
   document.getElementById('activityView').style.display = 'block';
@@ -3910,6 +3928,7 @@ function showActivityView(){
 document.getElementById('activityTabBtn').addEventListener('click', showActivityView);
 ['actUser', 'actArea', 'actDays'].forEach(id => document.getElementById(id).addEventListener('change', mzActLoad));
 document.getElementById('actReload').addEventListener('click', mzActLoad);
+document.getElementById('actList').addEventListener('click', (e) => { const r = e.target.closest && e.target.closest('.mz-act-row'); if(!r || !window.__mzActItems) return; mzActOpen(window.__mzActItems[Number(r.dataset.i)]); });
 { let __actT = null; document.getElementById('actQ').addEventListener('input', () => { clearTimeout(__actT); __actT = setTimeout(mzActLoad, 500); }); }
 window.showActivityView = showActivityView;
 
@@ -12199,7 +12218,7 @@ window.mzRunMaintenance = runMaintenance;
    منحفظ آخر قسم مفتوح بهالتبويب (sessionStorage)، وبعد الريفريش (أو التحديث التلقائي) منرجع عليه.
    إذا كان عرض السعر مفتوح، الأداة بترجّع نفس العرض (ومع المصمم إذا كان مفتوح). */
 (function(){
-  var V = ['Dashboard','Quotation','Quotations','DraftsDesigns','Designer','Accounting','Procurement','Contracts','Payroll','Clients','Catalogs','Pmp','Users'];
+  var V = ['Dashboard','Quotation','Quotations','DraftsDesigns','Designer','Accounting','Procurement','Contracts','Payroll','Clients','Catalogs','Pmp','Users','Activity'];
   var restoring = false;
   V.forEach(function(n){
     var f = window['show' + n + 'View']; if(typeof f !== 'function') return;

@@ -3772,8 +3772,8 @@ async def t_activity_log(p, b, port):
     """🕵️ سجل النشاط بالداشبورد (2026-12-04): للمالك بس، فلترة بالشخص/القسم، الأحمر للحذف"""
     print('• 🕵️ سجل النشاط')
     seen = []
-    items = [{'t': '2026-12-04T07:00:00Z', 'user': 'سامي', 'area': 'عروض الأسعار', 'action': 'حفظ عرض سعر', 'detail': 'S-Q-260010 · أبو أحمد'},
-             {'t': '2026-12-04T06:00:00Z', 'user': 'Zoya', 'area': 'المحاسبة', 'action': 'إلغاء حركة', 'detail': 'دفتر الإمارات · EXP-1', 'warn': True}]
+    items = [{'t': '2026-12-04T07:00:00Z', 'user': 'سامي', 'area': 'عروض الأسعار', 'action': 'حفظ عرض سعر', 'detail': 'S-Q-260010 · أبو أحمد', 'link': {'kind': 'quote', 'ref': 'S-Q-260010', 'deleted': False}},
+             {'t': '2026-12-04T06:00:00Z', 'user': 'Zoya', 'area': 'المحاسبة', 'action': 'إلغاء حركة', 'detail': 'دفتر الإمارات · EXP-1', 'warn': True, 'link': {'kind': 'acct', 'book': 'uae', 'docId': 'd9'}}]
     async def srv(route):
         u = route.request.url
         if '/activity' in u:
@@ -3793,6 +3793,11 @@ async def t_activity_log(p, b, port):
     check('سامي' in txt and 'أبو أحمد' in txt and 'إلغاء حركة' in txt, 'السجل بيبيّن مين عمل شو ' + txt[:120])
     red = await pd.evaluate("[...document.querySelectorAll('.mz-act-row')].filter(r => r.style.background).length")
     check(red == 1, 'الإلغاء/الحذف بالأحمر')
+    await pd.evaluate("window.__opened = []; window.openQuotationWithLatestTool = (r) => window.__opened.push(['q', r]); window.showAccountingView = () => window.__opened.push(['acct']);")
+    await pd.wait_for_timeout(500); await pd.evaluate("window.__opened = []")
+    await pd.click('.mz-act-row[data-i="0"]'); await pd.click('.mz-act-row[data-i="1"]'); await pd.wait_for_timeout(300)
+    check(await pd.evaluate("JSON.stringify(window.__opened)") == '[["q","S-Q-260010"],["acct"]]' and '↗' in txt, 'كبسة على السطر بتفتح العرض / الحركة ' + await pd.evaluate("JSON.stringify(window.__opened)"))
+    await pd.evaluate("showActivityView()"); await pd.wait_for_timeout(1000)
     await pd.select_option('#actUser', 'Zoya'); await pd.wait_for_timeout(1000)
     check('user=Zoya' in urllib.parse.unquote(seen[-1]) and 'سامي' not in await pd.inner_text('#actList'), 'فلترة بالشخص')
     check(not errs, 'بلا أخطاء ' + str(errs[:3]))
@@ -4083,6 +4088,11 @@ async def t_acct_syp_invoice(p, b, port):
                 await pg.fill('#fNo', 'SY-1050')
                 await pg.locator("button:has-text('Save')").last.click(); await pg.wait_for_timeout(1500)
                 docs = await pg.evaluate("Object.values(__acctT.S().book.docs).filter(d => d.type === 'invoice' && d.no === 'SY-1050').map(d => [d.no, d.currency, d.fx || null, d.lines[0].price, d.notes || ''])")
+                await pg.keyboard.press('Escape'); await pg.wait_for_timeout(300)
+                await pg.evaluate("document.querySelectorAll('.modal, .mbg, .ov').forEach(x => x.remove && 0)")
+                did = await pg.evaluate("Object.values(__acctT.S().book.docs).find(d => d.no === 'SY-1050').id")
+                await pg.evaluate("(id) => mzOpenDocFromOutside('syria', id)", did); await pg.wait_for_timeout(700)
+                check('SY-1050' in await pg.inner_text('body'), 'mzOpenDocFromOutside بيفتح الحركة (من سجل النشاط)')
                 check(len(docs) == 1 and docs[0][1] == 'USD' and docs[0][2] is None and abs(docs[0][3] - 86.96) < 0.01 and '1,000,000 ليرة قديمة (= 10,000 جديدة)' in docs[0][4] and '$86.96' in docs[0][4], 'فاتورة بالليرة القديمة (1,000,000 = 10,000 جديدة) انحفظت بالدولار $86.96 بسعر 115 مع الأصل بالملاحظات ' + str(docs))
             else:
                 check(fxv == '', 'السيرفر ما عطى سعر ← الخانة بتضل فاضية (ما منحط رقم غلط) ' + repr(fxv))
