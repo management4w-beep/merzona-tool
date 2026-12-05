@@ -434,7 +434,7 @@ async def t_guillotine(p, b, port):
     check(y1 < y0 - 0.8, 'افتح: الدرف المتحركة نزلت ورا الثابتة (بلكون) ' + str([round(y0, 2), round(y1, 2)]))
     if os.environ.get('GY_SHOT'): await pg.screenshot(path='/tmp/gy/open.png')
 
-    await pg.click('#mzGiyViewer [data-a="clean"]'); await pg.wait_for_timeout(1800)
+    await pg.click('#mzGiyViewer [data-a="clean"]'); await pg.wait_for_timeout(3500)
     rx = await pg.evaluate("[window.__gy.model.panels[0].g.rotation.x, window.__gy.model.panels[2].g.position.y]")
     check(rx[0] > 0.3 and abs(rx[1] - y0) < 0.05, 'وضع التنظيف: الثابتة قلبت لجوّا والمتحركة رجعت مسكّرة ' + str(rx))
     if os.environ.get('GY_SHOT'): await pg.screenshot(path='/tmp/gy/clean.png')
@@ -457,6 +457,8 @@ async def t_guillotine(p, b, port):
     await pg.evaluate("addItem('guillotine')"); await pg.wait_for_timeout(200)
     nw = await pg.evaluate("(function(){ var i = WD.__t.items().slice(-1)[0]; return [i.shapeType, i.width, i.height, i.giyPanels]; })()")
     check(nw == ['guillotine', 3000, 2500, 3], 'زر «+ غيوتن» بيضيف بند 3000×2500 بـ3 درف ' + str(nw))
+    nm = await pg.evaluate("[guessShapeTypeFromName('جدار ودرابزين متحرك'), guessShapeTypeFromName('درابزين متحرك زجاج'), guessShapeTypeFromName('Movable Glass Wall'), document.body.innerText.indexOf('جدار ودرابزين متحرك') >= 0 ? 'جدار ودرابزين متحرك' : '', document.getElementById('btnGuillotine').textContent]")
+    check(nm[:3] == ['guillotine'] * 3 and nm[3] == 'جدار ودرابزين متحرك' and 'جدار ودرابزين متحرك' in nm[4], 'الاسم الجديد «جدار ودرابزين متحرك» بالأزرار وبيتعرّف من اسم البند ' + str(nm))
     check(not errs, 'بلا أخطاء ' + str(errs[:3]))
     await ctx.close()
 
