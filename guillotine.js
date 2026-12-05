@@ -129,7 +129,7 @@
     const dimY = Y + h + 22;
     s += `<line x1="${X}" y1="${dimY}" x2="${X + w}" y2="${dimY}" stroke="#111"/><text x="${X + w / 2}" y="${dimY + 15}" font-size="13" text-anchor="middle" font-weight="700">${W}</text>`;
     s += `<line x1="${X + w + 18}" y1="${Y}" x2="${X + w + 18}" y2="${Y + h}" stroke="#111"/><text x="${X + w + 24}" y="${Y + h / 2}" font-size="13" font-weight="700" transform="rotate(90 ${X + w + 24} ${Y + h / 2})" text-anchor="middle">${H}</text>`;
-    s += `<text x="${X}" y="${dimY + 34}" font-size="11" fill="#374151">غيوتن - ${n} درف (${n - 1} متحركة + 1 ثابتة قلّابة) · الزجاج ${c.glass.w}×${c.glass.h} ×${n}${c.allZero ? ' · التخصيمات صفر (مبدئي)' : ''}</text>`;
+    s += `<text x="${X}" y="${dimY + 34}" font-size="11" fill="#374151">جدار ودرابزين متحرك - ${n} درف (${n - 1} متحركة + 1 ثابتة قلّابة) · الزجاج ${c.glass.w}×${c.glass.h} ×${n}${c.allZero ? ' · التخصيمات صفر (مبدئي)' : ''}</text>`;
     return s + '</svg>';
   }
 
@@ -139,13 +139,13 @@
     const rows = c.cut.map((r) => `<tr><td><b>${r.code}</b></td><td>${esc(r.ar)}<br><small>${esc(r.tr)}</small></td><td>${r.base === 'W' ? 'العرض' : r.base === 'H' ? 'الطول' : 'طول الدرفة'}${r.ded ? ' − ' + r.ded : ''}</td><td class="n"><b>${r.len}</b></td><td class="n">${r.qty}</td><td class="n">${r.totM}</td><td class="n">${r.kg}</td><td>${esc(r.where)}</td><td class="n">${r.step}</td><td class="ck"></td></tr>`).join('');
     const acc = c.acc.map((a) => `<tr><td>${esc(a.ar)}<br><small>${esc(a.tr)}</small></td><td class="n"><b>${a.qty}</b> ${a.u}</td><td class="n">${a.step}</td><td class="ck"></td></tr>`).join('');
     const steps = STEPS.map((s) => `<li><b>${s.n}. ${esc(s.t)}:</b> ${esc(s.d)}</li>`).join('');
-    return `<!doctype html><html dir="rtl"><head><meta charset="utf-8"><title>ورقة قص غيوتن - ${esc(it.label || '')}</title><style>
+    return `<!doctype html><html dir="rtl"><head><meta charset="utf-8"><title>ورقة قص جدار ودرابزين متحرك - ${esc(it.label || '')}</title><style>
 body{font-family:Tahoma,Arial;margin:14px;color:#111;font-size:12px} h1{font-size:18px;margin:0 0 4px} h2{font-size:14px;margin:14px 0 6px;border-bottom:2px solid #0a5f93}
 table{width:100%;border-collapse:collapse} td,th{border:1px solid #9ca3af;padding:4px 5px;text-align:start;vertical-align:top} th{background:#eef2f7} .n{text-align:center;white-space:nowrap} .ck{width:26px}
 .warn{background:#fff7ed;border:1px solid #f59e0b;padding:6px 8px;border-radius:6px;margin:6px 0} .grid{display:grid;grid-template-columns:1.1fr 1fr;gap:12px;align-items:start}
 @media print{button{display:none} @page{size:A4;margin:10mm}}</style></head><body>
 <button onclick="print()" style="float:left;padding:8px 14px;font-size:14px">🖨️ طباعة</button>
-<h1>🪟 ورقة القص - غيوتن ${esc(it.label || '')}</h1>
+<h1>🪟 ورقة القص - جدار ودرابزين متحرك ${esc(it.label || '')}</h1>
 <div>المقاس: <b>${c.W} عرض × ${c.H} طول</b> مم · عدد الدرف: <b>${c.n}</b> (${c.n - 1} متحركة + 1 ثابتة قلّابة) · طول الدرفة الاسمي: ${c.P} مم · وزن الألمنيوم التقريبي: <b>${c.kg} كغ</b></div>
 ${c.allZero ? '<div class="warn">⚠️ التخصيمات كلها صفر (مبدئياً) - المقاسات اسمية من العرض والطول. عدّل جدول التخصيمات قبل القص الفعلي.</div>' : ''}
 <div class="warn">الكميات محسوبة من مقاطع كتالوج المورّد (D01-D06) - راجعها مع أول تصنيع.</div>
@@ -169,7 +169,7 @@ ${c.allZero ? '<div class="warn">⚠️ التخصيمات كلها صفر (مب
     const row = (k, code, name, base, def) => { const d = D[k] || {}; return `<tr><td><b>${code}</b> ${esc(name)}</td><td style="white-space:nowrap">${base} −</td><td><input data-k="${k}" data-f="d" type="number" value="${+d.d || 0}" style="width:70px"></td>${def != null ? `<td><input data-k="${k}" data-f="q" type="number" placeholder="${def}" value="${d.q != null ? d.q : ''}" style="width:60px"></td>` : '<td></td>'}</tr>`; };
     const baseAr = (b) => (b === 'W' ? 'العرض' : b === 'H' ? 'الطول' : 'طول الدرفة');
     wrap.innerHTML = `<div style="background:#fff;border-radius:12px;max-width:560px;width:100%;max-height:92vh;overflow:auto;padding:14px">
-<div style="font-weight:800;font-size:16px;margin-bottom:4px">⚙️ تخصيمات غيوتن (مم)</div><div style="font-size:12px;color:#64748b;margin-bottom:8px">طول القص = الأساس − التخصيم. الكمية فاضية = محسوبة لحالها. «احفظ كافتراضي» بيطبّقها على كل بنود الغيوتن الجديدة على هالجهاز.</div>
+<div style="font-weight:800;font-size:16px;margin-bottom:4px">⚙️ تخصيمات جدار ودرابزين متحرك (مم)</div><div style="font-size:12px;color:#64748b;margin-bottom:8px">طول القص = الأساس − التخصيم. الكمية فاضية = محسوبة لحالها. «احفظ كافتراضي» بيطبّقها على كل بنود الجدار والدرابزين المتحرك الجديدة على هالجهاز.</div>
 <table style="width:100%;border-collapse:collapse;font-size:13px"><tr><th style="text-align:start">البروفيل</th><th></th><th>تخصيم</th><th>كمية</th></tr>
 ${c.cut.map((r) => row(r.k, r.code, r.ar, baseAr(r.base), CUT_ROWS.find((x) => x.k === r.k).q(c.n))).join('')}
 ${row('gw', '', 'عرض الزجاج', 'العرض', null)}${row('gh', '', 'طول الزجاج', 'طول الدرفة', null)}</table>
@@ -228,7 +228,7 @@ ${row('gw', '', 'عرض الزجاج', 'العرض', null)}${row('gh', '', 'طو
     const wrap = document.createElement('div'); wrap.id = 'mzGiyViewer';
     wrap.style.cssText = 'position:fixed;inset:0;z-index:100001;background:#0f172a;display:flex;flex-direction:column;direction:rtl;font-family:inherit';
     wrap.innerHTML = `<div style="display:flex;gap:6px;align-items:center;padding:8px 10px;background:#0b2433;color:#fff;flex-wrap:wrap">
-<b style="flex:1;font-size:15px">🪟 غيوتن ${esc(it.label || '')} - ${it.width}×${it.height}</b>
+<b style="flex:1;font-size:15px">🪟 جدار ودرابزين متحرك ${esc(it.label || '')} - ${it.width}×${it.height}</b>
 <button data-a="open" class="gb">⬇️ افتح (بلكون)</button><button data-a="close" class="gb">⬆️ سكّر (جدار كامل)</button><button data-a="clean" class="gb">🧽 وضع التنظيف</button>
 <button data-a="explode" class="gb">🔩 فكّك القطع</button><button data-a="steps" class="gb">🧩 ركّب مرحلة مرحلة</button><button data-a="cut" class="gb">🖨️ ورقة القص</button><button data-a="ded" class="gb">⚙️ التخصيمات</button><button data-a="x" class="gb">✕</button></div>
 <div id="gyCv" style="flex:1;min-height:0;position:relative"></div>

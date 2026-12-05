@@ -15,7 +15,7 @@
   try{ var io = indexedDB.open.bind(indexedDB); indexedDB.open = function(){ throw new Error('view-only'); }; }catch(e){}
 })();
 </script>
-<script src="company.js?v=2026-11-13.1"></script><script src="guillotine.js?v=2026-12-05.1"></script><!-- 🪟 غيوتن (شباك المقصلة) --><!-- 🏢 إعدادات الشركة (اسم، لوغو، عنوان، بنك...) -->
+<script src="company.js?v=2026-11-13.1"></script><script src="guillotine.js?v=2026-12-05.2"></script><!-- 🪟 غيوتن (شباك المقصلة) --><!-- 🏢 إعدادات الشركة (اسم، لوغو، عنوان، بنك...) -->
 <!-- ===== MERZONA ACCESS GATE - START (لا تحذف هاد القسم إلا إذا بديت تستخدم حماية أقوى متل Cloudflare Access) ===== -->
 <style id="mz-gate-style">body{display:none!important;}</style>
 <script id="mz-error-reporter">
@@ -9263,7 +9263,7 @@ window.wdApplyBack = function(results){
         </div>
         <div class="add-row" style="margin-top:6px;">
           <button onclick="addItem('pergola')" style="flex:1;">⛱️ + بيرغولا / مظلة جديدة</button>
-          <button onclick="addItem('guillotine')" style="flex:1;">🪟 + غيوتن (مقصلة) جديد</button>
+          <button onclick="addItem('guillotine')" style="flex:1;">🪟 + جدار ودرابزين متحرك جديد</button>
         </div>
         <div class="add-row" style="margin-top:6px;">
           <button onclick="addItem('mirror')" style="flex:1;">🪞 + مرآة جديدة</button>
@@ -9299,7 +9299,7 @@ window.wdApplyBack = function(results){
           <button id="btnPergola" onclick="setShape('pergola')" style="flex:1;">⛱️ بيرغولا / مظلة</button>
         </div>
         <div class="shape-toggle">
-          <button id="btnGuillotine" onclick="setShape('guillotine')" style="flex:1;">🪟 غيوتن (مقصلة)</button>
+          <button id="btnGuillotine" onclick="setShape('guillotine')" style="flex:1;">🪟 جدار ودرابزين متحرك</button>
         </div>
         <div class="shape-toggle">
           <button id="btnMirror" onclick="setShape('mirror')" style="flex:1;">🪞 مرآة</button>
@@ -11330,7 +11330,7 @@ function getPrintAvailPx(pageItemCount, forceFullFill){
   return { availW: Math.max(150, cellW), availH: Math.max(120, cellH) };
 }
 
-const SHAPE_LABELS = { window:'شباك', door:'باب', slidingWindow:'شباك سحّاب', slidingDoor:'باب سحّاب', foldingDoor:'باب فولدينغ', showerGlassDoor:'باب زجاج بدون إطار', handrail:'هاندريل', pergola:'بيرغولا / مظلة', mirror:'مرآة', room:'غرفة/مجلس', gableRoof:'سقف جملون متحرك', guillotine:'غيوتن (مقصلة)' };
+const SHAPE_LABELS = { window:'شباك', door:'باب', slidingWindow:'شباك سحّاب', slidingDoor:'باب سحّاب', foldingDoor:'باب فولدينغ', showerGlassDoor:'باب زجاج بدون إطار', handrail:'هاندريل', pergola:'بيرغولا / مظلة', mirror:'مرآة', room:'غرفة/مجلس', gableRoof:'سقف جملون متحرك', guillotine:'جدار ودرابزين متحرك' };
 const HANDRAIL_GAP_MM = 5;
 // مواقع أزواج مسامير Stand Off أفقيًا داخل عرض اللوح - كل زوج بيصير عنده مسمارين (فوق وتحت) - قابل للتوسيع لأكتر من زوجين للألواح الكبيرة
 function getStandoffPairPositions(pairs){
@@ -14317,7 +14317,7 @@ function classifyItem(it){
   if(it.shapeType === 'room') return { en:'Plan', ar:'مسقط' };
   if(it.shapeType === 'gableRoof') return { en:'Gable Roof Plan', ar:'مسقط سقف جملون' };
   if(it.shapeType === 'pergola') return { en:'Pergola - Plan + Front', ar:'بيرغولا - مسقط + واجهة' };
-  if(it.shapeType === 'guillotine') return { en:'Guillotine Glass System', ar:'غيوتن (شباك مقصلة قابل للتنظيف)' };
+  if(it.shapeType === 'guillotine') return { en:'Movable Glass Wall & Balustrade', ar:'جدار ودرابزين متحرك (زجاج بينزل وبيطلع - قابل للتنظيف)' };
   if(it.isRoomWallElevation) return { en:'Elevation', ar:'منظور' };
   if(it.shapeType === 'foldingDoor') return { en:'Folding Door', ar:'باب فولدينغ' };
   if(it.shapeType === 'slidingDoor') return { en:'Sliding Door', ar:'باب سحّاب' };
@@ -23233,12 +23233,12 @@ function mzAutoSplitFullShower(it, rd){
 // 🛠️ 2026-11-09 (بلاغ حمدي - S-Q-260001): بنود الهاندريل كانت تنعمل "شباك" بالمصمم لأنو التخمين ما كان
 // يعرف كلمة handrail/هاندريل. كمان: "بوابة/gate" صارت باب، "Doors" بالجمع صارت باب، Lift & Slide باب سحاب،
 // و"الزجاج الثابت للفولدينغ" شباك ثابت مش باب فولدينغ.
-function isHandrailName(n){ return /hand\s*-?\s*rail|balustrade|railing|spigot|هاندريل|هاند ريل|درابزين|درابزون|دربزين/i.test(n || ''); }
+function isHandrailName(n){ if(/درابزين\s*متحرك|movable\s*(glass\s*)?(wall|balustrade)|guillotine|غيوتن/i.test(n||'')) return false; return /hand\s*-?\s*rail|balustrade|railing|spigot|هاندريل|هاند ريل|درابزين|درابزون|دربزين/i.test(n || ''); }
 function guessShapeTypeFromName(name){
   const s = (name||'').toLowerCase();
+  if(/guillotine|giyotin|غيوتن|غيوتين|جيوتين|مقصلة|جدار\s*و?\s*درابزين\s*متحرك|درابزين\s*متحرك|جدار\s*متحرك|movable\s*(glass\s*)?wall|vertical\s*sliding\s*glass/.test(s)) return 'guillotine';
   if(isHandrailName(s)) return 'handrail';
   if(/pergola|بيرغولا|برغولا|بيرجولا|carport|car\s*shade|مظلة/.test(s)) return 'pergola';
-  if(/guillotine|giyotin|غيوتن|غيوتين|جيوتين|مقصلة|vertical\s*sliding\s*glass/.test(s)) return 'guillotine';
   const hasShower = /shower|شاور|\(دش\)/.test(s) && !/mirror|مرآ|مراي/.test(s);
   const hasSliding = /sliding|سحاب|سحّاب|lif[te]\s*(&|and)\s*slide/.test(s);
   const hasFolding = /folding|فولدينغ|فولدينج/.test(s);
