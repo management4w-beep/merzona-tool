@@ -6658,7 +6658,17 @@ function mzShareModal(opts){
       return;
     }
     if(mzCanShareFiles() && navigator.canShare({ files: fl })){
-      try{ await navigator.share({ files: fl, text: msgText() }); mzMarkQuoteSent(opts.ref, fl.length > 1 ? 'pdf+sketch' : (want[0] !== 'q' ? 'sketch' : 'pdf')); wrap.remove(); }
+      // 🛠️ 2026-12-05 (حمدي - أندرويد: "بتطلع القائمة بس ما بيوصل الملف"): واتساب عالأندرويد بيرمي الملفات إذا
+      // انبعتو أكتر من ملف مع نص - بيوصل النص بس. ملف واحد: متل الأول (الملف + الرسالة). أكتر من ملف: منبعت
+      // الملفات لحالها والرسالة بتنتسخ سلفاً لتلصقها، أو بتبعتها بزر «افتح محادثة الزبون».
+      const multi = fl.length > 1;
+      if(multi){ try{ navigator.clipboard && navigator.clipboard.writeText(msgText()).catch(() => {}); }catch(e){} }
+      try{
+        await navigator.share(multi ? { files: fl } : { files: fl, text: msgText() });
+        mzMarkQuoteSent(opts.ref, multi ? 'pdf+sketch' : (want[0] !== 'q' ? 'sketch' : 'pdf'));
+        if(multi){ st.innerHTML = '✅ انبعتو الملفات. <b>الرسالة والرابط منسوخين</b> - الصقهن بالمحادثة، أو اكبس «💬 افتح محادثة الزبون بس».'; }
+        else wrap.remove();
+      }
       catch(e){ if(e && e.name !== 'AbortError') alert('تعذّرت المشاركة: ' + (e.message || e)); }
       return;
     }
@@ -6667,6 +6677,12 @@ function mzShareModal(opts){
     if(opts.digits) setTimeout(() => window.open(waUrl(), '_blank', 'noopener'), fl.length * 400 + 200);
     mzMarkQuoteSent(opts.ref, 'download');
     st.textContent = '✅ نزلوا الملفات (' + fl.map((f) => f.name).join(' + ') + ')' + (opts.digits ? ' وانفتحت المحادثة - اسحب الملفات عالمحادثة.' : ' - ما في رقم للزبون، ابعتهن يدوياً.');
+  });
+  if(mzCanShareFiles()) btn('📄 شارك الملفات بس (بلا رسالة) - إذا ما وصل الملف', '#2563eb', async () => {
+    const fl = sel().map((k) => files[k]).filter(Boolean);
+    if(!fl.length){ alert('لسا الملفات عم تتجهّز، أو ما في ملف معلّم'); return; }
+    try{ await navigator.share({ files: fl }); mzMarkQuoteSent(opts.ref, fl.length > 1 ? 'pdf+sketch' : 'pdf'); st.textContent = '✅ انبعتت الملفات - إذا بدك الرسالة والرابط اكبس «💬 افتح محادثة الزبون بس» أو «📋 انسخ الرسالة».'; }
+    catch(e){ if(e && e.name !== 'AbortError') alert('تعذّرت المشاركة: ' + (e.message || e)); }
   });
   if(opts.digits) btn('💬 افتح محادثة الزبون بس (' + opts.phone + ')', '#0f766e', () => { window.open(waUrl(), '_blank', 'noopener'); mzMarkQuoteSent(opts.ref, 'whatsapp'); wrap.remove(); });
   else { const n = document.createElement('div'); n.style.cssText = 'font-size:12px;color:#b45309;margin:4px 0;'; n.textContent = '⚠️ ما في رقم موبايل صحيح للزبون بالعرض - فيك تبعت الملفات من قائمة المشاركة أو تنسخ الرسالة.'; box.appendChild(n); }

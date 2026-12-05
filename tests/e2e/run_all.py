@@ -2590,6 +2590,28 @@ async def t_share_pick(p, b, port):
     await pg.wait_for_timeout(1200)
     op = await pg.evaluate("window.__op")
     check(d.suggested_filename == 'M-Q-260777 - Sketch.pdf' and op and op.startswith('https://wa.me/971500000099') and 'sign.html' not in urllib.parse.unquote(op), 'بينزل السكتش بس وبيفتح المحادثة ' + d.suggested_filename + ' ' + str(op)[:60])
+    # 🛠️ 2026-12-05 أندرويد (المشاركة متاحة): ملف واحد = الملف + الرسالة؛ ملفين = الملفات بس + الرسالة منسوخة
+    await pg.evaluate("document.getElementById('mzShareModal') && document.getElementById('mzShareModal').remove()")
+    await pg.evaluate("""() => { window.__sh = []; window.__clip = null; navigator.canShare = () => true; navigator.share = async (d) => { window.__sh.push({ n: (d.files || []).length, text: d.text || '' }); };
+      try{ Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (x) => { window.__clip = x; } } }); }catch(e){} }""")
+    await pg.evaluate("shareQuotationToClient()")
+    for _ in range(40):
+        await pg.wait_for_timeout(500)
+        if '✅ جاهز' in await pg.inner_text('#mzShareModal'): break
+    await pg.evaluate("[...document.querySelectorAll('#mzShareModal button')].find(b => /أرسل المختار/.test(b.textContent)).click()"); await pg.wait_for_timeout(500)
+    r2 = await pg.evaluate("[window.__sh.slice(), window.__clip, document.getElementById('mzShareModal') ? document.getElementById('mzShareModal').innerText : '']")
+    check(r2[0] and r2[0][-1]['n'] == 2 and r2[0][-1]['text'] == '' and r2[1] and 'تفضل عرض السعر' in r2[1] and 'منسوخين' in r2[2], 'ملفين: بينبعتو لحالهن (واتساب أندرويد كان يرمي الملفات مع النص) والرسالة منسوخة ' + str(r2[:2]))
+    await pg.evaluate("document.getElementById('mzShS').click()"); await pg.wait_for_timeout(300)
+    await pg.evaluate("[...document.querySelectorAll('#mzShareModal button')].find(b => /أرسل المختار/.test(b.textContent)).click()"); await pg.wait_for_timeout(500)
+    r3 = await pg.evaluate("[window.__sh.slice(-1)[0], !!document.getElementById('mzShareModal')]")
+    check(r3[0]['n'] == 1 and 'تفضل عرض السعر' in r3[0]['text'] and not r3[1], 'ملف واحد: الملف + الرسالة متل الأول ' + str(r3))
+    await pg.evaluate("shareQuotationToClient()")
+    for _ in range(40):
+        await pg.wait_for_timeout(500)
+        if '✅ جاهز' in await pg.inner_text('#mzShareModal'): break
+    await pg.evaluate("[...document.querySelectorAll('#mzShareModal button')].find(b => /شارك الملفات بس/.test(b.textContent)).click()"); await pg.wait_for_timeout(500)
+    r4 = await pg.evaluate("window.__sh.slice(-1)[0]")
+    check(r4['n'] >= 1 and r4['text'] == '', 'زر «شارك الملفات بس» بيبعت الملفات بلا رسالة ' + str(r4))
     check(not errs, 'بلا أخطاء ' + str(errs[:3]))
     await ctx.close()
 
