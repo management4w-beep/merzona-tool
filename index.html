@@ -19314,7 +19314,11 @@ function buildRoomFurniture3D(scene, floorPts, n, MMTOM){
   const minX = Math.min(...xs), maxX = Math.max(...xs);
   const minZ = Math.min(...zs), maxZ = Math.max(...zs);
   const spanX = maxX - minX, spanZ = maxZ - minZ;
-  if(Math.min(spanX, spanZ) < 1.6) return; // غرفة صغيرة - بدون فرش تلافيًا للتداخل مع الحيطان
+  // 🛋️ 2026-12-05 (حمدي: "لازم حجم الفرش يتناسب مع حجم الغرفة"): الفرش بمقاساتو الحقيقية (ما بيصغر ولا بيكبر مع
+  // الغرفة) - كنبة 3 مقاعد 2.10م، 2 مقاعد 1.60م، كرسي 0.85م، عمق 0.90م، طاولة 1.10×0.60م (أو 0.80×0.50 للصغيرة).
+  // الغرفة هي يلي بتحدد شو بيساع فيها: مسافة 30سم عن الحيطان و45سم ممر بين الكنبة والطاولة.
+  room3D.furnitureInfo = { sofas: [], table: null };
+  if(Math.min(spanX, spanZ) < 1.5) return; // غرفة صغيرة كتير - بلا فرش
 
   const cx = (minX + maxX) / 2, cz = (minZ + maxZ) / 2;
   const longAxisIsX = spanX >= spanZ;
@@ -19327,22 +19331,44 @@ function buildRoomFurniture3D(scene, floorPts, n, MMTOM){
 
   const group = new THREE.Group();
 
-  // طاولة قهوة بالمنتصف - سطح زجاجي فوق قاعدة خشبية بسيطة (4 أرجل).
-  const tableW = Math.min(1.1, longSpan*0.22), tableD = Math.min(0.6, shortSpan*0.28), tableH = 0.38;
-  const tableTop = new THREE.Mesh(new THREE.BoxGeometry(tableW, 0.04, tableD), glassTopMat);
-  tableTop.position.set(cx, tableH, cz);
+  const WALL = 0.30, AISLE = 0.45, SEAT_D = 0.90;
+  const availLen = shortSpan - 2 * WALL; // طول الكنبة ممدود عالضلع القصير
+  const sofaLen = availLen >= 2.10 ? 2.10 : availLen >= 1.60 ? 1.60 : availLen >= 0.90 ? 0.85 : 0;
+  if(!sofaLen) return;
+  const bigTable = longSpan >= 4.2 && availLen >= 1.3;
+  let tableW = bigTable ? 1.10 : 0.80, tableD = bigTable ? 0.60 : 0.50; const tableH = 0.40;
+  const needTwo = 2 * SEAT_D + 2 * AISLE + tableD + 2 * WALL, needOne = SEAT_D + AISLE + tableD + 2 * WALL;
+  const nSofas = longSpan >= needTwo ? 2 : longSpan >= needOne ? 1 : (longSpan >= SEAT_D + 2 * WALL ? -1 : 0); // -1 = كنبة بلا طاولة
+  if(!nSofas) return;
+  if(tableW > availLen) tableW = Math.max(0.6, availLen);
+  // مكان الطاولة: بالنص لكنبتين، ولكنبة وحدة الكنبة لاصقة بحيط والطاولة قدامها
+  const halfL = longSpan / 2;
+  let tableOff = 0, sofaOffs = [];
+  if(nSofas === 2){ const off = tableD / 2 + AISLE + SEAT_D / 2; sofaOffs = [[-off, 1], [off, -1]]; }
+  else if(nSofas === 1){ const sOff = -halfL + WALL + SEAT_D / 2; sofaOffs = [[sOff, 1]]; tableOff = sOff + SEAT_D / 2 + AISLE + tableD / 2; }
+  else { sofaOffs = [[-halfL + WALL + SEAT_D / 2, 1]]; }
+  const placeAlong = (d) => longAxisIsX ? [cx + d, cz] : [cx, cz + d];
+
+  // طاولة قهوة - سطح زجاجي فوق قاعدة خشبية بسيطة (4 أرجل).
+  if(nSofas > 0){
+  const [tx, tz] = placeAlong(tableOff);
+  const tW = longAxisIsX ? tableD : tableW, tD = longAxisIsX ? tableW : tableD; // الطاولة ممدودة متل الكنبة
+  const tableTop = new THREE.Mesh(new THREE.BoxGeometry(tW, 0.04, tD), glassTopMat);
+  tableTop.position.set(tx, tableH, tz);
   group.add(tableTop);
   [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([sx,sz])=>{
     const leg = new THREE.Mesh(new THREE.BoxGeometry(0.04, tableH-0.04, 0.04), woodMat);
-    leg.position.set(cx + sx*(tableW/2-0.05), (tableH-0.04)/2, cz + sz*(tableD/2-0.05));
+    leg.position.set(tx + sx*(tW/2-0.05), (tableH-0.04)/2, tz + sz*(tD/2-0.05));
     group.add(leg);
   });
+  room3D.furnitureInfo.table = { w: tableW, d: tableD };
+  }
 
   // كنبة عصرية (قاعدة + وسادة جلوس + ظهر + مسندين جانبيين) - كل كنبة تنبني بمحورها المحلي وبعدين
   // تنحط وتندار (rotation.y) حتى تواجه الطاولة بالمنتصف.
   function buildSofa(px, pz, rotY, lengthM){
     const sg = new THREE.Group();
-    const seatH = 0.42, seatD = 0.85, backH = 0.55, armW = 0.18;
+    const seatH = 0.42, seatD = 0.90, backH = 0.48, armW = lengthM < 1 ? 0.14 : 0.18; // ارتفاع الظهر الكلي ≈ 0.85م
     const base = new THREE.Mesh(new THREE.BoxGeometry(lengthM, seatH*0.55, seatD), sofaMat);
     base.position.set(0, seatH*0.55/2, 0);
     sg.add(base);
@@ -19362,16 +19388,13 @@ function buildRoomFurniture3D(scene, floorPts, n, MMTOM){
     return sg;
   }
 
-  const sofaLen = Math.min(1.9, longSpan*0.4);
-  const sofaSeatD = 0.85; // لازم يطابق seatD جوا buildSofa فوق - نستخدمه هون بس لحساب مسافة أمان بين الكنبة والطاولة
-  const sofaOffset = Math.min(longSpan*0.28, tableW/2 + 0.55 + sofaSeatD/2);
-  if(longAxisIsX){
-    group.add(buildSofa(cx - sofaOffset, cz, Math.PI/2, sofaLen));
-    group.add(buildSofa(cx + sofaOffset, cz, -Math.PI/2, sofaLen));
-  } else {
-    group.add(buildSofa(cx, cz - sofaOffset, 0, sofaLen));
-    group.add(buildSofa(cx, cz + sofaOffset, Math.PI, sofaLen));
-  }
+  // الكنبة بتواجه الطاولة/نص الغرفة: dir = +1 (ظهرها لجهة السالب) أو -1
+  sofaOffs.forEach(([off, dir]) => {
+    const [px, pz] = placeAlong(off);
+    const rot = longAxisIsX ? (dir > 0 ? Math.PI/2 : -Math.PI/2) : (dir > 0 ? 0 : Math.PI);
+    group.add(buildSofa(px, pz, rot, sofaLen));
+    room3D.furnitureInfo.sofas.push({ len: sofaLen, off: Math.round(off * 100) / 100 });
+  });
 
   // 🆕 2026-09-26 (ملاحظة حمدي: "قصة الثري دي لسعتو فقير") - نفس منطق الظل يلي طبقناه على الحيطان/
   // الأبواب: كل شي معتّم (كنبة/خشب) بيرمي ظل، بس سطح الطاولة الزجاجي (شفاف) لأ حتى ما يبين كصندوق أسود.
@@ -20287,6 +20310,7 @@ function updateLouverFrame(){
   }
 }
 window.__mzRoom3D = ()=>room3D;
+window.__mzFurnitureFor = (wMM, dMM) => { const sc = new THREE.Scene(); buildRoomFurniture3D(sc, [{x:0,y:0},{x:wMM,y:0},{x:wMM,y:dMM},{x:0,y:dMM}], 4, 0.001); const bb = new THREE.Box3().setFromObject(sc); return Object.assign({}, room3D.furnitureInfo, { box: sc.children.length ? [bb.min.x, bb.min.z, bb.max.x, bb.max.z].map(v => Math.round(v * 100) / 100) : null }); };
 window.__mzLouverState = ()=>({ n:(room3D.louvers||[]).length, open: !!room3D.louverOpen, phase: room3D.louverPhase || 0, spread: (room3D.louvers&&room3D.louvers.length>1) ? (function(){ const L = room3D.louvers, f = (l)=> l.axis==='x' ? l.mesh.position.z : l.mesh.position.x; return Math.abs(f(L[L.length-1]) - f(L[0])); })() : 0, angle: (room3D.louvers&&room3D.louvers[0]) ? (room3D.louvers[0].axis==='x' ? room3D.louvers[0].mesh.rotation.x : room3D.louvers[0].mesh.rotation.z) : null });
 function toggleCeilingSlideAnimation(){
   if(room3D.renderer && room3D.louvers && room3D.louvers.length){ // 🪭 سقف شفرات
