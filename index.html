@@ -16670,6 +16670,53 @@ function addRoomSideSegment(itemId, sideId){
 }
 window.addRoomSideSegment = addRoomSideSegment;
 
+// ⬜ 2026-12-05 (حمدي: "ضلع او جزء من الضلع يكون مفتوح... ويفضل حدد كم طول الجزء المفتوح"):
+// بيضيف جزء "مفتوح" بالطول يلي بتكتبه، مقصوص من آخر جزء بالضلع (أو من أطول جزء إذا الأخير ما بيكفي).
+// إذا الطول = طول الضلع كامل (أو أكتر) → الضلع كلّو بيصير مفتوح.
+function addRoomOpenSegment(itemId, sideId, lenArg){
+  const it = items.find(i=>i.id===itemId); if(!it) return;
+  const side = (it.roomSides||[]).find(s=>s.id===sideId); if(!side) return;
+  ensureRoomSideSegments(side);
+  const total = side.segments.reduce((a,g)=>a+(g.length||0),0);
+  let v = lenArg;
+  if(v == null){
+    v = prompt('كم طول الجزء المفتوح (مم)؟\nطول الضلع كلّو: ' + Math.round(total) + ' مم - اكتب ' + Math.round(total) + ' ليصير الضلع كلّو مفتوح', String(Math.min(1000, Math.round(total))));
+    if(v == null) return;
+  }
+  let L = Math.round(parseFloat(String(v).replace(/[^\d.]/g,'')) || 0);
+  if(!(L >= 50)){ alert('اكتب طول 50 مم أو أكتر'); return; }
+  if(L >= total - 50){
+    // الضلع كلّو مفتوح
+    const linked = side.segments.filter(g=>g.rowUid);
+    if(linked.length && !confirm('بهالضلع في أجزاء مصممة ومربوطة بسطور بعرض السعر - إذا صار الضلع كلّو مفتوح رح تنحذف هالسطور من العرض. متأكد؟')) return;
+    linked.forEach(g=>{ toggleRoomSegKindSilent(it, g); });
+    pushHistory(true);
+    side.segments = [{ id:'rg'+(roomSegIdCounter++), length: total, kind:'open', rowUid:null }];
+  } else {
+    pushHistory(true);
+    let donor = side.segments[side.segments.length-1];
+    if(donor.length - L < 50) donor = side.segments.slice().sort((a,b)=>b.length-a.length)[0];
+    if(donor.length - L < 50){ alert('ما في جزء بهالضلع طولو بيكفي لفتحة ' + L + ' مم - صغّر الطول أو اكتب طول الضلع كلّو'); return; }
+    donor.length = donor.length - L;
+    const at = side.segments.indexOf(donor) + 1;
+    side.segments.splice(at, 0, { id:'rg'+(roomSegIdCounter++), length: L, kind:'open', rowUid:null });
+    syncRoomSegmentRowDims(it, donor);
+  }
+  syncRoomSideLength(side);
+  renderChips();
+  renderRoomSidesUI(it);
+  renderGallery();
+}
+window.addRoomOpenSegment = addRoomOpenSegment;
+// فك ربط جزء مصمم بدون أسئلة (للـ"ضلع كلّو مفتوح" بعد ما المستخدم أكّد مرة وحدة)
+function toggleRoomSegKindSilent(it, seg){
+  const tr = seg.rowUid ? document.querySelector('#qty-rows tr[data-row-uid="'+seg.rowUid+'"]') : null;
+  if(tr){ const itemName = tr.dataset.itemName || ''; tr.remove(); renumber(); recalc(); removeLinkedSpecsIfUnused(itemName); }
+  const linkedItem = seg.rowUid ? items.find(i => i.sourceRowUid === seg.rowUid) : null;
+  if(linkedItem){ linkedItem.sourceRowUid = null; if(linkedItem.isRoomWallElevation){ items = items.filter(i => i !== linkedItem); if(selectedId === linkedItem.id) selectedId = it.id; } }
+  seg.rowUid = null;
+}
+
 function removeRoomSideSegment(itemId, sideId, segId){
   const it = items.find(i=>i.id===itemId); if(!it) return;
   const side = (it.roomSides||[]).find(s=>s.id===sideId); if(!side) return;
@@ -16716,12 +16763,16 @@ window.onRoomSegField = onRoomSegField;
 // 🧱 تبديل جزء بين "تصميم عادي" (زجاج/باب/هاندريل - بند بجدول عرض السعر) و"حائط/جدار اسمنتي"
 // (مجرد علامة بالمخطط، بدون أي سطر بالعرض - مش شغلة شركة الألمنيوم). لو الجزء كان مصمم/مربوط
 // بسطر، بيسأل تأكيد الأول لأنو رح يفك الربط (السطر نفسه بيضل موجود لحاله).
-function toggleRoomSegKind(itemId, sideId, segId){
+function toggleRoomSegKind(itemId, sideId, segId, targetKind){
   const it = items.find(i=>i.id===itemId); if(!it) return;
   const side = (it.roomSides||[]).find(s=>s.id===sideId); if(!side) return;
   ensureRoomSideSegments(side);
   const seg = side.segments.find(g=>g.id===segId); if(!seg) return;
-  const goingToWall = seg.kind !== 'wall';
+  // ⬜ 2026-12-05 (حمدي: "ضلع او جزء من الضلع يكون مفتوح او فيه جدار"): targetKind = 'design' | 'wall' | 'open'
+  // (بدونها = نفس التبديل القديم بين تصميم وجدار). "مفتوح" متل الجدار: ما إلو سطر بالعرض، بس ما بيترسم جدار.
+  const newKind = (targetKind === 'design' || targetKind === 'wall' || targetKind === 'open') ? targetKind : (seg.kind === 'wall' ? 'design' : 'wall');
+  if(newKind === (seg.kind || 'design')) return;
+  const goingToWall = newKind !== 'design';
   if(goingToWall && seg.rowUid){
     if(!confirm('هاد الجزء حاليًا مصمم ومربوط بسطر بجدول عرض السعر. تحويله لحائط/جدار رح يحذف هاد السطر نهائيًا من جدول عرض السعر (الحائط مش بند بيتسعّر) وتصميمه (تقسيمات الزجاج إلخ) - بس الجزء نفسه رح يضل موجود بمخطط الغرفة كحائط زي ما هو. بدك تكمل؟')) return;
   }
@@ -16762,8 +16813,9 @@ function toggleRoomSegKind(itemId, sideId, segId){
       }
     }
   }
-  seg.kind = goingToWall ? 'wall' : 'design';
+  seg.kind = newKind;
   if(goingToWall) seg.rowUid = null;
+  if(newKind === 'open') seg.sillHeightMm = null;
   renderChips();
   loadSelectedIntoControls();
   renderRoomSidesUI(it);
@@ -18267,7 +18319,7 @@ function preserveRoomDataOnRedraw(oldSides, newSides, pts){
       const len = Math.max(1, seg.length||1);
       const mx = A.x + ux*(cursor + len/2), my = A.y + uy*(cursor + len/2);
       cursor += len;
-      if(liveRow(seg.rowUid) || seg.kind === 'wall') oldFlat.push({ seg, side: os, mx, my, ux, uy });
+      if(liveRow(seg.rowUid) || seg.kind === 'wall' || seg.kind === 'open') oldFlat.push({ seg, side: os, mx, my, ux, uy });
     });
   });
   const cands = [];
@@ -18291,7 +18343,7 @@ function preserveRoomDataOnRedraw(oldSides, newSides, pts){
     const of = oldFlat[c.k], ns = newSides[c.i];
     const tgt = ns.segments[0];
     const oldSeg = of.seg;
-    if(oldSeg.kind === 'wall'){ tgt.kind = 'wall'; tgt.rowUid = null; }
+    if(oldSeg.kind === 'wall' || oldSeg.kind === 'open'){ tgt.kind = oldSeg.kind; tgt.rowUid = null; }
     else if(liveRow(oldSeg.rowUid)){ tgt.rowUid = oldSeg.rowUid; tgt.kind = 'design'; }
     if(oldSeg.sillHeightMm != null) tgt.sillHeightMm = oldSeg.sillHeightMm;
     if(of.side.ceilingOverhangMm != null && ns.ceilingOverhangMm == null) ns.ceilingOverhangMm = of.side.ceilingOverhangMm;
@@ -19351,6 +19403,7 @@ async function addRoomToScene(target, it, opts){
       const endMM = { x: A.x + ux*cursor, y: A.y + uy*cursor };
       const midX = (startMM.x + endMM.x)/2, midY = (startMM.y + endMM.y)/2;
       const lengthM = segLenMM * MMTOM;
+      if(seg.kind === 'open') continue; // ⬜ 2026-12-05 (حمدي): جزء مفتوح = لا جدار ولا تصميم بالثري دي
       const isWall = seg.kind === 'wall';
       const linkedItem = room3DResolveSegmentItem(seg);
       const thicknessM = isWall ? wallThicknessM : glassThicknessM;
@@ -20891,6 +20944,7 @@ function designRoomSideSegment(itemId, sideId, segId){
   ensureRoomSideSegments(side);
   const seg = side.segments.find(g=>g.id===segId); if(!seg) return;
   if(seg.kind === 'wall'){ alert('هاد الجزء محدد حاليًا كـ"حائط/جدار" - حوّله لتصميم أول (زر 🎨) لو بدك تصممه.'); return; }
+  if(seg.kind === 'open'){ alert('هاد الجزء محدد "مفتوح" - حوّله لتصميم أول (زر 🎨) لو بدك تصممه.'); return; }
   pushHistory(true);
   let tr = seg.rowUid ? document.querySelector('#qty-rows tr[data-row-uid="'+seg.rowUid+'"]') : null;
   if(!tr){
@@ -20994,7 +21048,10 @@ function renderRoomSidesUI(it){
       const doorOpenBtnHtml = isDoorSeg
         ? `<button class="small${seg.doorOpen3D===false ? '' : ' active'}" onclick="toggleRoomSegDoorOpen3D(${it.id},'${s.id}','${seg.id}')" style="font-size:10px;${seg.doorOpen3D===false ? '' : 'background:var(--wd-accent,#0f88cd);color:#fff;'}" title="تحكمي هل الباب يبين مفتوح شوي أو مسكّر بالكامل بعرض الثري دي - بدون ما يأثر عالتصميم الأصلي إطلاقًا">🚪 الباب ${seg.doorOpen3D===false ? 'مسكّر' : 'مفتوح'} بالثري دي</button>`
         : '';
-      const designHtml = isWall
+      const isOpenSeg = seg.kind === 'open';
+      const designHtml = isOpenSeg
+        ? `<span style="font-size:11px;color:#16a34a;">⬜ مفتوح - بلا جدار ولا تصميم</span>`
+        : isWall
         ? `<span style="font-size:11px;color:#8d6e63;">🧱 حائط/جدار (بدون سطر بالعرض)</span>`
         : `<button class="small" onclick="designRoomSideSegment(${it.id},'${s.id}','${seg.id}')" style="font-size:10px;">🎨 ${seg.rowUid ? 'عدّل التصميم' : 'صمم'}</button>
            ${seg.rowUid
@@ -21006,16 +21063,16 @@ function renderRoomSidesUI(it){
       // ببلش الزجاج - بدي يكون في زر بحيث اكتب ارتفاع الجدار حتى تبلش منه التصاميم ويبين بالثري دي كمان")
       // - حقل اختياري لكل جزء تصميم (مش حائط كامل): ارتفاع جدار مصمت من الأرض (مم) قبل ما يبلش
       // التصميم (الشباك/الباب) فوقه. فاضي = تلقائي (نفس السلوك القديم: شباك 900مم، باب صفر).
-      const sillInputHtml = isWall ? '' : `
+      const sillInputHtml = (isWall || isOpenSeg) ? '' : `
         <span style="font-size:11px;color:var(--wd-ink-dim,#6b7280);margin-inline-start:4px;">🧱 جدار من الأرض:</span>
         <input type="text" inputmode="decimal" style="width:64px;" placeholder="تلقائي" value="${(typeof seg.sillHeightMm === 'number') ? Math.round(seg.sillHeightMm) : ''}" oninput="restrictMeasureChars(this)" onchange="evalMeasureField(this);onRoomSegField(${it.id},'${s.id}','${seg.id}','sillHeightMm',this.value)" title="لو بدك التصميم (شباك/زجاج) يبلش فوق حائط قصير، اكتب ارتفاع الحائط من الأرض بالمم هون (مثلاً 900) - وبيبين هيك بالضبط بالمشهد ثلاثي الأبعاد. سيبها فاضية = تلقائي (شباك عادي بيبلش من 900مم، باب بيبلش من الأرض مباشرة).">
         <span style="font-size:10.5px;color:var(--wd-ink-dim,#6b7280);">مم</span>`;
       return `
-      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:4px 6px 4px 22px;border-radius:6px;margin-bottom:4px;${isWall?'background:rgba(141,110,99,0.08);':''}">
+      <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:4px 6px 4px 22px;border-radius:6px;margin-bottom:4px;${isWall?'background:rgba(141,110,99,0.08);':''}${isOpenSeg?'background:rgba(22,163,74,0.07);border:1px dashed #16a34a;':''}">
         ${segs.length>1 ? `<span style="font-size:10.5px;color:var(--wd-ink-dim,#6b7280);min-width:40px;">جزء ${segIdx+1}</span>` : ''}
         <input type="text" inputmode="decimal" min="50" style="width:74px;" value="${Math.round(seg.length)}" oninput="restrictMeasureChars(this)" onchange="evalMeasureField(this);onRoomSegField(${it.id},'${s.id}','${seg.id}','length',this.value)" title="طول هاد الجزء (مم) - تقدر تكتب مثلاً 3000+250">
         <span style="font-size:11px;color:var(--wd-ink-dim,#6b7280);">مم</span>
-        <button class="small" onclick="toggleRoomSegKind(${it.id},'${s.id}','${seg.id}')" style="font-size:10px;" title="حوّل هاد الجزء بس (مش الضلع كامل) بين تصميم عادي وحائط/جدار">${isWall ? '🎨 رجّعه تصميم' : '🧱 حوّله حائط'}</button>
+        <span class="mz-segkind" style="display:inline-flex;border:1px solid var(--wd-line,#cbd5e1);border-radius:6px;overflow:hidden;" title="نوع هاد الجزء: تصميم (زجاج/باب/شباك - إلو سطر بالعرض) أو جدار أو مفتوح (بلا جدار ولا تصميم)">${[['design','🎨 تصميم'],['wall','🧱 جدار'],['open','⬜ مفتوح']].map(([k,l])=>`<button class="small" data-segkind="${k}" onclick="toggleRoomSegKind(${it.id},'${s.id}','${seg.id}','${k}')" style="font-size:10px;border:0;border-radius:0;margin:0;${(seg.kind||'design')===k ? 'background:var(--wd-accent,#0f88cd);color:#fff;font-weight:700;' : ''}">${l}</button>`).join('')}</span>
         ${designHtml}
         ${sillInputHtml}
         ${segs.length>1 ? `<button class="small danger" onclick="removeRoomSideSegment(${it.id},'${s.id}','${seg.id}')" title="حذف هاد الجزء (بينضم طوله للجزء يلي قبلو)" style="margin-inline-start:auto;">✕</button>` : ''}
@@ -21029,6 +21086,7 @@ function renderRoomSidesUI(it){
         <span style="font-size:11px;color:var(--wd-ink-dim,#6b7280);">°</span>
         <span style="font-size:11px;color:var(--wd-ink-dim,#6b7280);margin-inline-start:6px;">الطول الكلي: <b>${Math.round(s.length)}</b> مم${segs.length>1 ? (' (من '+segs.length+' أقسام)') : ''}</span>
         <button class="small" onclick="addRoomSideSegment(${it.id},'${s.id}')" style="font-size:10px;margin-inline-start:auto;" title="قسّم هاد الضلع لجزء إضافي (مثلاً جزء حائط اسمنتي وجزء زجاج)">➕ قسّم لجزء</button>
+        <button class="small" data-open-side="1" onclick="addRoomOpenSegment(${it.id},'${s.id}')" style="font-size:10px;" title="خلّي جزء من هالضلع (أو كلّو) مفتوح - بتكتب طول الفتحة بالمم">⬜ جزء مفتوح</button>
         <button class="small danger" onclick="removeRoomSide(${it.id},'${s.id}')" title="حذف الضلع كامل">× حذف الضلع</button>
       </div>
       ${segsHtml}
@@ -21341,9 +21399,12 @@ function buildRoomSVG(it, sizePx){
       const sx1 = p1.x + (p2.x-p1.x)*f0, sy1 = p1.y + (p2.y-p1.y)*f0;
       const sx2 = p1.x + (p2.x-p1.x)*f1, sy2 = p1.y + (p2.y-p1.y)*f1;
       const isWall = seg.kind === 'wall';
-      edgesSvg += `<line x1="${sx1}" y1="${sy1}" x2="${sx2}" y2="${sy2}" stroke="${isWall ? '#8d6e63' : 'var(--wd-ink)'}" stroke-width="${isWall ? 5 : 2}" stroke-linecap="round"/>`;
+      const isOpen = seg.kind === 'open'; // ⬜ 2026-12-05: جزء مفتوح - خط متقطع خفيف
+      edgesSvg += isOpen
+        ? `<line x1="${sx1}" y1="${sy1}" x2="${sx2}" y2="${sy2}" stroke="#16a34a" stroke-width="1.6" stroke-dasharray="6 5" stroke-linecap="round" data-open-seg="1"/>`
+        : `<line x1="${sx1}" y1="${sy1}" x2="${sx2}" y2="${sy2}" stroke="${isWall ? '#8d6e63' : 'var(--wd-ink)'}" stroke-width="${isWall ? 5 : 2}" stroke-linecap="round"/>`;
       const mx = (sx1+sx2)/2, my = (sy1+sy2)/2;
-      const wallTag = isWall ? '🧱 ' : '';
+      const wallTag = isWall ? '🧱 ' : (isOpen ? '⬜ مفتوح ' : '');
       labelsSvg += `<text x="${mx}" y="${my-6}" font-size="10" font-weight="700" fill="${isWall ? '#8d6e63' : 'var(--wd-ink)'}" text-anchor="middle" font-family="var(--wd-font-mono)" direction="ltr" style="cursor:pointer;" transform="rotate(${dirDeg}, ${mx}, ${my-6})" onclick="event.stopPropagation();editRoomSegLengthFromSVG(${it.id},'${side.id}','${seg.id}',${Math.round(seg.length)})">${wallTag}${Math.round(seg.length)} mm</text>`;
     });
   }

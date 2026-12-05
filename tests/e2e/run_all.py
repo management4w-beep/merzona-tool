@@ -307,6 +307,57 @@ async def t_house3d(p, b, port):
     check(not errs, 'بلا أخطاء ' + str(errs[:2]))
     await ctx.close()
 
+async def t_room_open_seg(p, b, port):
+    """⬜ 2026-12-05 (حمدي): بالمسقط ضلع أو جزء من ضلع «مفتوح» (بلا جدار ولا تصميم) بطول بتحدده، وبيبين بالرسمة والثري دي"""
+    print('• ⬜ جزء مفتوح بالمسقط')
+    fx = os.path.join(ROOT, 'tests', 'e2e', 'fixtures', 'three')
+    ctx = await new_ctx(p, b); pg = await ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
+    pg.on('dialog', lambda d: asyncio.ensure_future(d.accept('1200') if d.type == 'prompt' else d.accept()))
+    await ctx.route('**/three.min.js', lambda r: r.fulfill(status=200, content_type='application/javascript', body=open(os.path.join(fx, 'three.min.js'), 'rb').read()))
+    await ctx.route('**/OrbitControls.js', lambda r: r.fulfill(status=200, content_type='application/javascript', body=open(os.path.join(fx, 'OrbitControls.js'), 'rb').read()))
+    await open_tool(pg, port, [[1200, 1400, 'Hinged Window']])
+    await pg.evaluate("openDesignerFromToolbar()"); await pg.wait_for_timeout(1200)
+    await pg.evaluate("addItem('room')"); await pg.wait_for_timeout(300)
+    rid = await pg.evaluate("WD.__t.items().filter(i => i.shapeType === 'room').slice(-1)[0].id")
+    await pg.evaluate("(id) => WD.__t.sel(id)", rid); await pg.wait_for_timeout(300)
+    async def stats():
+        await pg.evaluate("(id) => openRoom3DForItem(WD.__t.items().find(i => i.id === id))", rid)
+        st = None
+        for _ in range(30):
+            await pg.wait_for_timeout(200); st = await pg.evaluate("window.__mz3dStats && window.__mz3dStats('room')")
+            if st: break
+        await pg.evaluate("closeRoom3D()"); await pg.wait_for_timeout(200)
+        return st
+    st0 = await stats()
+    # زر «⬜ جزء مفتوح» عالضلع 1 (الـprompt بيجاوب 1200)
+    await pg.click('#roomSidesList [data-open-side]'); await pg.wait_for_timeout(300)
+    seg = await pg.evaluate("(id) => { const r = WD.__t.items().find(i => i.id === id); const s = r.roomSides[0]; return [s.segments.map(g => [Math.round(g.length), g.kind]), Math.round(s.length)]; }", rid)
+    check(seg[0] == [[1800, 'design'], [1200, 'open']] and seg[1] == 3000, 'جزء مفتوح 1200 مقصوص من الضلع وطول الضلع ما تغيّر ' + str(seg))
+    ui = await pg.evaluate("[document.querySelectorAll('#roomFloorPreview [data-open-seg]').length, document.querySelector('#roomFloorPreview').textContent.indexOf('مفتوح') >= 0, document.querySelectorAll('#roomSidesList .mz-segkind').length]")
+    check(ui[0] == 1 and ui[1] and ui[2] >= 5, 'المسقط بيرسم الجزء المفتوح متقطّع مع كلمة «مفتوح» + أزرار نوع الجزء (تصميم/جدار/مفتوح) ' + str(ui))
+    # كل الضلع 2 مفتوح
+    sid2 = await pg.evaluate("(id) => WD.__t.items().find(i => i.id === id).roomSides[1].id", rid)
+    await pg.evaluate("(a) => addRoomOpenSegment(a[0], a[1], 3000)", [rid, sid2]); await pg.wait_for_timeout(200)
+    s2 = await pg.evaluate("(id) => WD.__t.items().find(i => i.id === id).roomSides[1].segments.map(g => [Math.round(g.length), g.kind])", rid)
+    check(s2 == [[3000, 'open']], 'الضلع كلّو مفتوح ' + str(s2))
+    if os.environ.get('GY_SHOT'):
+        el = await pg.query_selector('#roomSplitWrap'); await el.screenshot(path='/tmp/gy/open_plan.png')
+        await pg.evaluate("(id) => openRoom3DForItem(WD.__t.items().find(i => i.id === id))", rid); await pg.wait_for_timeout(2500); await pg.screenshot(path='/tmp/gy/open_3d.png'); await pg.evaluate("closeRoom3D()")
+    st1 = await stats()
+    check(st0 and st1 and st1['meshes'] < st0['meshes'], 'بالثري دي الأجزاء المفتوحة ما إلها جدار ولا زجاج ' + str([st0 and st0['meshes'], st1 and st1['meshes']]))
+    # تبديل النوع بالأزرار: مفتوح ← جدار ← تصميم
+    await pg.click('#roomSidesList > div:nth-child(2) [data-segkind="wall"]'); await pg.wait_for_timeout(200)
+    k1 = await pg.evaluate("(id) => WD.__t.items().find(i => i.id === id).roomSides[1].segments[0].kind", rid)
+    await pg.click('#roomSidesList > div:nth-child(2) [data-segkind="open"]'); await pg.wait_for_timeout(200)
+    k2 = await pg.evaluate("(id) => WD.__t.items().find(i => i.id === id).roomSides[1].segments[0].kind", rid)
+    check([k1, k2] == ['wall', 'open'], 'أزرار النوع بتبدّل بين جدار ومفتوح ' + str([k1, k2]))
+    await reopen(pg)
+    kept = await pg.evaluate("(id) => { const r = WD.__t.items().find(i => i.id === id); return [r.roomSides[0].segments.map(g => g.kind), r.roomSides[1].segments.map(g => g.kind)]; }", rid)
+    check(kept == [['design', 'open'], ['open']], 'الأجزاء المفتوحة بتنحفظ مع التصميم ' + str(kept))
+    check(not errs, 'بلا أخطاء ' + str(errs[:3]))
+    await ctx.close()
+
+
 async def t_room3d_scenes(p, b, port):
     """🧊 مشهد الغرفة/المجلس والجملون بالثري دي: السقف بأنواعو (ساندويتش/زجاج/سحّاب متحرك)، الغرفة المربوطة تحت الجملون"""
     print('• 🧊 ثري دي الغرفة والجملون')
@@ -4463,7 +4514,7 @@ async def main():
         b = await p.chromium.launch()
         only = sys.argv[sys.argv.index('--only') + 1].split(',') if '--only' in sys.argv else None
         for fn, args in [(t_types_and_roundtrip, ()), (t_old_misguessed, ()), (t_handrail_plan, ()), (t_handrail_template, ()), (t_note_pdf_import, ()), (t_supply_item_change, ()), (t_syria_wording, ()), (t_quote_options, ()), (t_glass_partition, ()), (t_dup_quote_new_client, ()), (t_glass_on_sketch, ()), (t_hr_print_total, ()), (t_row_insert_below, ()), (t_items_manager_audit, ()), (t_print_hides_toasts, ()), (t_plan_any_item, ()), (t_wd_header_toggle, ()), (t_shower_mount, ()), (t_design_partial_ref, ()), (t_handrail_draw, (False,)), (t_handrail_draw, (True,)), (t_edit_panel, (False,)), (t_edit_panel, (True,)), (t_catalog, ()), (t_drive_proxy, ()),
-                         (t_share_pdf, ()), (t_share_pick, ()), (t_cad_import, ()), (t_quotes_server, ()), (t_company, ()), (t_fx_bar, ()), (t_acct_ai, ()), (t_acct_en, ()), (t_acct_review, ()), (t_dash_en, ()), (t_auth_headers, ()), (t_payroll_auto, ()), (t_warranty_template, ()), (t_hr3d_toolbar, ()), (t_print_titles, ()), (t_dash_accountant, ()), (t_quote_status, ()), (t_tickets, ()), (t_sliding_ids, ()), (t_view_version, ()), (t_shower_wall, ()), (t_camera_quad, ()), (t_house3d, ()), (t_room3d_scenes, ()), (t_guillotine, ()), (t_real3d, ()), (t_real3d_pergola, ()), (t_pergola_posts, ()), (t_hr_sizes_steppers, ()), (t_survey, ()), (t_cutplan, ()), (t_install_checklist, ()), (t_techcat, ()), (t_catalog_manage, ()), (t_techcat_video_edit, ()), (t_back_button, ()), (t_design_new_item_confirm, ()), (t_mobile_delete_item, ()), (t_refresh_restore, ()), (t_items_sync, ()), (t_dash_items_mgr, ()), (t_activity_log, ()), (t_proc_products, ()), (t_collections, ()), (t_acct_statement_wa, ()), (t_acct_syp_invoice, ()), (t_owner_stale_session, ()), (t_dash_seed_load, ()), (t_users_columns, ()), (t_save_speed, ()), (t_fast_save, ()), (t_fast_save_real_pdf, ()), (t_wa_quote_draft, ()), (t_wa_pdf, ()), (t_price_sync, ()), (t_sufiya_site, (tmp,))]:
+                         (t_share_pdf, ()), (t_share_pick, ()), (t_cad_import, ()), (t_quotes_server, ()), (t_company, ()), (t_fx_bar, ()), (t_acct_ai, ()), (t_acct_en, ()), (t_acct_review, ()), (t_dash_en, ()), (t_auth_headers, ()), (t_payroll_auto, ()), (t_warranty_template, ()), (t_hr3d_toolbar, ()), (t_print_titles, ()), (t_dash_accountant, ()), (t_quote_status, ()), (t_tickets, ()), (t_sliding_ids, ()), (t_view_version, ()), (t_shower_wall, ()), (t_camera_quad, ()), (t_house3d, ()), (t_room3d_scenes, ()), (t_room_open_seg, ()), (t_guillotine, ()), (t_real3d, ()), (t_real3d_pergola, ()), (t_pergola_posts, ()), (t_hr_sizes_steppers, ()), (t_survey, ()), (t_cutplan, ()), (t_install_checklist, ()), (t_techcat, ()), (t_catalog_manage, ()), (t_techcat_video_edit, ()), (t_back_button, ()), (t_design_new_item_confirm, ()), (t_mobile_delete_item, ()), (t_refresh_restore, ()), (t_items_sync, ()), (t_dash_items_mgr, ()), (t_activity_log, ()), (t_proc_products, ()), (t_collections, ()), (t_acct_statement_wa, ()), (t_acct_syp_invoice, ()), (t_owner_stale_session, ()), (t_dash_seed_load, ()), (t_users_columns, ()), (t_save_speed, ()), (t_fast_save, ()), (t_fast_save_real_pdf, ()), (t_wa_quote_draft, ()), (t_wa_pdf, ()), (t_price_sync, ()), (t_sufiya_site, (tmp,))]:
             if only and fn.__name__ not in only: continue
             await fn(p, b, port, *args)
         await b.close()
