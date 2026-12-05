@@ -374,9 +374,6 @@ async def t_room_open_seg(p, b, port):
             if st: break
         await pg.evaluate("closeRoom3D()"); await pg.wait_for_timeout(200)
         return st
-    if os.environ.get('GY_SHOT'):
-        await pg.screenshot(path='/tmp/gy/room_full.png', full_page=True)
-        print('DBG', await pg.evaluate("[getComputedStyle(document.getElementById('roomBlock')).display, document.getElementById('roomSidesList').getBoundingClientRect().toJSON(), document.querySelectorAll('#roomSidesList button').length]"))
     st0 = await stats()
     # زر «⬜ جزء مفتوح» عالضلع 1 (الـprompt بيجاوب 1200)
     await pg.click('#roomSidesList [data-open-side]'); await pg.wait_for_timeout(300)
@@ -657,6 +654,22 @@ async def t_guillotine(p, b, port):
     await pg.evaluate("addItem('guillotine')"); await pg.wait_for_timeout(200)
     nw = await pg.evaluate("(function(){ var i = WD.__t.items().slice(-1)[0]; return [i.shapeType, i.width, i.height, i.giyPanels]; })()")
     check(nw == ['guillotine', 3000, 2500, 3], 'زر «+ غيوتن» بيضيف بند 3000×2500 بـ3 درف ' + str(nw))
+    # 2026-12-05: أقسام - 6500 بـ3 أقسام، كل قسم سيستم لحالو
+    await pg.evaluate("(function(){ var i = WD.__t.items().slice(-1)[0]; WD.__t.sel(i.id); })()"); await pg.wait_for_timeout(200)
+    await pg.evaluate("(function(){ var e = document.getElementById('inWidth'); e.value = '6500'; onDimsChange(); })()"); await pg.wait_for_timeout(200)
+    await pg.fill('#inGiyMods', '3'); await pg.dispatch_event('#inGiyMods', 'change'); await pg.wait_for_timeout(300)
+    sm = await pg.inner_text('#giySummary')
+    await pg.fill('#inGiyModW', '2000, 2500'); await pg.dispatch_event('#inGiyModW', 'change'); await pg.wait_for_timeout(300)
+    md = await pg.evaluate("(function(){ var i = WD.__t.items().slice(-1)[0]; var c = MzGiyotin.calc(i); return [c.mods, c.acc.find(a => a.k === 'a1').qty, c.glasses.map(g => [g.w, g.qty]), (document.querySelector('#gallery') || document.body).querySelectorAll('[data-giy-mod]').length, MzGiyotin.cutSheetHTML(i).indexOf('3 أقسام') >= 0]; })()")
+    check('3 أقسام' in sm and md[0] == [2000, 2500, 2000] and md[1] == 3 and md[2] == [[2000, 6], [2500, 3]] and md[3] >= 3 and md[4], 'أقسام: 6500 = 2000+2500+2000، 3 مواتير، زجاج كل قسم، الرسمة وورقة القص ' + str([sm, md]))
+    await pg.evaluate("window.__gy = mzGiyOpen3D()"); await pg.wait_for_timeout(800)
+    m3 = await pg.evaluate("[window.__gy.model.panels.length, new Set(window.__gy.model.panels.map(p => p.mi)).size]")
+    if os.environ.get('GY_SHOT'):
+        await pg.click('#mzGiyViewer [data-a="open"]'); await pg.wait_for_timeout(2000); await pg.screenshot(path='/tmp/gy/mods3d.png')
+        await pg.evaluate("(function(){ var w = document.createElement('div'); w.id='svgshot'; w.style.cssText='position:fixed;inset:0;z-index:999999;background:#fff;width:700px'; w.innerHTML = MzGiyotin.svg(WD.__t.items().slice(-1)[0]); document.body.appendChild(w); })()")
+        await (await pg.query_selector('#svgshot')).screenshot(path='/tmp/gy/mods2d.png'); await pg.evaluate("document.getElementById('svgshot').remove()")
+    await pg.click('#mzGiyViewer [data-a="x"]'); await pg.wait_for_timeout(200)
+    check(m3 == [9, 3], 'الثري دي: 3 أقسام × 3 درف ' + str(m3))
     nm = await pg.evaluate("[guessShapeTypeFromName('جدار ودرابزين متحرك'), guessShapeTypeFromName('درابزين متحرك زجاج'), guessShapeTypeFromName('Movable Glass Wall'), document.body.innerText.indexOf('جدار ودرابزين متحرك') >= 0 ? 'جدار ودرابزين متحرك' : '', document.getElementById('btnGuillotine').textContent]")
     check(nm[:3] == ['guillotine'] * 3 and nm[3] == 'جدار ودرابزين متحرك' and 'جدار ودرابزين متحرك' in nm[4], 'الاسم الجديد «جدار ودرابزين متحرك» بالأزرار وبيتعرّف من اسم البند ' + str(nm))
     check(not errs, 'بلا أخطاء ' + str(errs[:3]))

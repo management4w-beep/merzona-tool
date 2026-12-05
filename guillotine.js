@@ -88,7 +88,37 @@
   function defaultDed() { try { return JSON.parse(localStorage.getItem(DED_KEY) || '{}') || {}; } catch (e) { return {}; } }
   function dedOf(it) { return Object.assign({}, defaultDed(), (it && it.giyDed) || {}); }
   // الحساب: كل سطر طول = الأساس − التخصيم، والكمية = المحسوبة أو اليدوية
+  // 2026-12-05 (حمدي: "عندي مثلا 6.5 متر فبدي اقسمهم ل 3 اقسام كل قسم فيه سيستم"): أقسام بالعرض، كل قسم نظام كامل
+  // لحالو (صندوق موتور، حلق، درف، موتور...). it.giyMods = العدد، it.giyModW = عروض يدوية (مم) اختيارية - الباقي بيتقسم بالتساوي.
+  function modsOf(it) {
+    const W = Math.max(300, +it.width || 3000), m = Math.max(1, Math.min(8, Math.round(+it.giyMods || 1)));
+    if (m === 1) return [W];
+    const man = Array.isArray(it.giyModW) ? it.giyModW.slice(0, m).map((x) => +x || 0) : [];
+    while (man.length < m) man.push(0);
+    const fixed = man.filter((x) => x > 0), free = man.filter((x) => !(x > 0)).length;
+    const restEach = free ? (W - fixed.reduce((a, b) => a + b, 0)) / free : 0;
+    if (free && restEach < 300) return Array.from({ length: m }, () => r0(W / m)); // العروض اليدوية ما بتزبط → بالتساوي
+    const out = man.map((x) => (x > 0 ? r0(x) : r0(restEach)));
+    const diff = W - out.reduce((a, b) => a + b, 0); out[out.length - 1] += diff; // التقريب عآخر قسم
+    return out;
+  }
   function calc(it) {
+    const ws = modsOf(it);
+    const groups = []; ws.forEach((w) => { const g = groups.find((x) => x.w === w); if (g) g.cnt++; else groups.push({ w, cnt: 1 }); });
+    const parts = groups.map((g) => Object.assign(calcOne(Object.assign({}, it, { width: g.w })), { cnt: g.cnt }));
+    const W = Math.max(300, +it.width || 3000);
+    if (ws.length === 1) return Object.assign(parts[0], { W, mods: ws, glasses: [parts[0].glass] });
+    const cut = []; parts.forEach((pp) => pp.cut.forEach((r) => {
+      const qty = r.qty * pp.cnt, ex = cut.find((x) => x.code === r.code && x.len === r.len && x.k === r.k);
+      if (ex) { ex.qty += qty; ex.totM = +(ex.len * ex.qty / 1000).toFixed(2); ex.kg = +(ex.len * ex.qty / 1000 * PROFILES[ex.code].kg).toFixed(2); }
+      else cut.push(Object.assign({}, r, { qty, totM: +(r.len * qty / 1000).toFixed(2), kg: +(r.len * qty / 1000 * PROFILES[r.code].kg).toFixed(2), where: r.where + (groups.length > 1 && r.base === 'W' ? ' (قسم ' + r.len + ')' : '') }));
+    }));
+    const glasses = parts.map((pp) => Object.assign({}, pp.glass, { qty: pp.glass.qty * pp.cnt, m2: +(pp.glass.m2 * pp.cnt).toFixed(2) }));
+    const acc = parts[0].acc.map((a) => { const q = parts.reduce((sum, pp) => sum + (pp.acc.find((x) => x.k === a.k).qty * pp.cnt), 0); return Object.assign({}, a, { qty: a.u === 'متر' ? +q.toFixed(2) : q }); });
+    const kg = +cut.reduce((t, c) => t + c.kg, 0).toFixed(2);
+    return Object.assign({}, parts[0], { W, mods: ws, cut, glasses, glass: glasses[0], acc, kg, allZero: parts.every((pp) => pp.allZero) });
+  }
+  function calcOne(it) {
     const W = Math.max(300, +it.width || 3000), H = Math.max(300, +it.height || 2500), n = panelsOf(it), D = dedOf(it);
     const P = H / n;
     const baseOf = (b) => (b === 'W' ? W : b === 'H' ? H : P);
@@ -108,14 +138,17 @@
   /* ---------- الرسمة 2D (المصمم والطباعة) ---------- */
   function svg(it, opts) {
     opts = opts || {};
-    const c = calc(it), W = c.W, H = c.H, n = c.n;
-    const VW = 600, k = Math.min((VW - 80) / W, 520 / H), w = W * k, h = H * k, X = 40, Y = 30;
+    const c = calc(it), W = c.W, H = c.H, n = c.n, ws = c.mods;
+    const VW = 600, k = Math.min((VW - 80) / W, 520 / H), h = H * k, Y = 30;
+    let s = `<svg viewBox="0 0 ${VW} ${h + 100}" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;display:block;font-family:Tahoma,Arial">`;
+    s += `<rect x="0" y="0" width="${VW}" height="${h + 100}" fill="#fff" rx="6"/>`;
+    let X = 40; const X0 = 40, wAll = W * k;
+    ws.forEach((mw, mi) => {
+    const w = mw * k, gl = (c.glasses.find((g) => g.w === r0(mw - (c.glass.dw || 0))) || c.glass);
     const side = 90 * k, box = 152 * k, sill = 22 * k;
     const ih = h - box - sill, ph = ih / n;
-    let s = `<svg viewBox="0 0 ${VW} ${h + 90}" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;display:block;font-family:Tahoma,Arial">`;
-    s += `<rect x="0" y="0" width="${VW}" height="${h + 90}" fill="#fff" rx="6"/>`;
     s += `<rect x="${X}" y="${Y}" width="${w}" height="${h}" fill="#e5e7eb" stroke="#111" stroke-width="1.6"/>`;
-    s += `<rect x="${X}" y="${Y}" width="${w}" height="${box}" fill="#9ca3af" stroke="#111"/><text x="${X + w / 2}" y="${Y + box / 2 + 4}" font-size="11" text-anchor="middle" fill="#111">صندوق الموتور 6014/6015/6016</text>`;
+    s += `<rect x="${X}" y="${Y}" width="${w}" height="${box}" fill="#9ca3af" stroke="#111"/><text x="${X + w / 2}" y="${Y + box / 2 + 4}" font-size="${ws.length > 2 ? 9 : 11}" text-anchor="middle" fill="#111">${ws.length > 1 ? 'قسم ' + (mi + 1) + ' - ' : ''}صندوق الموتور${ws.length > 2 ? '' : ' 6014/6015/6016'}</text>`;
     s += `<rect x="${X}" y="${Y + h - sill}" width="${w}" height="${sill}" fill="#6b7280" stroke="#111"/>`;
     s += `<rect x="${X}" y="${Y}" width="${side}" height="${h}" fill="#9ca3af" stroke="#111"/><rect x="${X + w - side}" y="${Y}" width="${side}" height="${h}" fill="#9ca3af" stroke="#111"/>`;
     for (let i = 0; i < n; i++) {
@@ -123,13 +156,17 @@
       const fixed = i === 0;
       s += `<rect x="${X + side}" y="${py}" width="${w - 2 * side}" height="${ph}" fill="${fixed ? '#cfe8f3' : '#dbeafe'}" stroke="#1f2937" stroke-width="1.2"/>`;
       s += `<rect x="${X + side + 5}" y="${py + 5}" width="${Math.max(1, w - 2 * side - 10)}" height="${Math.max(1, ph - 10)}" fill="none" stroke="#60a5fa" stroke-width="0.8"/>`;
-      s += `<text x="${X + w / 2}" y="${py + ph / 2 + 4}" font-size="11" text-anchor="middle" fill="#1e3a8a">${fixed ? 'ثابتة (قلّابة للتنظيف)' : 'متحركة ' + i} ${c.glass.w}×${c.glass.h}</text>`;
+      s += `<text x="${X + w / 2}" y="${py + ph / 2 + 4}" font-size="${ws.length > 2 ? 8 : 11}" text-anchor="middle" fill="#1e3a8a">${fixed ? (ws.length > 2 ? 'ثابتة قلّابة' : 'ثابتة (قلّابة للتنظيف)') : 'متحركة ' + i} ${gl.w}×${gl.h}</text>`;
       if (!fixed) s += `<path d="M${X + w - side - 16} ${py + ph / 2 + 10} l6 -14 l6 14" fill="none" stroke="#1e3a8a" stroke-width="1.2"/>`;
     }
-    const dimY = Y + h + 22;
+    if (ws.length > 1) s += `<text x="${X + w / 2}" y="${Y + h + 14}" font-size="11" text-anchor="middle" fill="#0a5f93" font-weight="700" data-giy-mod="${mi}">${mw}</text>`;
+    X += w;
+    });
+    X = X0; const w = wAll;
+    const dimY = Y + h + (ws.length > 1 ? 30 : 22);
     s += `<line x1="${X}" y1="${dimY}" x2="${X + w}" y2="${dimY}" stroke="#111"/><text x="${X + w / 2}" y="${dimY + 15}" font-size="13" text-anchor="middle" font-weight="700">${W}</text>`;
     s += `<line x1="${X + w + 18}" y1="${Y}" x2="${X + w + 18}" y2="${Y + h}" stroke="#111"/><text x="${X + w + 24}" y="${Y + h / 2}" font-size="13" font-weight="700" transform="rotate(90 ${X + w + 24} ${Y + h / 2})" text-anchor="middle">${H}</text>`;
-    s += `<text x="${X}" y="${dimY + 34}" font-size="11" fill="#374151">جدار ودرابزين متحرك - ${n} درف (${n - 1} متحركة + 1 ثابتة قلّابة) · الزجاج ${c.glass.w}×${c.glass.h} ×${n}${c.allZero ? ' · التخصيمات صفر (مبدئي)' : ''}</text>`;
+    s += `<text x="${VW / 2}" y="${dimY + 34}" font-size="11" fill="#374151" text-anchor="middle">جدار ودرابزين متحرك${ws.length > 1 ? ' - ' + ws.length + ' أقسام' : ''} - ${n} درف (${n - 1} متحركة + 1 ثابتة قلّابة) · الزجاج ${c.glass.w}×${c.glass.h} ×${n}${c.allZero ? ' · التخصيمات صفر (مبدئي)' : ''}</text>`;
     return s + '</svg>';
   }
 
@@ -146,10 +183,10 @@ table{width:100%;border-collapse:collapse} td,th{border:1px solid #9ca3af;paddin
 @media print{button{display:none} @page{size:A4;margin:10mm}}</style></head><body>
 <button onclick="print()" style="float:left;padding:8px 14px;font-size:14px">🖨️ طباعة</button>
 <h1>🪟 ورقة القص - جدار ودرابزين متحرك ${esc(it.label || '')}</h1>
-<div>المقاس: <b>${c.W} عرض × ${c.H} طول</b> مم · عدد الدرف: <b>${c.n}</b> (${c.n - 1} متحركة + 1 ثابتة قلّابة) · طول الدرفة الاسمي: ${c.P} مم · وزن الألمنيوم التقريبي: <b>${c.kg} كغ</b></div>
+<div>المقاس: <b>${c.W} عرض × ${c.H} طول</b> مم${c.mods.length > 1 ? ` · <b>${c.mods.length} أقسام</b> (${c.mods.join(' + ')}) - كل قسم نظام كامل لحالو` : ''} · عدد الدرف: <b>${c.n}</b> (${c.n - 1} متحركة + 1 ثابتة قلّابة) · طول الدرفة الاسمي: ${c.P} مم · وزن الألمنيوم التقريبي: <b>${c.kg} كغ</b></div>
 ${c.allZero ? '<div class="warn">⚠️ التخصيمات كلها صفر (مبدئياً) - المقاسات اسمية من العرض والطول. عدّل جدول التخصيمات قبل القص الفعلي.</div>' : ''}
 <div class="warn">الكميات محسوبة من مقاطع كتالوج المورّد (D01-D06) - راجعها مع أول تصنيع.</div>
-<div class="grid"><div>${svg(it)}</div><div><h2>الزجاج</h2><table><tr><th>العرض</th><th>الطول</th><th>العدد</th><th>م²</th></tr><tr><td class="n"><b>${c.glass.w}</b></td><td class="n"><b>${c.glass.h}</b></td><td class="n">${c.glass.qty}</td><td class="n">${c.glass.m2}</td></tr></table>
+<div class="grid"><div>${svg(it)}</div><div><h2>الزجاج</h2><table><tr><th>العرض</th><th>الطول</th><th>العدد</th><th>م²</th></tr>${c.glasses.map((g) => `<tr><td class="n"><b>${g.w}</b></td><td class="n"><b>${g.h}</b></td><td class="n">${g.qty}</td><td class="n">${g.m2}</td></tr>`).join('')}</table>
 <h2>مراحل التصنيع والتركيب</h2><ol style="padding-inline-start:18px;margin:0">${steps}</ol></div></div>
 <h2>البروفيلات - القص</h2><table><tr><th>الكود</th><th>البروفيل</th><th>الحساب</th><th>طول القص مم</th><th>العدد</th><th>مجموع م</th><th>كغ</th><th>المكان</th><th>مرحلة</th><th>✓</th></tr>${rows}</table>
 <h2>الإكسسوارات</h2><table><tr><th>القطعة</th><th>الكمية</th><th>مرحلة</th><th>✓</th></tr>${acc}</table>
@@ -184,7 +221,18 @@ ${row('gw', '', 'عرض الزجاج', 'العرض', null)}${row('gh', '', 'طو
 
   /* ---------- الثري دي: فتح/سكر، تنظيف، تفكيك، تركيب مرحلة مرحلة ---------- */
   function buildModel(THREE, it) {
-    const c = calc(it), W = c.W / 1000, H = c.H / 1000, n = c.n;
+    const ws = modsOf(it); let x0 = -ws.reduce((a, b) => a + b, 0) / 2000;
+    let out = null;
+    ws.forEach((mw, mi) => {
+      const m = buildModule(THREE, Object.assign({}, it, { width: mw }), mi);
+      m.root.position.x = x0 + mw / 2000; x0 += mw / 1000;
+      if (!out) { out = { root: new THREE.Group(), parts: [], panels: [], dims: Object.assign({}, m.dims, { W: ws.reduce((a, b) => a + b, 0) / 1000, mods: ws.length }) }; }
+      out.root.add(m.root); out.parts.push(...m.parts); out.panels.push(...m.panels);
+    });
+    return out;
+  }
+  function buildModule(THREE, it, mi) {
+    const c = calcOne(it), W = c.W / 1000, H = c.H / 1000, n = c.n;
     const side = 0.09, depth = 0.128, box = 0.152, boxD = 0.15, sill = 0.022;
     const alu = new THREE.MeshStandardMaterial({ color: 0x3b3f44, metalness: 0.5, roughness: 0.42 });
     const alu2 = new THREE.MeshStandardMaterial({ color: 0x55595e, metalness: 0.5, roughness: 0.4 });
@@ -217,7 +265,7 @@ ${row('gw', '', 'عرض الزجاج', 'العرض', null)}${row('gh', '', 'طو
       add(B(fw, ph, 0.04), alu, -innerW / 2 + fw / 2, ph / 2, 0, st, ex(-0.25, 0, 0), g);
       add(B(fw, ph, 0.04), alu, innerW / 2 - fw / 2, ph / 2, 0, st, ex(0.25, 0, 0), g);
       const gl = add(B(innerW - 2 * fw, ph - top - bot, 0.02), glassM, 0, bot + (ph - top - bot) / 2, 0, st, ex(0, 0, -0.15), g); gl.mesh.castShadow = false;
-      panels.push({ g, y0, z, i });
+      panels.push({ g, y0, z, i, mi });
     }
     return { root, parts, panels, dims: { W, H, ph, sill, n } };
   }
@@ -292,5 +340,5 @@ ${row('gw', '', 'عرض الزجاج', 'العرض', null)}${row('gh', '', 'طو
     return api;
   }
 
-  root.MzGiyotin = { PROFILES, CUT_ROWS, ACC, STEPS, calc, svg, cutSheetHTML, printCutSheet, openDedEditor, openViewer, panelsOf, DED_KEY };
+  root.MzGiyotin = { modsOf, calcOne, PROFILES, CUT_ROWS, ACC, STEPS, calc, svg, cutSheetHTML, printCutSheet, openDedEditor, openViewer, panelsOf, DED_KEY };
 })(typeof window !== 'undefined' ? window : globalThis);

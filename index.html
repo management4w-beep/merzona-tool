@@ -15,7 +15,7 @@
   try{ var io = indexedDB.open.bind(indexedDB); indexedDB.open = function(){ throw new Error('view-only'); }; }catch(e){}
 })();
 </script>
-<script src="company.js?v=2026-11-13.1"></script><script src="guillotine.js?v=2026-12-05.2"></script><!-- 🪟 غيوتن (شباك المقصلة) --><!-- 🏢 إعدادات الشركة (اسم، لوغو، عنوان، بنك...) -->
+<script src="company.js?v=2026-11-13.1"></script><script src="guillotine.js?v=2026-12-05.3"></script><!-- 🪟 غيوتن (شباك المقصلة) --><!-- 🏢 إعدادات الشركة (اسم، لوغو، عنوان، بنك...) -->
 <!-- ===== MERZONA ACCESS GATE - START (لا تحذف هاد القسم إلا إذا بديت تستخدم حماية أقوى متل Cloudflare Access) ===== -->
 <style id="mz-gate-style">body{display:none!important;}</style>
 <script id="mz-error-reporter">
@@ -10075,6 +10075,10 @@ window.wdApplyBack = function(results){
         <div style="margin-top:10px; display:none;" id="guillotineBlock">
           <label>عدد الدرف (الثابتة التحتانية القلّابة + المتحركة)</label>
           <select id="inGiyPanels" onchange="onGiyPanelsChange(this.value)"><option value="2">2 (1 متحركة + ثابتة)</option><option value="3">3 (2 متحركة + ثابتة)</option><option value="4">4 (3 متحركة + ثابتة)</option></select>
+          <div style="display:flex;gap:6px;margin-top:6px;">
+            <div style="flex:0 0 90px;"><label>عدد الأقسام</label><input type="number" id="inGiyMods" min="1" max="8" step="1" value="1" onchange="onGiyModsChange(this.value)" title="كل قسم سيستم كامل لحالو (موتور، صندوق، حلق، درف)"></div>
+            <div style="flex:1;"><label>عروض الأقسام (مم) <span class="wd-ar">فاضي = بالتساوي</span></label><input type="text" id="inGiyModW" inputmode="numeric" placeholder="مثلاً 2000, 2500, 2000" onchange="onGiyModWChange(this.value)"></div>
+          </div>
           <div id="giySummary" style="font-size:12px;color:var(--wd-muted,#64748b);margin-top:4px;"></div>
           <div class="add-row" style="margin-top:8px;flex-wrap:wrap;gap:6px;">
             <button type="button" class="small" style="flex:1;" onclick="mzGiyOpen3D()">🧊 ثري دي (فتح/سكر/تنظيف/تفكيك/تركيب)</button>
@@ -13506,7 +13510,9 @@ function loadSelectedIntoControls(){
 
   // 🆕 2026-11-09: بيرغولا / مظلة - لوحة مستقلة (طول، عمق، ارتفاع، أعمدة، تيوبات، سقف)
   { const gy = isGuillotine(it); const gb = document.getElementById('guillotineBlock'); if(gb) gb.style.display = gy ? 'block' : 'none';
-    if(gy){ const sp = document.getElementById('inGiyPanels'); if(sp) sp.value = String(it.giyPanels || 3); mzGiyRenderSummary(it);
+    if(gy){ const sp = document.getElementById('inGiyPanels'); if(sp) sp.value = String(it.giyPanels || 3);
+      { const mm = document.getElementById('inGiyMods'); if(mm) mm.value = String(it.giyMods || 1); const mw = document.getElementById('inGiyModW'); if(mw){ mw.value = Array.isArray(it.giyModW) ? it.giyModW.filter(x => x > 0).join(', ') : ''; mw.disabled = !((it.giyMods || 1) > 1); } }
+      mzGiyRenderSummary(it);
       ['hingeThicknessBlock','slidingThicknessBlock','slidingDoorLeafBlock'].forEach(function(id){ var e = document.getElementById(id); if(e) e.style.display = 'none'; });
       { const ia = document.getElementById('inArch'); const cr = ia && ia.closest('.check-row'); if(cr) cr.style.display = 'none'; } } }
   const pg = isPergola(it);
@@ -23262,7 +23268,17 @@ function isPergola(it){ return !!it && it.shapeType === 'pergola'; }
 function isGuillotine(it){ return !!it && it.shapeType === 'guillotine'; } // 🪟 2026-12-05 غيوتن
 window.isGuillotine = isGuillotine;
 function mzGiyRenderSummary(it){ const el = document.getElementById('giySummary'); if(!el || !window.MzGiyotin) return; const c = MzGiyotin.calc(it);
-  el.textContent = 'الزجاج ' + c.glass.w + '×' + c.glass.h + ' ×' + c.n + ' · ألمنيوم ≈ ' + c.kg + ' كغ' + (c.allZero ? ' · التخصيمات صفر (مبدئي)' : ''); }
+  el.textContent = (c.mods.length > 1 ? c.mods.length + ' أقسام (' + c.mods.join(' + ') + ') · ' : '') + 'الزجاج ' + c.glasses.map(g => g.w + '×' + g.h + ' ×' + g.qty).join(' + ') + ' · ألمنيوم ≈ ' + c.kg + ' كغ' + (c.allZero ? ' · التخصيمات صفر (مبدئي)' : ''); }
+// 2026-12-05 (حمدي: "6.5 متر بدي اقسمهم ل 3 اقسام كل قسم فيه سيستم")
+function onGiyModsChange(v){ const it = getSelected(); if(!it || !isGuillotine(it)) return; pushHistory(true); it.giyMods = Math.max(1, Math.min(8, parseInt(v, 10) || 1)); if(Array.isArray(it.giyModW)) it.giyModW = it.giyModW.slice(0, it.giyMods); loadSelectedIntoControls(); renderGallery(); }
+function onGiyModWChange(v){ const it = getSelected(); if(!it || !isGuillotine(it)) return; pushHistory(true);
+  const arr = String(v || '').split(/[,،\s+]+/).map(x => parseInt(x, 10)).filter(x => x > 0);
+  const m = it.giyMods || 1;
+  if(arr.length && arr.reduce((a, b) => a + b, 0) > (+it.width || 0)){ alert('مجموع العروض (' + arr.reduce((a, b) => a + b, 0) + ') أكبر من العرض الكلي (' + it.width + ')'); }
+  it.giyModW = arr.length ? arr.slice(0, m) : null;
+  if(arr.length === m && arr.reduce((a, b) => a + b, 0) !== +it.width){ alert('مجموع العروض (' + arr.reduce((a, b) => a + b, 0) + ') لازم يساوي العرض الكلي (' + it.width + ') - آخر قسم رح يتعدّل ليطابق'); }
+  loadSelectedIntoControls(); renderGallery(); }
+window.onGiyModsChange = onGiyModsChange; window.onGiyModWChange = onGiyModWChange;
 function onGiyPanelsChange(v){ const it = getSelected(); if(!it || !isGuillotine(it)) return; pushHistory(true); it.giyPanels = Math.max(2, Math.min(4, parseInt(v, 10) || 3)); mzGiyRenderSummary(it); renderGallery(); }
 function mzGiyOpen3D(){ const it = getSelected(); if(!it || !isGuillotine(it) || !window.MzGiyotin) return; return MzGiyotin.openViewer(it, { onChange: () => { try{ pushHistory(true); }catch(e){} mzGiyRenderSummary(it); renderGallery(); } }); }
 function mzGiyCutSheet(){ const it = getSelected(); if(!it || !isGuillotine(it) || !window.MzGiyotin) return; return MzGiyotin.printCutSheet(it); }
@@ -23662,7 +23678,7 @@ function mzFixMisguessedHandrail(it, rd){
 }
 
 // حقول إضافية (هاندريل / شاور / فورست / مراوح) كانت ما تنحفظ مع التصميم فترجع للقيم الافتراضية بعد إعادة البناء
-const SAVED_EXTRA_KEYS = ['giyPanels','giyDed','ceilingRow','ceilingRowUid','planForItemId','showerMount','showerClampFloor','showerClampWall','hrDimMode','hrFlatBackup','hrFlatSegs','hrPlan','hrGlassHeight','hrKind','hrMount','hrPanelCount','hrPanelWidth','hrSegments','hrStandoffPairs','hrTotalLength','showerLeftPanel','showerRightPanel','showerLeftWidth','showerRightWidth','showerTotalMode','showerGlassMm','showerWallL','showerWallR','showerWallGap','frostPattern','frostTopClearH','frostBottomClearH','exhaustFans','pgHeight','pgMount','pgPostsPerRow','pgPost','pgBeam','pgSlat','pgSlatGap','pgRoof','pgMaterial','pgPostStyle','pgDblGap','pgCornerF','pgCornerS','pgInfill','pgInfillGap','pgInfillCount','pgInfillDir','pgPostCustom','r3dColor','r3dGlass','r3dBg'];
+const SAVED_EXTRA_KEYS = ['giyPanels','giyDed','giyMods','giyModW','ceilingRow','ceilingRowUid','planForItemId','showerMount','showerClampFloor','showerClampWall','hrDimMode','hrFlatBackup','hrFlatSegs','hrPlan','hrGlassHeight','hrKind','hrMount','hrPanelCount','hrPanelWidth','hrSegments','hrStandoffPairs','hrTotalLength','showerLeftPanel','showerRightPanel','showerLeftWidth','showerRightWidth','showerTotalMode','showerGlassMm','showerWallL','showerWallR','showerWallGap','frostPattern','frostTopClearH','frostBottomClearH','exhaustFans','pgHeight','pgMount','pgPostsPerRow','pgPost','pgBeam','pgSlat','pgSlatGap','pgRoof','pgMaterial','pgPostStyle','pgDblGap','pgCornerF','pgCornerS','pgInfill','pgInfillGap','pgInfillCount','pgInfillDir','pgPostCustom','r3dColor','r3dGlass','r3dBg'];
 function buildItemFromSavedDesign(design, uid, label){
   const _it = {
     id: nextId++,
