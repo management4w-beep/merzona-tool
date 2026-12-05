@@ -328,6 +328,38 @@ async def t_room3d_scenes(p, b, port):
     print('   gable:', gs)
     check(gs and gs['meshes'] > 20 and gs['bays'] >= 1 and gs['maxY'] > 2.5, 'مشهد الجملون فوق الغرفة المربوطة ' + str(gs))
     await pg.evaluate("closeGableRoof3D()")
+    # 🏢 الطوابق: غرفة تانية فوق الأولى (من القائمة) ← البناية كلها بالمشهد، والجملون فوق آخر طابق
+    await pg.evaluate("(id) => { const g = WD.__t.items().filter(i => i.shapeType === 'gableRoof').slice(-1)[0]; g.gableLinkedRoomId = null; }", rid)
+    await pg.evaluate("addItem('room')"); await pg.wait_for_timeout(300)
+    rid2 = await pg.evaluate("WD.__t.items().filter(i => i.shapeType === 'room').slice(-1)[0].id")
+    await pg.evaluate("(id) => WD.__t.sel(id)", rid2); await pg.wait_for_timeout(300)
+    opts = await pg.evaluate("Array.from(document.querySelectorAll('#inRoomAbove option')).map(o => o.value)")
+    await pg.select_option('#inRoomAbove', str(rid)); await pg.wait_for_timeout(300)
+    fl = await pg.evaluate("(a) => { const its = WD.__t.items(); const r1 = its.find(i => i.id === a[0]), r2 = its.find(i => i.id === a[1]); return [r1.buildingId && r1.buildingId === r2.buildingId, r1.floorLevel, r2.floorLevel, document.getElementById('roomFloorInfo').textContent]; }", [rid, rid2])
+    check(str(rid) in opts and fl[0] and fl[1] == 1 and fl[2] == 2 and 'طوابق' in fl[3], 'الغرفة التانية صارت طابق 2 فوق الأولى ' + str(fl))
+    await pg.evaluate("(id) => openRoom3DForItem(WD.__t.items().find(i => i.id === id))", rid)
+    st2 = None
+    for _ in range(30):
+        await pg.wait_for_timeout(200); st2 = await pg.evaluate("window.__mz3dStats && window.__mz3dStats('room')")
+        if st2: break
+    print('   building:', st2)
+    check(st2 and st2['meshes'] >= 2 * out['sandwich']['meshes'] - 2 and st2['maxY'] > 5.0, 'البناية (طابقين) بالمشهد: ارتفاعها فوق 5م ' + str(st2))
+    await pg.evaluate("closeRoom3D()"); await pg.wait_for_timeout(200)
+    # جملون مربوط بالطابق الأرضي ← بيركب فوق الطابق التاني، وفتح ثري دي الغرفة بيفتح المشهد الكامل
+    await pg.evaluate("(id) => { const g = WD.__t.items().filter(i => i.shapeType === 'gableRoof').slice(-1)[0]; g.gableLinkedRoomId = id; }", rid)
+    await pg.evaluate("(id) => openRoom3DForItem(WD.__t.items().find(i => i.id === id))", rid2)
+    gs2 = None
+    for _ in range(30):
+        await pg.wait_for_timeout(200); gs2 = await pg.evaluate("window.__mz3dStats && window.__mz3dStats('gable')")
+        if gs2: break
+    print('   building+gable:', gs2)
+    check(gs2 and gs2['maxY'] > gs['maxY'] + 2.3 and gs2['bays'] >= 1 and await pg.evaluate("document.getElementById('gableRoof3DOverlay').style.display !== 'none' && document.getElementById('room3DOverlay').style.display === 'none'"), 'ثري دي الغرفة ← المشهد الكامل: البناية + الجملون فوق آخر طابق ' + str(gs2))
+    await pg.evaluate("closeGableRoof3D()")
+    # إلغاء الطابق
+    await pg.evaluate("(id) => WD.__t.sel(id)", rid2); await pg.wait_for_timeout(200)
+    await pg.select_option('#inRoomAbove', ''); await pg.wait_for_timeout(200)
+    fl2 = await pg.evaluate("(a) => { const its = WD.__t.items(); const r1 = its.find(i => i.id === a[0]), r2 = its.find(i => i.id === a[1]); return [r1.buildingId || null, r2.buildingId || null]; }", [rid, rid2])
+    check(fl2 == [None, None], 'رجّعتها أرضي ← كل غرفة لحالها ' + str(fl2))
     check(not errs, 'بلا أخطاء ' + str(errs[:3]))
     await ctx.close()
 
