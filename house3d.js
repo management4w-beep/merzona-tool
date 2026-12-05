@@ -39,7 +39,23 @@
     fold: { ar: 'فولدينغ',           w: 3.0, h: 2.2, sill: 0,   glaze: true },
     curt: { ar: 'واجهة زجاجية',      w: 4.0, h: 3.0, sill: 0,   glaze: true },
     rail: { ar: 'درابزين زجاج',      w: 3.0, h: 1.0, sill: 0,   glaze: true },
+    arail:{ ar: 'درابزين ألمنيوم',    w: 3.0, h: 1.0, sill: 0,   glaze: false },
+    mov:  { ar: 'جدار ودرابزين متحرك', w: 3.0, h: 2.5, sill: 0,   glaze: true }, // 2026-12-05: الغيوتن
   };
+  const isRail = (k) => k === 'rail' || k === 'arail';
+  // 2026-12-05 (حمدي: "بإضافة الفتحة مو مكتوب كل البنود تبعي"): بند من الكتالوج → نوع الفتحة من اسمو
+  function kindFromItem(it) {
+    const n = (String(it && it.en || '') + ' ' + String(it && it.ar || '')).toLowerCase();
+    if (/guillotine|giyotin|غيوتن|غيوتين|مقصلة|movable|درابزين\s*متحرك|جدار\s*متحرك/.test(n)) return 'mov';
+    if (/handrail|railing|balustrade|درابزين|هاندريل/.test(n)) return /glass|زجاج/.test(n) ? 'rail' : 'arail';
+    if (/curtain|واجهة|ستارة/.test(n)) return 'curt';
+    if (/fold|فولد/.test(n)) return 'fold';
+    if (/sliding\s*door|باب\s*سح/.test(n)) return 'sdoor';
+    if (/slid|سحاب|سحب|جرار/.test(n)) return 'sld';
+    if (/fixed|ثابت|skylight/.test(n)) return 'fix';
+    if (/door|باب/.test(n)) return 'door';
+    return 'cas';
+  }
   const T = 0.22; // سماكة الجدار
 
   const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -89,6 +105,8 @@
       case 'fold': return pick(/^folding door eu/);
       case 'curt': return pick(/^glass curtain wall$/);
       case 'rail': return pick(/^glass handrail for balcony/);
+      case 'arail': return pick(/handrail|railing/, /glass/);
+      case 'mov': { const f = (ITEMS || []).findIndex((it) => /guillotine|giyotin|movable|غيوتن|درابزين\s*متحرك|جدار\s*متحرك/i.test(String(it.en || '') + ' ' + String(it.ar || ''))); return f; }
       default: return pick(/^hinged window/);
     }
   }
@@ -100,14 +118,14 @@
     o.w = r2(clamp(+o.w || 0.3, 0.3, Math.max(0.3, L - 2 * T - 0.1)));
     o.h = r2(clamp(+o.h || 0.3, 0.3, H));
     o.sill = r2(clamp(+o.sill || 0, 0, Math.max(0, H - o.h)));
-    if (o.kind === 'rail') o.sill = 0;
+    if (isRail(o.kind) || o.kind === 'mov') o.sill = 0;
     const lo = T + o.w / 2 + 0.05, hi = L - T - o.w / 2 - 0.05;
     o.c = r2(clamp(+o.c || L / 2, lo, Math.max(lo, hi)));
     return o;
   }
   function overlaps(s, o) {
-    if (o.kind === 'rail') return false;
-    return s.open.some((p) => p !== o && p.kind !== 'rail' && p.wall === o.wall && p.floor === o.floor
+    if (isRail(o.kind)) return false;
+    return s.open.some((p) => p !== o && !isRail(p.kind) && p.wall === o.wall && p.floor === o.floor
       && Math.abs(p.c - o.c) < (p.w + o.w) / 2 - 0.001 && o.sill < p.sill + p.h - 0.001 && p.sill < o.sill + o.h - 0.001);
   }
   function glassArea(s) { return s.open.filter((o) => KINDS[o.kind].glaze).reduce((a, o) => a + o.w * o.h, 0) + (roofOf(s) !== 'sandwich' ? s.W * s.D : 0); }
@@ -124,7 +142,7 @@
       if (o.wall === 'back') return [X0 + w - a, Y0, X0 + w - b, Y0];
       if (o.wall === 'left') return [X0, Y0 + a, X0, Y0 + b];
       return [X0 + w, Y0 + h - a, X0 + w, Y0 + h - b]; }; // نفس اتجاه أضلاع المسقط بالمصمم: أمامية ← يمين ← خلفية ← يسار
-    const col = (o) => o.kind === 'rail' ? '#0ea5e9' : (o.kind === 'door' || o.kind === 'sdoor' || o.kind === 'fold') ? '#b45309' : '#0a5f93';
+    const col = (o) => isRail(o.kind) ? '#0ea5e9' : o.kind === 'mov' ? '#7c3aed' : (o.kind === 'door' || o.kind === 'sdoor' || o.kind === 'fold') ? '#b45309' : '#0a5f93';
     const ops = s.open.filter((o) => (o.floor || 1) === floor).map((o) => { const [x1, y1, x2, y2] = seg(o); const on = o.id === selId, bad = overlaps(s, o);
       return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${bad ? '#f59e0b' : col(o)}" stroke-width="${on ? 9 : 6}" stroke-linecap="butt" data-pick="${o.id}" style="cursor:pointer"/>`; }).join('');
     const lab = (t, x, y) => `<text x="${x}" y="${y}" font-size="11" text-anchor="middle" fill="#475569">${t}</text>`;
@@ -225,13 +243,13 @@ ${lab('الأمامية ' + s.W + 'م', X0 + w / 2, Y0 + h + 17)}${lab('الخل
 <div class="g2"><div><label>النوع</label><select data-o="kind">${Object.entries(KINDS).map(([k, v]) => `<option value="${k}"${o.kind === k ? ' selected' : ''}>${v.ar}</option>`).join('')}</select></div>
 <div><label>الواجهة</label><select data-o="wall">${Object.entries(WALLS).map(([k, v]) => `<option value="${k}"${o.wall === k ? ' selected' : ''}>${v}</option>`).join('')}</select></div>
 ${num('w', 'العرض (م)', o.w, 0.3, 40, 0.05).replace('data-f', 'data-o')}${num('h', 'الارتفاع (م)', o.h, 0.3, 8, 0.05).replace('data-f', 'data-o')}
-${o.kind === 'rail' ? '' : num('sill', 'ارتفاع الحافة (م)', o.sill, 0, 6, 0.05).replace('data-f', 'data-o')}${S.floors > 1 ? num('floor', 'الطابق', o.floor, 1, S.floors, 1).replace('data-f', 'data-o') : ''}</div>
+${(isRail(o.kind) || o.kind === 'mov') ? '' : num('sill', 'ارتفاع الحافة (م)', o.sill, 0, 6, 0.05).replace('data-f', 'data-o')}${S.floors > 1 ? num('floor', 'الطابق', o.floor, 1, S.floors, 1).replace('data-f', 'data-o') : ''}</div>
 <label>المكان على الواجهة: ${o.c} م من البداية</label><input type="range" data-o="c" min="0" max="${L}" step="0.05" value="${o.c}">
 <label>الصنف بعرض السعر</label><select data-o="item">${itemOptions(o.item)}</select>
 ${overlaps(S, o) ? '<div class="warn">⚠️ هالفتحة بتتداخل مع فتحة ثانية عالواجهة نفسها.</div>' : ''}
 <div style="display:flex;gap:6px;margin-top:8px"><button class="b" data-act="dup">نسخ</button><button class="b r" data-act="del">حذف</button></div></div>`;
       }
-      return `<div style="display:flex;gap:6px;align-items:end"><div style="flex:1"><label>إضافة فتحة</label><select id="hAddK">${Object.entries(KINDS).map(([k, v]) => `<option value="${k}">${v.ar}</option>`).join('')}</select></div><div style="flex:1"><label>على</label><select id="hAddW">${Object.entries(WALLS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></div><button class="b p" id="hAdd">＋</button></div>
+      return `<div style="display:flex;gap:6px;align-items:end"><div style="flex:1"><label>إضافة فتحة</label><select id="hAddK"><optgroup label="الأنواع">${Object.entries(KINDS).map(([k, v]) => `<option value="${k}">${v.ar}</option>`).join('')}</optgroup>${ITEMS.length ? `<optgroup label="بنودي (كل الكتالوج)">${ITEMS.map((it, i) => `<option value="i:${i}">${esc(it.ar || it.en)}</option>`).join('')}</optgroup>` : ''}</select></div><div style="flex:1"><label>على</label><select id="hAddW">${Object.entries(WALLS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></div><button class="b p" id="hAdd">＋</button></div>
 <ul class="ol">${list}</ul>${ed}`;
     }
     function page2() {
@@ -305,7 +323,9 @@ ${Object.keys(saved).length ? '<label>تصاميم محفوظة</label><ul class
       });
       const add = $('#hAdd');
       if (add) add.onclick = () => {
-        const k = $('#hAddK').value, w = $('#hAddW').value, n = mk(S, w, k); n.item = guessItem(k);
+        const kv = $('#hAddK').value, w = $('#hAddW').value;
+        const ii = /^i:\d+$/.test(kv) ? +kv.slice(2) : -1, k = ii >= 0 ? kindFromItem(ITEMS[ii]) : kv;
+        const n = mk(S, w, k); n.item = ii >= 0 ? ii : guessItem(k);
         // دوّر على مكان فاضي عالواجهة
         const L = wallLen(S, w); let placed = false;
         for (let c = T + n.w / 2 + 0.1; c < L - T - n.w / 2; c += 0.25) { n.c = r2(c); if (!overlaps(S, n)) { placed = true; break; } }
@@ -349,5 +369,5 @@ ${Object.keys(saved).length ? '<label>تصاميم محفوظة</label><ul class
     return { state: () => S, destroy: close };
   }
 
-  root.MzHouse3D = { open, _internals: { newState, fit, overlaps, glassArea, KINDS, ROOFS, roofOf, planSVG, guessItem, setItems: (i) => { ITEMS = i; } } };
+  root.MzHouse3D = { open, _internals: { kindFromItem, newState, fit, overlaps, glassArea, KINDS, ROOFS, roofOf, planSVG, guessItem, setItems: (i) => { ITEMS = i; } } };
 })(typeof window !== 'undefined' ? window : globalThis);
