@@ -358,6 +358,106 @@ async def t_room_open_seg(p, b, port):
     await ctx.close()
 
 
+async def t_louver_roof(p, b, port):
+    """🪭 2026-12-05: سقف ألمنيوم شفرات متحرك للغرفة: شفرات بالثري دي بتفتح وبتسكّر + السقف سطر بعرض السعر بمقاسو (وما بيصير بند تصميم)"""
+    print('• 🪭 سقف شفرات + سطر السقف')
+    fx = os.path.join(ROOT, 'tests', 'e2e', 'fixtures', 'three')
+    ctx = await new_ctx(p, b); pg = await ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
+    pg.on('dialog', lambda d: asyncio.ensure_future(d.accept()))
+    await ctx.route('**/three.min.js', lambda r: r.fulfill(status=200, content_type='application/javascript', body=open(os.path.join(fx, 'three.min.js'), 'rb').read()))
+    await ctx.route('**/OrbitControls.js', lambda r: r.fulfill(status=200, content_type='application/javascript', body=open(os.path.join(fx, 'OrbitControls.js'), 'rb').read()))
+    await open_tool(pg, port, [[1200, 1400, 'Hinged Window']])
+    await pg.evaluate("openDesignerFromToolbar()"); await pg.wait_for_timeout(1200)
+    await pg.evaluate("addItem('room')"); await pg.wait_for_timeout(300)
+    rid = await pg.evaluate("WD.__t.items().filter(i => i.shapeType === 'room').slice(-1)[0].id")
+    await pg.evaluate("(id) => WD.__t.sel(id)", rid); await pg.wait_for_timeout(300)
+    await pg.select_option('#inCeilingType', 'louver'); await pg.wait_for_timeout(200)
+    st = await pg.evaluate("[document.getElementById('inCeilingRow').checked, document.querySelector('.ceil-main-poly') && document.querySelector('.ceil-main-poly').getAttribute('fill')]")
+    check(st[0] and 'mzLouverPat' in str(st[1]), 'اختيار «ألمنيوم شفرات» + خيار سطر السقف معلّم + مسقط السقف بخطوط شفرات ' + str(st))
+    await pg.evaluate("(id) => openRoom3DForItem(WD.__t.items().find(i => i.id === id))", rid)
+    l0 = None
+    for _ in range(30):
+        await pg.wait_for_timeout(200); l0 = await pg.evaluate("window.__mzLouverState()")
+        if l0 and l0['n']: break
+    btn = await pg.evaluate("[getComputedStyle(document.getElementById('room3DCeilingSlideBtn')).display, document.getElementById('room3DCeilingSlideBtn').textContent]")
+    check(l0['n'] >= 10 and btn[0] != 'none' and 'الشفرات' in btn[1], 'بالثري دي: شفرات + زر «افتح الشفرات» ' + str([l0, btn]))
+    await pg.evaluate("toggleCeilingSlideAnimation()"); await pg.wait_for_timeout(2200)
+    l1 = await pg.evaluate("window.__mzLouverState()")
+    await pg.evaluate("toggleCeilingSlideAnimation()"); await pg.wait_for_timeout(2200)
+    l2 = await pg.evaluate("window.__mzLouverState()")
+    check(l1['open'] and l1['angle'] > 1.2 and not l2['open'] and abs(l2['angle']) < 0.05, 'الشفرات بتلف وبتفتح وبترجع بتسكّر ' + str([l1, l2]))
+    if os.environ.get('GY_SHOT'):
+        await pg.evaluate("toggleCeilingSlideAnimation()"); await pg.wait_for_timeout(2200)
+        await pg.evaluate("(function(){ var R = window.__mzRoom3D(); var c = R.camera; c.position.set(c.position.x*0.6, 6, c.position.z*0.6); if(R.controls){ R.controls.update(); } })()"); await pg.wait_for_timeout(500); await pg.screenshot(path='/tmp/gy/louver.png')
+        await pg.evaluate("toggleCeilingSlideAnimation()"); await pg.wait_for_timeout(2200); await pg.screenshot(path='/tmp/gy/louver_c.png')
+    await pg.evaluate("closeRoom3D()"); await pg.wait_for_timeout(200)
+    await pg.evaluate("wdSaveAndClose()"); await pg.wait_for_timeout(1000)
+    rows = await pg.evaluate("Array.from(document.querySelectorAll('#qty-rows tr')).map(tr => [tr.querySelector('.item-input').value, tr.querySelector('.w-input').value, tr.querySelector('.h-input').value, tr.dataset.mzCeilingOf || ''])")
+    ceil = [r for r in rows if r[0] == 'Louvered Aluminium Roof']
+    check(len(ceil) == 1 and int(ceil[0][1]) >= 3000 and int(ceil[0][2]) >= 3000 and ceil[0][3], 'السقف نزل سطر «Louvered Aluminium Roof» بمقاسو ' + str(rows))
+    await pg.evaluate("openDesignerFromToolbar()"); await pg.wait_for_timeout(1000)
+    ghost = await pg.evaluate("WD.__t.items().filter(i => /Louvered/.test(i.label || '')).length")
+    await pg.evaluate("wdSaveAndClose()"); await pg.wait_for_timeout(1000)
+    n2 = await pg.evaluate("Array.from(document.querySelectorAll('#qty-rows tr')).filter(tr => tr.querySelector('.item-input').value === 'Louvered Aluminium Roof').length")
+    check(ghost == 0 and n2 == 1, 'سطر السقف ما بيصير بند تصميم لحالو وما بيتكرر مع الحفظ ' + str([ghost, n2]))
+    # تغيير النوع بيغيّر اسم السطر، وإلغاء الخيار بيشيلو
+    await pg.evaluate("openDesignerFromToolbar()"); await pg.wait_for_timeout(1000)
+    await pg.evaluate("(id) => { WD.__t.sel(id); onCeilingTypeField(id, 'slide'); }", rid); await pg.wait_for_timeout(200)
+    await pg.evaluate("wdSaveAndClose()"); await pg.wait_for_timeout(1000)
+    nm = await pg.evaluate("Array.from(document.querySelectorAll('#qty-rows tr[data-mz-ceiling-of]')).map(tr => tr.querySelector('.item-input').value)")
+    await pg.evaluate("openDesignerFromToolbar()"); await pg.wait_for_timeout(1000)
+    await pg.evaluate("(id) => onCeilingRowToggle(id, false)", rid)
+    await pg.evaluate("wdSaveAndClose()"); await pg.wait_for_timeout(1000)
+    nm2 = await pg.evaluate("document.querySelectorAll('#qty-rows tr[data-mz-ceiling-of]').length")
+    check(nm == ['Sliding Glass Roof'] and nm2 == 0, 'نوع السقف بيغيّر اسم السطر، وشيل الخيار بيشيل السطر ' + str([nm, nm2]))
+    check(not errs, 'بلا أخطاء ' + str(errs[:3]))
+    await ctx.close()
+
+
+async def t_merge_rows(p, b, port):
+    """🧩 2026-12-05: دمج بنود عرض السعر تحت اسم واحد بمجموعها - مخفية بالعرض، التفاصيل بتنفتح، المجموع الكلي ما بيتغيّر، بينحفظ"""
+    print('• 🧩 دمج البنود')
+    ctx = await new_ctx(p, b); pg = await ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
+    pg.on('dialog', lambda d: asyncio.ensure_future(d.accept()))
+    await open_tool(pg, port, [[1000, 1000, 'Hinged Window'], [2000, 1000, 'Hinged Window'], [1500, 2000, 'Hinged Window'], [1000, 2000, 'Hinged Window']])
+    await pg.evaluate("document.querySelectorAll('#qty-rows tr').forEach(function(tr){ if(!tr.querySelector('.item-input').value) tr.remove(); }); renumber(); recalc();")
+    await pg.evaluate("document.querySelectorAll('#qty-rows tr').forEach(function(tr){ var p = tr.querySelector('.price'); p.value = '100'; onPriceInput(p); })"); await pg.wait_for_timeout(200)
+    g0 = await pg.evaluate("document.getElementById('sum-grand').textContent")
+    # من الزر: علّم البند 2 و3
+    await pg.click('#mzGrpBtn'); await pg.wait_for_timeout(200)
+    await pg.check('#mzGrpDlg input[data-i="1"]'); await pg.check('#mzGrpDlg input[data-i="2"]')
+    await pg.fill('#mzGrpName', 'غرفة زجاجية'); await pg.click('#mzGrpGo'); await pg.wait_for_timeout(300)
+    vis = await pg.evaluate("Array.from(document.querySelectorAll('#qty-rows tr')).filter(tr => getComputedStyle(tr).display !== 'none').map(tr => [tr.querySelector('.row-num').textContent, (tr.querySelector('.mz-grp-name') || {}).textContent || tr.querySelector('.item-input').value, (tr.querySelector('.mz-grp-ov-total') || {}).textContent || tr.querySelector('.line-total').value])")
+    g1 = await pg.evaluate("document.getElementById('sum-grand').textContent")
+    check(len(vis) == 3 and vis[1][1] == 'غرفة زجاجية' and vis[1][2].replace(',', '') .startswith('500') and [v[0] for v in vis] == ['1', '2', '3'] and g1 == g0, 'الدمج: 3 سطور ظاهرة، «غرفة زجاجية» بمجموع البندين (200+300) والترقيم متسلسل والمجموع الكلي نفسو ' + str([vis, g0, g1]))
+    # تعديل سعر بند مخفي بيحدّث مجموع الدمج
+    await pg.evaluate("(function(){ var tr = document.querySelectorAll('#qty-rows tr')[2]; var p = tr.querySelector('.price'); p.value = '200'; onPriceInput(p); })()"); await pg.wait_for_timeout(200)
+    s2 = await pg.evaluate("document.querySelector('#qty-rows .mz-grp-ov-total').textContent")
+    check(s2.replace(',', '').startswith('800'), 'سعر بند جوّا الدمج تغيّر = مجموع الدمج تحدّث ' + s2)
+    if os.environ.get('GY_SHOT'):
+        el = await pg.query_selector('#qty-rows'); await el.screenshot(path='/tmp/gy/merge.png')
+    # التفاصيل
+    gid = await pg.evaluate("document.querySelector('#qty-rows tr[data-mz-grp]').dataset.mzGrp")
+    await pg.evaluate("(g) => mzGrpToggle(g)", gid); await pg.wait_for_timeout(200)
+    nvis = await pg.evaluate("Array.from(document.querySelectorAll('#qty-rows tr')).filter(tr => getComputedStyle(tr).display !== 'none').length")
+    await pg.evaluate("(g) => mzGrpToggle(g)", gid); await pg.wait_for_timeout(200)
+    check(nvis == 4, '«التفاصيل» بتفرجي كل البنود ' + str(nvis))
+    # الطباعة/الـPDF: السطر المخفي مخفي وأزرار الدمج ما بتطلع
+    await pg.evaluate("document.body.classList.add('pdf-capturing')")
+    pr = await pg.evaluate("[Array.from(document.querySelectorAll('#qty-rows tr')).filter(tr => getComputedStyle(tr).display !== 'none').length, getComputedStyle(document.querySelector('#qty-rows .mz-grp-btns')).display]")
+    await pg.evaluate("document.body.classList.remove('pdf-capturing')")
+    check(pr == [3, 'none'], 'بالـPDF: السطر المدموج بس وبلا أزرار ' + str(pr))
+    # بينحفظ (HTML الجدول بيرجع يتحمّل)
+    await pg.evaluate("(function(){ var tb = document.getElementById('qty-rows'); tb.querySelectorAll('input').forEach(function(el){ el.setAttribute('value', el.value); }); var h = tb.innerHTML; tb.innerHTML = ''; tb.innerHTML = h; renumber(); recalc(); })()"); await pg.wait_for_timeout(200)
+    k = await pg.evaluate("[document.querySelectorAll('#qty-rows .mz-grp-name').length, document.querySelectorAll('#qty-rows .mz-grp-ov').length, Array.from(document.querySelectorAll('#qty-rows tr')).filter(tr => getComputedStyle(tr).display !== 'none').length]")
+    check(k[0] == 1 and k[2] == 3 and k[1] == 6, 'الدمج بيضل بعد إعادة فتح العرض (بلا تكرار) ' + str(k))
+    await pg.evaluate("(g) => mzGrpUnmerge(g)", gid); await pg.wait_for_timeout(200)
+    u = await pg.evaluate("[Array.from(document.querySelectorAll('#qty-rows tr')).filter(tr => getComputedStyle(tr).display !== 'none').length, document.querySelectorAll('#qty-rows .mz-grp-ov').length, document.getElementById('sum-grand').textContent]")
+    check(u[0] == 4 and u[1] == 0, 'فك الدمج بيرجّع البنود عادية ' + str(u))
+    check(not errs, 'بلا أخطاء ' + str(errs[:3]))
+    await ctx.close()
+
+
 async def t_room3d_scenes(p, b, port):
     """🧊 مشهد الغرفة/المجلس والجملون بالثري دي: السقف بأنواعو (ساندويتش/زجاج/سحّاب متحرك)، الغرفة المربوطة تحت الجملون"""
     print('• 🧊 ثري دي الغرفة والجملون')
@@ -4514,7 +4614,7 @@ async def main():
         b = await p.chromium.launch()
         only = sys.argv[sys.argv.index('--only') + 1].split(',') if '--only' in sys.argv else None
         for fn, args in [(t_types_and_roundtrip, ()), (t_old_misguessed, ()), (t_handrail_plan, ()), (t_handrail_template, ()), (t_note_pdf_import, ()), (t_supply_item_change, ()), (t_syria_wording, ()), (t_quote_options, ()), (t_glass_partition, ()), (t_dup_quote_new_client, ()), (t_glass_on_sketch, ()), (t_hr_print_total, ()), (t_row_insert_below, ()), (t_items_manager_audit, ()), (t_print_hides_toasts, ()), (t_plan_any_item, ()), (t_wd_header_toggle, ()), (t_shower_mount, ()), (t_design_partial_ref, ()), (t_handrail_draw, (False,)), (t_handrail_draw, (True,)), (t_edit_panel, (False,)), (t_edit_panel, (True,)), (t_catalog, ()), (t_drive_proxy, ()),
-                         (t_share_pdf, ()), (t_share_pick, ()), (t_cad_import, ()), (t_quotes_server, ()), (t_company, ()), (t_fx_bar, ()), (t_acct_ai, ()), (t_acct_en, ()), (t_acct_review, ()), (t_dash_en, ()), (t_auth_headers, ()), (t_payroll_auto, ()), (t_warranty_template, ()), (t_hr3d_toolbar, ()), (t_print_titles, ()), (t_dash_accountant, ()), (t_quote_status, ()), (t_tickets, ()), (t_sliding_ids, ()), (t_view_version, ()), (t_shower_wall, ()), (t_camera_quad, ()), (t_house3d, ()), (t_room3d_scenes, ()), (t_room_open_seg, ()), (t_guillotine, ()), (t_real3d, ()), (t_real3d_pergola, ()), (t_pergola_posts, ()), (t_hr_sizes_steppers, ()), (t_survey, ()), (t_cutplan, ()), (t_install_checklist, ()), (t_techcat, ()), (t_catalog_manage, ()), (t_techcat_video_edit, ()), (t_back_button, ()), (t_design_new_item_confirm, ()), (t_mobile_delete_item, ()), (t_refresh_restore, ()), (t_items_sync, ()), (t_dash_items_mgr, ()), (t_activity_log, ()), (t_proc_products, ()), (t_collections, ()), (t_acct_statement_wa, ()), (t_acct_syp_invoice, ()), (t_owner_stale_session, ()), (t_dash_seed_load, ()), (t_users_columns, ()), (t_save_speed, ()), (t_fast_save, ()), (t_fast_save_real_pdf, ()), (t_wa_quote_draft, ()), (t_wa_pdf, ()), (t_price_sync, ()), (t_sufiya_site, (tmp,))]:
+                         (t_share_pdf, ()), (t_share_pick, ()), (t_cad_import, ()), (t_quotes_server, ()), (t_company, ()), (t_fx_bar, ()), (t_acct_ai, ()), (t_acct_en, ()), (t_acct_review, ()), (t_dash_en, ()), (t_auth_headers, ()), (t_payroll_auto, ()), (t_warranty_template, ()), (t_hr3d_toolbar, ()), (t_print_titles, ()), (t_dash_accountant, ()), (t_quote_status, ()), (t_tickets, ()), (t_sliding_ids, ()), (t_view_version, ()), (t_shower_wall, ()), (t_camera_quad, ()), (t_house3d, ()), (t_room3d_scenes, ()), (t_room_open_seg, ()), (t_louver_roof, ()), (t_merge_rows, ()), (t_guillotine, ()), (t_real3d, ()), (t_real3d_pergola, ()), (t_pergola_posts, ()), (t_hr_sizes_steppers, ()), (t_survey, ()), (t_cutplan, ()), (t_install_checklist, ()), (t_techcat, ()), (t_catalog_manage, ()), (t_techcat_video_edit, ()), (t_back_button, ()), (t_design_new_item_confirm, ()), (t_mobile_delete_item, ()), (t_refresh_restore, ()), (t_items_sync, ()), (t_dash_items_mgr, ()), (t_activity_log, ()), (t_proc_products, ()), (t_collections, ()), (t_acct_statement_wa, ()), (t_acct_syp_invoice, ()), (t_owner_stale_session, ()), (t_dash_seed_load, ()), (t_users_columns, ()), (t_save_speed, ()), (t_fast_save, ()), (t_fast_save_real_pdf, ()), (t_wa_quote_draft, ()), (t_wa_pdf, ()), (t_price_sync, ()), (t_sufiya_site, (tmp,))]:
             if only and fn.__name__ not in only: continue
             await fn(p, b, port, *args)
         await b.close()

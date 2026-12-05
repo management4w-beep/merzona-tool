@@ -113,7 +113,7 @@
   function glassArea(s) { return s.open.filter((o) => KINDS[o.kind].glaze).reduce((a, o) => a + o.w * o.h, 0) + (roofOf(s) !== 'sandwich' ? s.W * s.D : 0); }
 
   /* ---------- المعاينة: مسقط من فوق (2D) ---------- */
-  const ROOFS = { sandwich: 'ساندويتش بانل (ثابت)', glass: 'زجاج ثابت', slide: 'زجاج سحّاب متحرك', gable: 'جملون زجاج متحرك' };
+  const ROOFS = { sandwich: 'ساندويتش بانل (ثابت)', glass: 'زجاج ثابت', slide: 'زجاج سحّاب متحرك', louver: 'ألمنيوم شفرات متحرك (لوفر)', gable: 'جملون زجاج متحرك' };
   function roofOf(s) { return ROOFS[s.roof] ? s.roof : (s.roofGlass ? 'glass' : 'sandwich'); }
   function planSVG(s, selId, floor) {
     const P = 26, maxW = 360, maxH = 300, k = Math.min((maxW - 2 * P) / s.W, (maxH - 2 * P) / s.D), w = s.W * k, h = s.D * k;

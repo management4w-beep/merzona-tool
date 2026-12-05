@@ -747,6 +747,18 @@
   .row-drag-handle{ width:100%; cursor:grab; font-size:13px; padding:1px 4px; margin-bottom:2px; letter-spacing:1px; }
   .row-drag-handle:active{ cursor:grabbing; }
   #qty-rows tr.row-dragging{ opacity:.35; }
+  /* 🧩 2026-12-05 دمج البنود */
+  #qty-rows tr.mz-grp-hidden{ display:none !important; }
+  #qty-rows tr.mz-grp-lead-c td > .item-input, #qty-rows tr.mz-grp-lead-c td > .w-input, #qty-rows tr.mz-grp-lead-c td > .h-input,
+  #qty-rows tr.mz-grp-lead-c td > .qty-input, #qty-rows tr.mz-grp-lead-c td > .price, #qty-rows tr.mz-grp-lead-c td > .line-total{ display:none !important; }
+  #qty-rows .mz-grp-ov{ display:block; text-align:center; font-weight:700; }
+  #qty-rows .mz-grp-ov-c, #qty-rows .mz-grp-ov-open{ text-align:start; }
+  #qty-rows .mz-grp-sub{ display:block; font-size:11px; font-weight:400; color:#64748b; }
+  #qty-rows .mz-grp-btns{ display:flex; gap:3px; flex-wrap:wrap; margin-top:3px; }
+  #qty-rows .mz-grp-btns button{ font-size:10.5px; padding:2px 6px; }
+  #qty-rows tr.mz-grp-member > td{ background:rgba(10,95,147,.05); }
+  #qty-rows tr.mz-grp-member > td:first-child{ box-shadow: inset 3px 0 0 #0a5f93; }
+  #qty-rows .mz-grp-tag{ display:block; font-size:11px; color:#0a5f93; font-weight:700; margin-top:2px; }
 
   .page{
     max-width:900px;
@@ -2227,7 +2239,7 @@
     </table>
     <div id="mzOptSummary"></div>
     </div>
-    <div class="add-btn-wrap"><button class="small" onclick="addQtyRow()">+ Add row</button> <button class="small" id="house3dBtn" onclick="mzHouseOpen()" title="صمم بيت أو غرفة أو مجلس زجاج بالـ3D وحوّله لبنود بجدول الكميات">🏠 صمم بيتك</button> <button class="small" id="cadImportBtn" onclick="mzCadOpen()" title="اقرا الشبابيك والأبواب ومقاساتها وعددها من مخطط أوتوكاد (DXF)">📐 من مخطط أوتوكاد</button></div>
+    <div class="add-btn-wrap"><button class="small" onclick="addQtyRow()">+ Add row</button> <button class="small" id="house3dBtn" onclick="mzHouseOpen()" title="صمم بيت أو غرفة أو مجلس زجاج بالـ3D وحوّله لبنود بجدول الكميات">🏠 صمم بيتك</button> <button class="small" id="cadImportBtn" onclick="mzCadOpen()" title="اقرا الشبابيك والأبواب ومقاساتها وعددها من مخطط أوتوكاد (DXF)">📐 من مخطط أوتوكاد</button> <button class="small" id="mzGrpBtn" onclick="mzGrpOpenDialog()" title="اختار بنود (مثلاً كل بنود الغرفة) وادمجها تحت اسم واحد بمجموعها - بالطباعة والـPDF بيبين السطر المدموج بس">🧩 دمج بنود تحت اسم واحد</button></div>
   </div>
 
   <!-- PAYMENT -->
@@ -3826,13 +3838,137 @@ function mzEnsureRowInsertBtns(){
     del.parentNode.insertBefore(wrap, del); wrap.appendChild(b); wrap.appendChild(del);
   });
 }
+/* 🧩 2026-12-05 (حمدي: "لما تبين معي التكلفة بدي اكبس زر يخفي كل البنود ويدمجها تحت مسمى الغرفة الزجاجية
+   مثلا وبينكتب المجموع عند البند"): كل بند بيضل سطر لحالو بسعرو، وبعدين بتختار بنود وبتدمجها تحت اسم.
+   - المعلومات على السطور نفسها (data-mz-grp / -name / -open / -lead) فبتنحفظ مع العرض.
+   - مسكّرة: أول سطر بيصير «سطر الدمج» (الاسم + عدد 1 + المجموع) والباقي مخفيين - بالشاشة والطباعة والـPDF.
+   - مفتوحة (👁️ التفاصيل): كل البنود ظاهرة لتعدّل أسعارها، والطباعة بتطلع مفصّلة.
+   - مجموع العرض ما بيتغيّر أبداً: هو نفسو مجموع البنود (سطر الدمج مجرد عرض، مش سطر مسعّر). */
+function mzGrpGroups(){
+  const g = {};
+  document.querySelectorAll('#qty-rows tr[data-mz-grp]').forEach(tr => { (g[tr.dataset.mzGrp] = g[tr.dataset.mzGrp] || []).push(tr); });
+  return g;
+}
+function mzGrpSum(rows){ return round2(rows.reduce((a, r) => a + (parseMoney((r.querySelector('.line-total') || {}).value) || 0), 0)); }
+const mzGrpEsc = (x) => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+function mzGrpRender(){
+  document.querySelectorAll('#qty-rows .mz-grp-ov').forEach(e => e.remove());
+  document.querySelectorAll('#qty-rows tr').forEach(tr => { if(!tr.dataset.mzGrp) tr.classList.remove('mz-grp-hidden', 'mz-grp-lead-c', 'mz-grp-member', 'mz-grp-lead-o'); });
+  const groups = mzGrpGroups();
+  Object.keys(groups).forEach(gid => {
+    const rows = groups[gid];
+    if(rows.length < 2){ rows.forEach(r => { ['mzGrp', 'mzGrpName', 'mzGrpOpen', 'mzGrpLead'].forEach(k => delete r.dataset[k]); r.classList.remove('mz-grp-hidden', 'mz-grp-lead-c', 'mz-grp-member', 'mz-grp-lead-o'); }); return; } // ضل بند واحد = ما في دمج
+    const name = rows.map(r => r.dataset.mzGrpName).find(Boolean) || 'Glass Room';
+    const open = rows.some(r => r.dataset.mzGrpOpen === '1');
+    rows.forEach((r, i) => {
+      r.dataset.mzGrpName = name;
+      if(open) r.dataset.mzGrpOpen = '1'; else delete r.dataset.mzGrpOpen;
+      if(i === 0) r.dataset.mzGrpLead = '1'; else delete r.dataset.mzGrpLead;
+      r.classList.toggle('mz-grp-hidden', !open && i > 0);
+      r.classList.toggle('mz-grp-lead-c', !open && i === 0);
+      r.classList.toggle('mz-grp-member', open);
+      r.classList.toggle('mz-grp-lead-o', open && i === 0);
+    });
+    const lead = rows[0], sum = mzGrpSum(rows);
+    const btns = `<span class="no-print mz-grp-btns"><button type="button" class="small" onclick="mzGrpToggle('${gid}')">${open ? '🙈 اخفي التفاصيل' : '👁️ التفاصيل'}</button><button type="button" class="small" onclick="mzGrpRename('${gid}')" title="غيّر الاسم">✏️</button><button type="button" class="small danger" onclick="mzGrpUnmerge('${gid}')" title="فك الدمج - البنود بترجع عادية">✂️ فك</button></span>`;
+    const cell = (sel) => { const inp = lead.querySelector(sel); return inp ? inp.closest('td') : null; };
+    const put = (td, html, cls) => { if(!td) return; const sp = document.createElement('span'); sp.className = 'mz-grp-ov ' + (cls || ''); sp.innerHTML = html; td.appendChild(sp); };
+    if(open){
+      put(cell('.item-input'), `<span class="no-print mz-grp-tag">🧩 ${mzGrpEsc(name)} · ${rows.length} بنود · المجموع <b data-mz-grp-sum="${gid}">${fmtMoney(sum)}</b></span>${btns}`, 'mz-grp-ov-open');
+    } else {
+      put(cell('.item-input'), `<span class="mz-grp-name">${mzGrpEsc(name)}</span><span class="no-print mz-grp-sub">${rows.length} بنود مدموجة</span>${btns}`, 'mz-grp-ov-c');
+      put(cell('.w-input'), '—'); put(cell('.h-input'), '—'); put(cell('.qty-input'), '1'); put(cell('.price'), '—');
+      put(cell('.line-total'), `<b data-mz-grp-sum="${gid}">${fmtMoney(sum)}</b>`, 'mz-grp-ov-total');
+      const rc = lead.querySelector('.row-code'); if(rc) rc.textContent = 'G' + (Object.keys(groups).indexOf(gid) + 1);
+    }
+  });
+}
+function mzGrpRenderTotals(){
+  const groups = mzGrpGroups();
+  document.querySelectorAll('#qty-rows [data-mz-grp-sum]').forEach(b => { const rows = groups[b.dataset.mzGrpSum]; if(rows) b.textContent = fmtMoney(mzGrpSum(rows)); });
+}
+function mzGrpAfterChange(){ try{ renumber(); recalc(); }catch(e){} try{ if(typeof updateMoveButtons === 'function') updateMoveButtons(); }catch(e){} try{ if(typeof scheduleQuotationHistorySnapshot === 'function') scheduleQuotationHistorySnapshot(); }catch(e){} }
+function mzGrpToggle(gid){ const rows = mzGrpGroups()[gid] || []; const open = !rows.some(r => r.dataset.mzGrpOpen === '1'); rows.forEach(r => { if(open) r.dataset.mzGrpOpen = '1'; else delete r.dataset.mzGrpOpen; }); mzGrpAfterChange(); }
+function mzGrpRename(gid){ const rows = mzGrpGroups()[gid] || []; if(!rows.length) return; const v = prompt('اسم البند المدموج:', rows[0].dataset.mzGrpName || ''); if(v == null || !v.trim()) return; rows.forEach(r => r.dataset.mzGrpName = v.trim()); mzGrpAfterChange(); }
+function mzGrpUnmerge(gid){
+  const rows = mzGrpGroups()[gid] || [];
+  rows.forEach(r => { ['mzGrp', 'mzGrpName', 'mzGrpOpen', 'mzGrpLead'].forEach(k => delete r.dataset[k]); r.classList.remove('mz-grp-hidden', 'mz-grp-lead-c', 'mz-grp-member', 'mz-grp-lead-o'); });
+  mzGrpAfterChange();
+}
+// دمج سطور (للزر وللفحوصات): بيحطهن ورا بعض تحت أول واحد وبيسكّر المجموعة
+function mzGrpMerge(trs, name){
+  trs = trs.filter(Boolean); if(trs.length < 2) return null;
+  const all = Array.from(document.querySelectorAll('#qty-rows tr'));
+  trs.sort((a, b) => all.indexOf(a) - all.indexOf(b));
+  // سطر كان بمجموعة تانية بيطلع منها
+  trs.forEach(r => { ['mzGrp', 'mzGrpName', 'mzGrpOpen', 'mzGrpLead'].forEach(k => delete r.dataset[k]); });
+  const gid = 'g' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36);
+  let prev = trs[0];
+  trs.forEach((r, i) => { r.dataset.mzGrp = gid; r.dataset.mzGrpName = name; if(i > 0){ prev.after(r); prev = r; } });
+  mzGrpAfterChange();
+  return gid;
+}
+function mzGrpRoomRowUids(){
+  const out = new Set();
+  try{
+    const d = window.__getDesignItemsForExport__ ? window.__getDesignItemsForExport__() : null;
+    ((d && d.items) || []).forEach(it => {
+      if(it.shapeType !== 'room') return;
+      (it.roomSides || []).forEach(sd => (sd.segments || []).forEach(g => { if(g.rowUid) out.add(g.rowUid); }));
+      if(it.ceilingRowUid) out.add(it.ceilingRowUid);
+    });
+  }catch(e){}
+  return out;
+}
+function mzGrpOpenDialog(){
+  const old = document.getElementById('mzGrpDlg'); if(old) old.remove();
+  const rows = Array.from(document.querySelectorAll('#qty-rows tr')).filter(tr => (tr.querySelector('.item-input') || {}).value);
+  if(rows.length < 2){ alert('لازم يكون في بندين عالأقل بالجدول'); return; }
+  const roomUids = mzGrpRoomRowUids();
+  const hasRoom = rows.some(tr => roomUids.has(tr.dataset.rowUid));
+  const cur = getCurrentCurrencyConfig().code;
+  const wrap = document.createElement('div'); wrap.id = 'mzGrpDlg'; wrap.className = 'no-print'; wrap.setAttribute('data-mz-transient', '1');
+  wrap.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(15,23,42,.5);display:flex;align-items:center;justify-content:center;padding:12px;direction:rtl';
+  wrap.innerHTML = `<div style="background:#fff;border-radius:12px;max-width:560px;width:100%;max-height:90vh;display:flex;flex-direction:column;padding:14px;gap:8px;font-family:inherit">
+  <div style="font-weight:800;font-size:16px">🧩 دمج بنود تحت اسم واحد</div>
+  <div style="font-size:12px;color:#64748b">علّم البنود يلي بدك تدمجها. كل بند بيضل بسعرو، بس بالعرض بيبين سطر واحد بالاسم يلي بتكتبو ومجموعهن. ${hasRoom ? 'بنود الغرفة معلّمة لحالها.' : ''}</div>
+  <label style="font-size:13px;font-weight:700">الاسم <input id="mzGrpName" value="Glass Room - غرفة زجاجية" style="width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:6px;margin-top:3px"></label>
+  <div style="overflow:auto;border:1px solid #e2e8f0;border-radius:8px;flex:1;min-height:120px">${rows.map((tr, i) => {
+    const nm = tr.querySelector('.item-input').value, w = (tr.querySelector('.w-input') || {}).value || '', h = (tr.querySelector('.h-input') || {}).value || '', t = (tr.querySelector('.line-total') || {}).value || '0';
+    const chk = hasRoom && roomUids.has(tr.dataset.rowUid);
+    const inGrp = tr.dataset.mzGrp ? ` <small style="color:#0a5f93">(مدموج: ${mzGrpEsc(tr.dataset.mzGrpName || '')})</small>` : '';
+    return `<label style="display:flex;gap:8px;align-items:center;padding:6px 8px;border-bottom:1px solid #f1f5f9;font-size:13px;cursor:pointer"><input type="checkbox" data-i="${i}"${chk ? ' checked' : ''}><span style="flex:1">${i + 1}. ${mzGrpEsc(nm)} <small style="color:#64748b">${mzGrpEsc(w)}×${mzGrpEsc(h)}</small>${inGrp}</span><b style="white-space:nowrap">${mzGrpEsc(t)} ${cur}</b></label>`;
+  }).join('')}</div>
+  <div id="mzGrpSel" style="font-size:13px"></div>
+  <div style="display:flex;gap:6px"><button type="button" id="mzGrpGo" style="flex:1;padding:9px;border:0;border-radius:8px;background:#0a5f93;color:#fff;font-weight:700">🧩 ادمج</button><button type="button" id="mzGrpX" style="padding:9px 14px;border:1px solid #cbd5e1;border-radius:8px;background:#fff">إلغاء</button></div></div>`;
+  document.body.appendChild(wrap);
+  const upd = () => { const sel = Array.from(wrap.querySelectorAll('input[data-i]:checked')).map(c => rows[+c.dataset.i]); wrap.querySelector('#mzGrpSel').innerHTML = 'معلّم: <b>' + sel.length + '</b> بنود · المجموع <b>' + fmtMoney(mzGrpSum(sel)) + ' ' + cur + '</b>'; };
+  wrap.addEventListener('change', upd); upd();
+  wrap.querySelector('#mzGrpX').onclick = () => wrap.remove();
+  wrap.querySelector('#mzGrpGo').onclick = () => {
+    const sel = Array.from(wrap.querySelectorAll('input[data-i]:checked')).map(c => rows[+c.dataset.i]);
+    const name = wrap.querySelector('#mzGrpName').value.trim();
+    if(sel.length < 2){ alert('علّم بندين عالأقل'); return; }
+    if(!name){ alert('اكتب اسم'); return; }
+    wrap.remove(); mzGrpMerge(sel, name);
+  };
+}
+window.mzGrpOpenDialog = mzGrpOpenDialog; window.mzGrpToggle = mzGrpToggle; window.mzGrpRename = mzGrpRename; window.mzGrpUnmerge = mzGrpUnmerge; window.mzGrpMerge = mzGrpMerge; window.mzGrpRender = mzGrpRender;
+
 function renumber(){
   try{ mzEnsureRowInsertBtns(); }catch(e){}
   const rows=document.querySelectorAll('#qty-rows tr');
   const counts={};
+  let visNo = 0; // 🧩 2026-12-05: البنود المدموجة المخفية ما بتاخد رقم (أول سطر بكل دمج هو الظاهر)
+  const grpSeen = new Set(), grpCount = {};
+  rows.forEach(r => { if(r.dataset.mzGrp) grpCount[r.dataset.mzGrp] = (grpCount[r.dataset.mzGrp] || 0) + 1; });
   rows.forEach((r,i)=>{
+    const gk = r.dataset.mzGrp;
+    const grpHidden = !!(gk && grpCount[gk] > 1 && r.dataset.mzGrpOpen !== '1' && grpSeen.has(gk));
+    if(gk) grpSeen.add(gk);
+    if(!grpHidden) visNo++;
     const numCell = r.querySelector('.row-num');
-    if(numCell) numCell.textContent = i+1;
+    if(numCell) numCell.textContent = grpHidden ? '' : visNo;
     const name = r.dataset.itemName || '';
     const code = getInitials(name);
     const key = code || '\u2014';
@@ -3847,6 +3983,7 @@ function renumber(){
   });
   qtyCount = rows.length;
   renderElevationColumn();
+  try{ mzGrpRender(); }catch(e){ console.warn('[دمج البنود]', e); }
 }
 
 // أي جهة (واجهة) بينتمي إلها كل بند بجدول عرض السعر - أمامية/يمنى/خلفية/يسرى، أو اسم مخصص (ملحق/مطبخ/سطح...)
@@ -3909,7 +4046,7 @@ function renderElevationColumn(){
 
 // وقت الطباعة/تصدير PDF بس: ندمج الصفوف المتتالية يلي إلها نفس الواجهة بخانة وحدة (rowspan) بعنوان مكتوب عمودي، متل نموذج المرجع
 function applyElevationPrintGrouping(){
-  const rows = Array.from(document.querySelectorAll('#qty-rows tr'));
+  const rows = Array.from(document.querySelectorAll('#qty-rows tr')).filter(r => !r.classList.contains('mz-grp-hidden'));
   let i = 0;
   while(i < rows.length){
     const val = rows[i].dataset.elevation || '';
@@ -4218,6 +4355,7 @@ function recalc(){
 }
 
 function recalcSummary(){
+  try{ mzGrpRenderTotals(); }catch(e){}
   let total=0;
   document.querySelectorAll('#qty-rows tr .line-total').forEach(t=>{
     total += parseMoney(t.value);
@@ -9049,8 +9187,9 @@ function findItemIndexByName(name){
 }
 
 function openDesignerFromToolbar(){
-  const rows = Array.from(document.querySelectorAll('#qty-rows tr'));
-  if(!rows.length){
+  // 📋 2026-12-05: سطر سقف الغرفة (data-mz-ceiling-of) تابع للغرفة نفسها، مش بند تصميم لحالو
+  const rows = Array.from(document.querySelectorAll('#qty-rows tr')).filter(tr => !tr.dataset.mzCeilingOf);
+  if(!rows.length && !document.querySelector('#qty-rows tr')){
     alert('ضيف بند واحد عالأقل بالجدول قبل ما تفتح أداة التصميم.');
     return;
   }
@@ -9796,8 +9935,12 @@ window.wdApplyBack = function(results){
               <option value="sandwich">🧱 ساندويتش بانل (ثابت)</option>
               <option value="glass">🪟 زجاج ثابت</option>
               <option value="slide">🎬 زجاج سحّاب (ألواح متحركة)</option>
+              <option value="louver">🪭 ألمنيوم شفرات متحرك (لوفر)</option>
             </select>
           </div>
+          <label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:400;margin-top:6px;" title="السقف بينزل سطر لحالو بجدول عرض السعر (بمقاسو) لتحسب سعرو - بيتحدّث مع «حفظ وإغلاق»">
+            <input type="checkbox" id="inCeilingRow" onchange="onCeilingRowToggle((getSelected()||{}).id,this.checked)"> 📋 السقف سطر بعرض السعر (بمقاسو)
+          </label>
           <div id="ceilingSlideControls" style="display:none;">
           <label style="margin-top:14px;">🎬 سقف سحّاب (ألواح متحركة بالثري دي)</label>
           <p class="hint">قسّمي السقف لعدة ألواح تنزلق جانبًا (نص عليمين ونص عالشمال، متل سقف سيارة سحّاب) - دوسي على أي لوح بالمسقط تحت لتحديد جهة انزلاقه (⟵ شمال / ⟶ يمين)، وبعدين من داخل الثري دي دوسي زر "▶️ افتح السقف" لتشوفي السقف يفتح وينسكر فعليًا قدامك بحركة حية.</p>
@@ -16397,17 +16540,61 @@ window.computeSidesPolygonMM = computeSidesPolygonMM;
 // السقف سحّاب ومتحرك بدون ما يسأل. أي غرفة قديمة بدون ceilingType = ساندويتش بانل ثابت.
 function getCeilingType(it){
   const t = it && it.ceilingType;
-  return (t === 'glass' || t === 'slide') ? t : 'sandwich';
+  return (t === 'glass' || t === 'slide' || t === 'louver') ? t : 'sandwich';
 }
 window.getCeilingType = getCeilingType;
 function onCeilingTypeField(itemId, value){
   const it = items.find(i=>i.id===itemId); if(!it) return;
   pushHistory(true);
-  it.ceilingType = (value === 'glass' || value === 'slide') ? value : 'sandwich';
+  it.ceilingType = (value === 'glass' || value === 'slide' || value === 'louver') ? value : 'sandwich';
+  if(it.ceilingRow == null) it.ceilingRow = true; // 📋 2026-12-05 (حمدي: "كل بند او سيستم ينزل بالجدول") - أول ما تختار نوع السقف بينزل سطر
   renderCeilingSidesUI(it);
   renderGallery();
 }
 window.onCeilingTypeField = onCeilingTypeField;
+function onCeilingRowToggle(itemId, on){
+  const it = items.find(i=>i.id===itemId); if(!it) return;
+  pushHistory(true); it.ceilingRow = !!on;
+}
+window.onCeilingRowToggle = onCeilingRowToggle;
+// 📋 2026-12-05: سطر السقف بجدول عرض السعر - اسم حسب النوع، والمقاس = عرض × طول السقف (مع البروز).
+// منربطو بـit.ceilingRowUid (مش sourceRowUid تبع الغرفة). بينعمل/بيتحدّث مع «حفظ وإغلاق».
+const CEILING_ROW_NAMES = { louver:'Louvered Aluminium Roof', slide:'Sliding Glass Roof', glass:'Fixed Glass Roof', sandwich:'Sandwich Panel Roof' };
+function mzSyncCeilingRows(){
+  const tb = document.getElementById('qty-rows'); if(!tb) return;
+  items.filter(it => it.shapeType === 'room').forEach(it => {
+    let tr = it.ceilingRowUid ? tb.querySelector('tr[data-row-uid="' + it.ceilingRowUid + '"]') : null;
+    if(it.ceilingRowUid && !tr && it.ceilingRow === true){ it.ceilingRow = false; it.ceilingRowUid = null; return; } // انحذف السطر بإيدو من الجدول = ما بدو ياه
+    if(it.ceilingRow !== true){
+      if(tr){ const nm = tr.dataset.itemName || ''; tr.remove(); try{ renumber(); recalc(); removeLinkedSpecsIfUnused(nm); }catch(e){} }
+      it.ceilingRowUid = null; return;
+    }
+    const poly = computeCeilingPolygonMM(it); if(!poly || poly.length < 4) return;
+    const xs = poly.map(q=>q.x), ys = poly.map(q=>q.y);
+    const W = Math.round(Math.max(...xs) - Math.min(...xs)), H = Math.round(Math.max(...ys) - Math.min(...ys));
+    const name = CEILING_ROW_NAMES[getCeilingType(it)];
+    if(!tr){
+      addQtyRow(W, H, 1, '', -1);
+      tr = tb.lastElementChild; if(!tr) return;
+      it.ceilingRowUid = ensureRowUid(tr);
+      tr.dataset.mzCeilingOf = String(it.id);
+      // تحت آخر سطر من سطور الغرفة نفسها (إذا في) حتى يضلّو سوا
+      const uids = []; (it.roomSides||[]).forEach(sd => (sd.segments||[]).forEach(g => { if(g.rowUid) uids.push(g.rowUid); }));
+      const mine = Array.from(tb.querySelectorAll('tr')).filter(r => uids.includes(r.dataset.rowUid));
+      if(mine.length){ const last = mine[mine.length-1]; last.after(tr); if(last.dataset.elevation != null) tr.dataset.elevation = last.dataset.elevation; }
+    }
+    const inp = tr.querySelector('.item-input');
+    if(inp && (tr.dataset.mzCeilingName || '') !== name){
+      inp.value = name; tr.dataset.mzCeilingName = name;
+      const idx = ITEMS.findIndex(x => normalizeForMatch(x.en) === normalizeForMatch(name));
+      if(idx >= 0) applyItemChoice(tr, idx); else mzApplyCustomItemName(tr, name);
+    }
+    const wI = tr.querySelector('.w-input'), hI = tr.querySelector('.h-input');
+    if(wI && hI && (String(wI.value) !== String(W) || String(hI.value) !== String(H))){ wI.value = W; hI.value = H; onDimensionInput(wI); }
+  });
+  try{ renumber(); recalc(); }catch(e){}
+}
+window.mzSyncCeilingRows = mzSyncCeilingRows;
 
 // 🆕 2026-10-04.5: قص مضلع (مغلق أو مفتوح) على مستطيل محوري (Sutherland-Hodgman) - بيرجّع نقاط مفتوحة
 // (بدون تكرار النقطة الأولى بالآخر). مستخدم لقص كل لوح سقف على حدود السقف الفعلي (الأرضية + البروز) بدل
@@ -19284,6 +19471,7 @@ async function addRoomToScene(target, it, opts){
     room3D.ceilingObjects = []; // 🆕 2026-10-04.6: كل مجسمات السقف (لإخفائها/إظهارها)
     room3D.ceilingOpen = false;
     room3D.ceilingAnim = null;
+    room3D.louvers = []; room3D.louverAnim = null; room3D.louverOpen = false; // 🪭 2026-12-05
   }
   const ceilingTypeNow = opts.ceilingTypeOverride || getCeilingType(it);
   {
@@ -19291,12 +19479,17 @@ async function addRoomToScene(target, it, opts){
     if(slideBtnReset){
       slideBtnReset.disabled = false; slideBtnReset.textContent = '▶️ افتح السقف';
       // 🆕 2026-10-04.5: زر فتح/سكر السقف بيظهر بس لو نوع السقف "زجاج سحّاب".
-      if(!opts.keepCeilingState || ceilingTypeNow === 'slide') slideBtnReset.style.display = ceilingTypeNow === 'slide' ? '' : 'none';
+      if(!opts.keepCeilingState || ceilingTypeNow === 'slide' || ceilingTypeNow === 'louver') slideBtnReset.style.display = (ceilingTypeNow === 'slide' || ceilingTypeNow === 'louver') ? '' : 'none';
+      if(ceilingTypeNow === 'louver') slideBtnReset.textContent = '▶️ افتح الشفرات';
     }
   }
   // 🆕 2026-10-04.5: سقف ثابت (ساندويتش بانل / زجاج ثابت) - سطح واحد بشكل السقف الفعلي (أرضية + بروز)،
   // مش ألواح متحركة.
-  if(ceilingTypeNow !== 'slide' && ceilingPts && ceilingPts.length >= 4){
+  // 🪭 2026-12-05 (حمدي: "سقف المنيوم متحرك شفرات"): إطار ألمنيوم عحدود السقف + شفرات بتلف على محورها (فتح/سكر)
+  if(ceilingTypeNow === 'louver' && ceilingPts && ceilingPts.length >= 4){
+    buildLouverRoof3D(target, ceilingPts.slice(0,-1), heightM, MMTOM);
+  }
+  if(ceilingTypeNow !== 'slide' && ceilingTypeNow !== 'louver' && ceilingPts && ceilingPts.length >= 4){
     const cxs = ceilingPts.map(q=>q.x), cys = ceilingPts.map(q=>q.y);
     const ccx = (Math.min(...cxs)+Math.max(...cxs))/2, ccy = (Math.min(...cys)+Math.max(...cys))/2;
     const isSandwich = ceilingTypeNow === 'sandwich';
@@ -19682,6 +19875,7 @@ async function buildRoom3DScene(it, wrap){
     // تحت) - نفس حلقة الرندر الوحيدة، بدون أي requestAnimationFrame موازي (نفس مبدأ إصلاح تسجيل الفيديو
     // فوق: لازم حلقة رندر وحيدة بس للـcanvas).
     if(room3D.ceilingAnim) updateCeilingSlideAnimationFrame();
+    if(room3D.louverAnim) updateLouverFrame();
     renderer.render(scene, camera);
   }
   animate();
@@ -19952,7 +20146,78 @@ function updateCeilingSlideAnimationFrame(){
     if(btn){ btn.disabled = false; btn.textContent = room3D.ceilingOpen ? '⏹ سكّر السقف' : '▶️ افتح السقف'; }
   }
 }
+// 🪭 2026-12-05: سقف شفرات ألمنيوم (لوفر / بيرغولا بيوكلايمتك). الشفرات بتمتد عالضلع القصير ومصفوفة عالطويل
+// (كل 200مم)، طول كل شفرة = عرض السقف عند مكانها (بيمشي مع الأشكال الغير مستطيلة). إطار ألمنيوم عكل ضلع.
+const LOUVER_PITCH_MM = 200, LOUVER_OPEN_RAD = 1.35;
+function buildLouverRoof3D(target, polyMM, heightM, MMTOM){
+  room3D.louvers = room3D.louvers || []; room3D.ceilingObjects = room3D.ceilingObjects || [];
+  const alu = new THREE.MeshStandardMaterial({ color:0x3a3d42, metalness:0.45, roughness:0.45 });
+  const blMat = new THREE.MeshStandardMaterial({ color:0xc9cdd2, metalness:0.35, roughness:0.5, side:THREE.DoubleSide });
+  const xs = polyMM.map(q=>q.x), ys = polyMM.map(q=>q.y);
+  const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
+  // إطار (جسور) عكل ضلع
+  const beamH = 0.18, beamW = 0.1;
+  for(let i=0;i<polyMM.length;i++){
+    const a = polyMM[i], b = polyMM[(i+1)%polyMM.length];
+    const L = Math.hypot(b.x-a.x, b.y-a.y)*MMTOM; if(L < 0.01) continue;
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(L + beamW, beamH, beamW), alu);
+    beam.position.set((a.x+b.x)/2*MMTOM, heightM - beamH/2 + 0.02, (a.y+b.y)/2*MMTOM);
+    beam.rotation.y = Math.atan2(-(b.y-a.y), b.x-a.x);
+    beam.castShadow = true; target.add(beam); room3D.ceilingObjects.push(beam);
+  }
+  // الشفرات: بتمتد عالضلع القصير
+  const spanAlongX = (maxX-minX) <= (maxY-minY); // الشفرة ممدودة عمحور X، ومصفوفة عمحور Y
+  const lo = spanAlongX ? minY : minX, hi = spanAlongX ? maxY : maxX;
+  const n = Math.max(1, Math.floor((hi - lo - 60) / LOUVER_PITCH_MM));
+  const step = (hi - lo) / (n + 1);
+  const scan = (t)=>{ // تقاطع خط (y=t أو x=t) مع المضلع → [min,max]
+    const hits = [];
+    for(let i=0;i<polyMM.length;i++){
+      const a = polyMM[i], b = polyMM[(i+1)%polyMM.length];
+      const ac = spanAlongX ? a.y : a.x, bc = spanAlongX ? b.y : b.x;
+      if((ac <= t && bc > t) || (bc <= t && ac > t)){
+        const f = (t - ac) / (bc - ac);
+        hits.push(spanAlongX ? a.x + (b.x-a.x)*f : a.y + (b.y-a.y)*f);
+      }
+    }
+    return hits.length >= 2 ? [Math.min(...hits), Math.max(...hits)] : null;
+  };
+  for(let k=1;k<=n;k++){
+    const t = lo + step*k, r = scan(t); if(!r) continue;
+    const len = Math.max(0.05, (r[1]-r[0]-beamW*1000)*MMTOM);
+    const geo = spanAlongX ? new THREE.BoxGeometry(len, 0.025, LOUVER_PITCH_MM*0.001*0.96) : new THREE.BoxGeometry(LOUVER_PITCH_MM*0.001*0.96, 0.025, len);
+    const m = new THREE.Mesh(geo, blMat);
+    const mid = (r[0]+r[1])/2;
+    m.position.set((spanAlongX ? mid : t)*MMTOM, heightM - 0.07, (spanAlongX ? t : mid)*MMTOM);
+    m.castShadow = true; m.receiveShadow = true;
+    target.add(m); room3D.ceilingObjects.push(m);
+    room3D.louvers.push({ mesh:m, axis: spanAlongX ? 'x' : 'z' });
+  }
+}
+function setLouverAngle(a){
+  (room3D.louvers || []).forEach(l=>{ if(l.axis === 'x') l.mesh.rotation.x = a; else l.mesh.rotation.z = a; });
+}
+function updateLouverFrame(){
+  const an = room3D.louverAnim; if(!an) return;
+  const t = Math.min(1, (performance.now() - an.start) / 1400);
+  setLouverAngle(an.from + (an.to - an.from) * easeInOutCubicCeilingSlide(t));
+  if(t >= 1){
+    room3D.louverAnim = null; room3D.louverOpen = an.to > 0.01;
+    const btn = document.getElementById('room3DCeilingSlideBtn');
+    if(btn){ btn.disabled = false; btn.textContent = room3D.louverOpen ? '⏹ سكّر الشفرات' : '▶️ افتح الشفرات'; }
+  }
+}
+window.__mzRoom3D = ()=>room3D;
+window.__mzLouverState = ()=>({ n:(room3D.louvers||[]).length, open: !!room3D.louverOpen, angle: (room3D.louvers&&room3D.louvers[0]) ? (room3D.louvers[0].axis==='x' ? room3D.louvers[0].mesh.rotation.x : room3D.louvers[0].mesh.rotation.z) : null });
 function toggleCeilingSlideAnimation(){
+  if(room3D.renderer && room3D.louvers && room3D.louvers.length){ // 🪭 سقف شفرات
+    if(room3D.louverAnim) return;
+    const from = room3D.louverOpen ? LOUVER_OPEN_RAD : 0;
+    room3D.louverAnim = { start: performance.now(), from, to: room3D.louverOpen ? 0 : LOUVER_OPEN_RAD };
+    const btn = document.getElementById('room3DCeilingSlideBtn');
+    if(btn){ btn.disabled = true; btn.textContent = room3D.louverOpen ? '⏳ عم تسكّر الشفرات...' : '⏳ عم تفتح الشفرات...'; }
+    return;
+  }
   if(!room3D.renderer || room3D.ceilingAnim) return; // لسا ما في مشهد مفتوح، أو في حركة شغالة أصلًا
   if(!room3D.ceilingPanels || room3D.ceilingPanels.length < 2) return;
   startCeilingSlideAnimation(!room3D.ceilingOpen);
@@ -20001,6 +20266,7 @@ function closeRoom3D(){
   room3D.ceilingObjects = null;
   room3D.ceilingAnim = null;
   room3D.ceilingOpen = false;
+  room3D.louvers = null; room3D.louverAnim = null; room3D.louverOpen = false;
   const overlay = document.getElementById('room3DOverlay');
   if(overlay) overlay.style.display = 'none';
   const btn = document.getElementById('room3DRecordBtn');
@@ -21231,6 +21497,7 @@ function renderCeilingSidesUI(it){
   // 🆕 2026-10-04.5: محدد نوع السقف + إظهار إعدادات الألواح المتحركة بس لو النوع 'سحّاب'.
   const typeSel = document.getElementById('inCeilingType');
   if(typeSel) typeSel.value = getCeilingType(it);
+  { const cr = document.getElementById('inCeilingRow'); if(cr) cr.checked = it.ceilingRow === true; }
   const slideCtl = document.getElementById('ceilingSlideControls');
   if(slideCtl) slideCtl.style.display = getCeilingType(it) === 'slide' ? '' : 'none';
   // 🆕 2026-09-30: طلب حمدي - لو في شكل سقف مستقل مرسوم بالفأرة (it.ceilingSides)، قائمة "بروز لكل
@@ -21305,7 +21572,7 @@ function buildCeilingSVG(it){
   // جهة انزلاقه الحالية (أزرق = شمال ⟵، برتقالي = يمين ⟶) والكليك عليه بيبدّل الجهة فورًا.
   const slidePanels = getCeilingSlidePanelsMM(it);
   const ceilType = getCeilingType(it);
-  const ceilFill = ceilType === 'sandwich' ? 'rgba(205,200,190,0.75)' : (ceilType === 'glass' ? 'rgba(120,180,220,0.30)' : 'rgba(120,180,220,0.18)');
+  const ceilFill = ceilType === 'louver' ? 'url(#mzLouverPat)' : ceilType === 'sandwich' ? 'rgba(205,200,190,0.75)' : (ceilType === 'glass' ? 'rgba(120,180,220,0.30)' : 'rgba(120,180,220,0.18)');
   let panelsSvg = '';
   if(slidePanels.length){
     const dirColor = { left:'rgba(15,136,205,0.38)', right:'rgba(214,113,17,0.38)' };
@@ -21329,6 +21596,7 @@ function buildCeilingSVG(it){
   return `
   <svg viewBox="${-pad} ${-pad} ${totalW} ${totalH}" width="${totalW}" height="${totalH}" xmlns="http://www.w3.org/2000/svg">
     <polygon points="${floorPolyStr}" fill="none" stroke="var(--wd-ink-dim,#6b7280)" stroke-width="1.5" stroke-dasharray="4,3"/>
+    ${ceilType === 'louver' ? '<defs><pattern id="mzLouverPat" width="8" height="8" patternUnits="userSpaceOnUse"><rect width="8" height="8" fill="rgba(200,204,208,0.55)"/><line x1="0" y1="4" x2="8" y2="4" stroke="#4b5563" stroke-width="2"/></pattern></defs>' : ''}
     <polygon class="ceil-main-poly" data-ceiling-type="${ceilType}" points="${polyStr}" fill="${ceilFill}" stroke="var(--wd-ink)" stroke-width="2"/>
     ${panelsSvg}
     ${labelsSvg}
@@ -23377,7 +23645,7 @@ function mzFixMisguessedHandrail(it, rd){
 }
 
 // حقول إضافية (هاندريل / شاور / فورست / مراوح) كانت ما تنحفظ مع التصميم فترجع للقيم الافتراضية بعد إعادة البناء
-const SAVED_EXTRA_KEYS = ['giyPanels','giyDed','planForItemId','showerMount','showerClampFloor','showerClampWall','hrDimMode','hrFlatBackup','hrFlatSegs','hrPlan','hrGlassHeight','hrKind','hrMount','hrPanelCount','hrPanelWidth','hrSegments','hrStandoffPairs','hrTotalLength','showerLeftPanel','showerRightPanel','showerLeftWidth','showerRightWidth','showerTotalMode','showerGlassMm','showerWallL','showerWallR','showerWallGap','frostPattern','frostTopClearH','frostBottomClearH','exhaustFans','pgHeight','pgMount','pgPostsPerRow','pgPost','pgBeam','pgSlat','pgSlatGap','pgRoof','pgMaterial','pgPostStyle','pgDblGap','pgCornerF','pgCornerS','pgInfill','pgInfillGap','pgInfillCount','pgInfillDir','pgPostCustom','r3dColor','r3dGlass','r3dBg'];
+const SAVED_EXTRA_KEYS = ['giyPanels','giyDed','ceilingRow','ceilingRowUid','planForItemId','showerMount','showerClampFloor','showerClampWall','hrDimMode','hrFlatBackup','hrFlatSegs','hrPlan','hrGlassHeight','hrKind','hrMount','hrPanelCount','hrPanelWidth','hrSegments','hrStandoffPairs','hrTotalLength','showerLeftPanel','showerRightPanel','showerLeftWidth','showerRightWidth','showerTotalMode','showerGlassMm','showerWallL','showerWallR','showerWallGap','frostPattern','frostTopClearH','frostBottomClearH','exhaustFans','pgHeight','pgMount','pgPostsPerRow','pgPost','pgBeam','pgSlat','pgSlatGap','pgRoof','pgMaterial','pgPostStyle','pgDblGap','pgCornerF','pgCornerS','pgInfill','pgInfillGap','pgInfillCount','pgInfillDir','pgPostCustom','r3dColor','r3dGlass','r3dBg'];
 function buildItemFromSavedDesign(design, uid, label){
   const _it = {
     id: nextId++,
@@ -23631,6 +23899,7 @@ function wdSaveAndClose(){
     };
   });
   if(window.wdApplyBack) window.wdApplyBack(results);
+  try{ mzSyncCeilingRows(); }catch(e){ console.warn('[سطر السقف]', e); }
   // 🛠️ 2026-10-04.14: الزر اسمه "احفظه" فلازم فعلًا يحفظ - لو التصميم مرتبط بمسودة/تصميم محفوظ أو إله رقم مرجعي منكتبه عالدرايف تلقائيًا.
   try{
     const refNow = ((document.getElementById('m-ref') && document.getElementById('m-ref').value) || '').trim();
@@ -24115,7 +24384,7 @@ function mzHouseBuildRooms(spec, uidMap){
     if(spec.wallHex) r.wallColorHex = spec.wallHex;
     if(bId){ r.buildingId = bId; r.floorLevel = f; }
     const top = f === floors;
-    r.ceilingType = top && (spec.roof === 'glass' || spec.roof === 'slide') ? spec.roof : 'sandwich';
+    r.ceilingType = top && (spec.roof === 'glass' || spec.roof === 'slide' || spec.roof === 'louver') ? spec.roof : 'sandwich';
     r.roomSides = ['front', 'right', 'back', 'left'].map(wl => {
       const L = Math.round(((wl === 'front' || wl === 'back') ? spec.W : spec.D) * 1000);
       const ops = (spec.open || []).filter(o => o.wall === wl && (o.floor || 1) === f)
