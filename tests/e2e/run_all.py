@@ -258,6 +258,36 @@ async def t_camera_quad(p, b, port):
     await ctx.close()
 
 
+async def t_house3d_items(p, b, port):
+    """🏠 2026-12-05 (حمدي: "بإضافة الفتحة مو مكتوب كل البنود تبعي"): إضافة فتحة فيها كل بنود الكتالوج + درابزين ألمنيوم + جدار ودرابزين متحرك"""
+    print('• 🏠 صمم بيتك: كل البنود بإضافة الفتحة')
+    ctx = await new_ctx(p, b); pg = await ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
+    pg.on('dialog', lambda d: asyncio.ensure_future(d.accept()))
+    await open_tool(pg, port, [])
+    await pg.evaluate("ITEMS.push({en:'Scroll System', ar:'سيستم سكرول', specEn:'', glassEn:'', glassAr:''})")
+    await pg.evaluate("mzHouseOpen()"); await pg.wait_for_timeout(1000)
+    await pg.click('[data-type="room"]'); await pg.wait_for_timeout(200)
+    await pg.click('[data-t="1"]'); await pg.wait_for_timeout(200)
+    o = await pg.evaluate("[document.querySelectorAll('#hAddK optgroup')[1] ? document.querySelectorAll('#hAddK optgroup')[1].querySelectorAll('option').length : 0, ITEMS.length, Array.from(document.querySelectorAll('#hAddK option')).map(x => x.textContent)]")
+    check(o[0] == o[1] and o[1] > 10 and 'جدار ودرابزين متحرك' in o[2] and 'درابزين ألمنيوم' in o[2] and 'سيستم سكرول' in o[2], 'القائمة فيها كل بنود الكتالوج (' + str(o[0]) + ') + الدرابزين والجدار المتحرك')
+    K = await pg.evaluate("""(() => { const f = MzHouse3D._internals.kindFromItem; return [f({en:'Guillotine Glass System'}), f({ar:'جدار ودرابزين متحرك'}), f({en:'Glass Handrail for Balcony'}), f({en:'Cast Aluminum Handrail'}), f({en:"Aluminum's Sliding Doors"}), f({en:'Folding Door EU'}), f({en:'Hinged Window'})]; })()""")
+    check(K == ['mov', 'mov', 'rail', 'arail', 'sdoor', 'fold', 'cas'], 'نوع الفتحة من اسم البند ' + str(K))
+    gi = await pg.evaluate("ITEMS.findIndex(x => /^glass handrail for balcony/i.test(x.en))")
+    n0 = await pg.evaluate("document.querySelectorAll('#hPg .ol li').length")
+    await pg.select_option('#hAddK', 'i:' + str(gi)); await pg.select_option('#hAddW', 'left'); await pg.click('#hAdd'); await pg.wait_for_timeout(250)
+    sel = await pg.evaluate("[document.querySelector('[data-o=kind]').value, document.querySelector('[data-o=item]').value]")
+    await pg.select_option('#hAddK', 'mov'); await pg.select_option('#hAddW', 'right'); await pg.click('#hAdd'); await pg.wait_for_timeout(250)
+    n1 = await pg.evaluate("document.querySelectorAll('#hPg .ol li').length")
+    check(sel == ['rail', str(gi)] and n1 == n0 + 2, 'اختيار بند من الكتالوج = الفتحة بنوعها وصنفها مربوط ' + str([sel, n0, n1]))
+    await pg.click('[data-t="3"]'); await pg.wait_for_timeout(200)
+    await pg.click('#hBuild'); await pg.wait_for_timeout(2500)
+    shapes = await pg.evaluate("WD.__t.items().map(i => i.shapeType)")
+    names = await pg.evaluate("Array.from(document.querySelectorAll('#qty-rows tr')).map(tr => tr.querySelector('.item-input').value)")
+    check('guillotine' in shapes and 'handrail' in shapes and 'جدار ودرابزين متحرك' in names, 'بعد البناء: الجدار المتحرك صار بند غيوتن والدرابزين هاندريل ' + str([shapes, names]))
+    check(not errs, 'بلا أخطاء ' + str(errs[:3]))
+    await ctx.close()
+
+
 async def t_house3d(p, b, port):
     """🏠 صمم بيتك = بداية سريعة للمصمم (2026-12-05): المعالج ← غرف/طوابق/فتحات مربوطة بأسطر العرض/سقف أو جملون ← الثري دي الموحّد"""
     print('• 🏠 صمم بيتك (بداية سريعة للمصمم)')
@@ -4636,7 +4666,7 @@ async def main():
         b = await p.chromium.launch()
         only = sys.argv[sys.argv.index('--only') + 1].split(',') if '--only' in sys.argv else None
         for fn, args in [(t_types_and_roundtrip, ()), (t_old_misguessed, ()), (t_handrail_plan, ()), (t_handrail_template, ()), (t_note_pdf_import, ()), (t_supply_item_change, ()), (t_syria_wording, ()), (t_quote_options, ()), (t_glass_partition, ()), (t_dup_quote_new_client, ()), (t_glass_on_sketch, ()), (t_hr_print_total, ()), (t_row_insert_below, ()), (t_items_manager_audit, ()), (t_print_hides_toasts, ()), (t_plan_any_item, ()), (t_wd_header_toggle, ()), (t_shower_mount, ()), (t_design_partial_ref, ()), (t_handrail_draw, (False,)), (t_handrail_draw, (True,)), (t_edit_panel, (False,)), (t_edit_panel, (True,)), (t_catalog, ()), (t_drive_proxy, ()),
-                         (t_share_pdf, ()), (t_share_pick, ()), (t_cad_import, ()), (t_quotes_server, ()), (t_company, ()), (t_fx_bar, ()), (t_acct_ai, ()), (t_acct_en, ()), (t_acct_review, ()), (t_dash_en, ()), (t_auth_headers, ()), (t_payroll_auto, ()), (t_warranty_template, ()), (t_hr3d_toolbar, ()), (t_print_titles, ()), (t_dash_accountant, ()), (t_quote_status, ()), (t_tickets, ()), (t_sliding_ids, ()), (t_view_version, ()), (t_shower_wall, ()), (t_camera_quad, ()), (t_house3d, ()), (t_room3d_scenes, ()), (t_room_open_seg, ()), (t_louver_roof, ()), (t_merge_rows, ()), (t_guillotine, ()), (t_real3d, ()), (t_real3d_pergola, ()), (t_pergola_posts, ()), (t_hr_sizes_steppers, ()), (t_survey, ()), (t_cutplan, ()), (t_install_checklist, ()), (t_techcat, ()), (t_catalog_manage, ()), (t_techcat_video_edit, ()), (t_back_button, ()), (t_design_new_item_confirm, ()), (t_mobile_delete_item, ()), (t_refresh_restore, ()), (t_items_sync, ()), (t_dash_items_mgr, ()), (t_activity_log, ()), (t_proc_products, ()), (t_collections, ()), (t_acct_statement_wa, ()), (t_acct_syp_invoice, ()), (t_owner_stale_session, ()), (t_dash_seed_load, ()), (t_users_columns, ()), (t_save_speed, ()), (t_fast_save, ()), (t_fast_save_real_pdf, ()), (t_wa_quote_draft, ()), (t_wa_pdf, ()), (t_price_sync, ()), (t_sufiya_site, (tmp,))]:
+                         (t_share_pdf, ()), (t_share_pick, ()), (t_cad_import, ()), (t_quotes_server, ()), (t_company, ()), (t_fx_bar, ()), (t_acct_ai, ()), (t_acct_en, ()), (t_acct_review, ()), (t_dash_en, ()), (t_auth_headers, ()), (t_payroll_auto, ()), (t_warranty_template, ()), (t_hr3d_toolbar, ()), (t_print_titles, ()), (t_dash_accountant, ()), (t_quote_status, ()), (t_tickets, ()), (t_sliding_ids, ()), (t_view_version, ()), (t_shower_wall, ()), (t_camera_quad, ()), (t_house3d, ()), (t_room3d_scenes, ()), (t_room_open_seg, ()), (t_house3d_items, ()), (t_louver_roof, ()), (t_merge_rows, ()), (t_guillotine, ()), (t_real3d, ()), (t_real3d_pergola, ()), (t_pergola_posts, ()), (t_hr_sizes_steppers, ()), (t_survey, ()), (t_cutplan, ()), (t_install_checklist, ()), (t_techcat, ()), (t_catalog_manage, ()), (t_techcat_video_edit, ()), (t_back_button, ()), (t_design_new_item_confirm, ()), (t_mobile_delete_item, ()), (t_refresh_restore, ()), (t_items_sync, ()), (t_dash_items_mgr, ()), (t_activity_log, ()), (t_proc_products, ()), (t_collections, ()), (t_acct_statement_wa, ()), (t_acct_syp_invoice, ()), (t_owner_stale_session, ()), (t_dash_seed_load, ()), (t_users_columns, ()), (t_save_speed, ()), (t_fast_save, ()), (t_fast_save_real_pdf, ()), (t_wa_quote_draft, ()), (t_wa_pdf, ()), (t_price_sync, ()), (t_sufiya_site, (tmp,))]:
             if only and fn.__name__ not in only: continue
             await fn(p, b, port, *args)
         await b.close()
