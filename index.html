@@ -9205,23 +9205,23 @@ window.wdApplyBack = function(results){
         <option value="9">9 بنود بالصفحة</option>
       </select>
       <button class="printBtn" onclick="preparePrint()">🖨️ طباعة / حفظ PDF</button>
-      <button class="printBtn" onclick="open3DPreview()">🧊 عرض ثري دي</button>
+      <button class="printBtn" onclick="open3DPreview()" title="صورة ثري دي واقعية لكل بند (شباك/باب...) لحالو">🧊 ثري دي البنود</button>
       <button class="printBtn" onclick="window.openCameraOverlay()">📷 كاميرا</button>
       <button class="printBtn" onclick="openPurchasingOverlay()">🛒 المشتريات</button>
       <button class="printBtn" onclick="openMfgSizesOverlay()">📐 مقاسات التصنيع</button>
-      <!-- 🆕 2026-09-30.15 (طلب حمدي) - اختصار سريع لأزرار الغرفة/المجلس (ثري دي حقيقي، رسم المسقط، رسم السقف) بشريط الأزرار العلوي -->
-      <button class="printBtn" onclick="quickOpenRoom3DFromToolbar()" title="بدك تكوني حددتي بند غرفة/مجلس، أو منختارلك أول وحدة موجودة تلقائيًا">🏠 ثري دي الغرفة</button>
-      <button class="printBtn" onclick="quickStartRoomFloorDrawFromToolbar()" title="بدك تكوني حددتي بند غرفة/مجلس، أو منختارلك أول وحدة موجودة تلقائيًا">✏️ ارسم المسقط</button>
-      <!-- 🛠️ 2026-10-02 (توضيح بعد سؤال حمدي: صار عنا زرين بنفس اسم "ارسم السقف" - هاد وزر quickDrawRoofFromToolbar
-           تحت - رغم إنهم لوظيفتين مختلفتين تمامًا: هاد سقف داخلي مسطّح 2D تابع لبند الغرفة نفسها، والتاني
-           سقف جملوني خارجي بزجاج ثابت حقيقي بالثري دي. غيّرنا النص هون بس حتى يبين الفرق فورًا بالترويسة). -->
-      <button class="printBtn" onclick="quickStartCeilingDrawFromToolbar()" title="سقف داخلي مسطّح (ثنائي الأبعاد فقط) تابع لبند الغرفة/المجلس نفسه - مختلف عن سقف الجملون الخارجي. بدك تكوني حددتي بند غرفة/مجلس، أو منختارلك أول وحدة موجودة تلقائيًا">🔲 سقف داخلي (2D)</button>
-      <!-- 🆕 2026-10-01.9 (طلب حمدي) - رابع اختصار كان ناقص: عرض السقف الجملوني المتحرك بالثري دي -->
-      <button class="printBtn" onclick="quickOpenGableRoof3DFromToolbar()" title="بدك تكوني حددتي بند سقف جملون متحرك، أو منختارلك أول وحدة موجودة تلقائيًا">🏕️ ثري دي السقف الجملوني</button>
-      <!-- 🆕 2026-10-02 (طلب حمدي: "لازم السقف يعتبر كأنه بند من البنود بالنسبة للرسم... بختار رسم
-           السقف فبيفتحلي بند بالمصمم وببدأ فيه") - خامس اختصار: يبدأ رسم مسقط سقف جملون موحّد مباشرة،
-           وينشئ سقف جملون جديد تلقائيًا لو ما في ولا وحدة بالتصميم بعد (نفس مبدأ إضافة شباك جديد). -->
-      <button class="printBtn" onclick="quickDrawRoofFromToolbar()" title="بينشئلك سقف جملون جديد تلقائيًا لو ما في ولا وحدة بعد، وبيفتحلك رسم مسقط السقف فورًا">🏗️ ارسم السقف</button>
+      <!-- 🧊 2026-12-05 (حمدي: "ادمج كل افكار الثري دي بمكان واحد"): الأزرار الخمسة (ثري دي الغرفة، ارسم المسقط، سقف داخلي،
+           ثري دي الجملون، ارسم السقف) صارت زر واحد «🏠 ثري دي» مع قائمة. «افتح الثري دي» بيفتح المشهد الموحّد: البناية بكل
+           طوابقها + سقفها أو الجملون المتحرك فوقها. -->
+      <span id="mz3dMenuWrap" style="position:relative;display:inline-block;">
+        <button class="printBtn" type="button" onclick="mzToggle3DMenu(event)">🏠 ثري دي ▾</button>
+        <div id="mz3dMenu" style="display:none;position:absolute;top:100%;inset-inline-start:0;z-index:50;background:#fff;border:1px solid #cbd5e1;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:6px;min-width:250px;">
+          <button class="printBtn" type="button" style="display:block;width:100%;margin:3px 0;text-align:start" onclick="mzHide3DMenu();mzOpenUnified3D()">🏠 افتح الثري دي (البناية + السقف/الجملون)</button>
+          <button class="printBtn" type="button" style="display:block;width:100%;margin:3px 0;text-align:start" onclick="mzHide3DMenu();quickStartRoomFloorDrawFromToolbar()">✏️ ارسم المسقط (أرضية الغرفة)</button>
+          <button class="printBtn" type="button" style="display:block;width:100%;margin:3px 0;text-align:start" onclick="mzHide3DMenu();quickStartCeilingDrawFromToolbar()">🔲 سقف الغرفة (ساندويتش/زجاج/سحّاب)</button>
+          <button class="printBtn" type="button" style="display:block;width:100%;margin:3px 0;text-align:start" onclick="mzHide3DMenu();quickDrawRoofFromToolbar()">🏗️ ارسم سقف الجملون المتحرك</button>
+          <button class="printBtn" type="button" style="display:block;width:100%;margin:3px 0;text-align:start" onclick="mzHide3DMenu();if(window.mzHouseOpen) mzHouseOpen()">🏠 صمم بيتك (بداية سريعة: طوابق وفتحات وسقف)</button>
+        </div>
+      </span>
     </div>
     <div class="wd-header-toggle"><button id="wdHeaderToggleBtn" onclick="toggleWdHeader()" type="button">▼ إظهار الترويسة والأدوات</button></div>
   </header>
@@ -19651,6 +19651,20 @@ async function openRoom3DForItem(it){
   }
 }
 window.openRoom3DForItem = openRoom3DForItem;
+// 🧊 2026-12-05: زر «🏠 ثري دي» الموحّد - بيختار شو يفتح حسب البند المحدد (غرفة/طابق ← البناية كلها، جملون ← الجملون مع بنايته)
+function mzOpenUnified3D(){
+  const sel = getSelected();
+  if(sel && isRoom(sel)) return openRoom3DForItem(sel);
+  if(sel && isGableRoof(sel)) return openGableRoof3D(sel);
+  const r = items.find(i => isRoom(i)); if(r) return openRoom3DForItem(r);
+  const g = items.find(i => isGableRoof(i)); if(g) return openGableRoof3D(g);
+  alert('ما في غرفة أو جملون بالتصميم لسا. ابدأ من «🏠 صمم بيتك» بالقائمة، أو ضيف غرفة/مجلس.');
+}
+window.mzOpenUnified3D = mzOpenUnified3D;
+function mzHide3DMenu(){ const m = document.getElementById('mz3dMenu'); if(m) m.style.display = 'none'; }
+function mzToggle3DMenu(e){ if(e) e.stopPropagation(); const m = document.getElementById('mz3dMenu'); if(!m) return; m.style.display = m.style.display === 'none' ? 'block' : 'none'; }
+window.mzHide3DMenu = mzHide3DMenu; window.mzToggle3DMenu = mzToggle3DMenu;
+document.addEventListener('click', (e) => { const w = document.getElementById('mz3dMenuWrap'); if(w && !w.contains(e.target)) mzHide3DMenu(); });
 // 🔎 للفحوصات: عدد المجسمات بمشهد الغرفة/الجملون (بيتأكد إنو الدمج ما ضيّع ولا زاد شي)
 window.__mz3dStats = function(which){
   const st = which === 'gable' ? gableRoof3D : room3D; const sc = st && st.scene; if(!sc) return null;

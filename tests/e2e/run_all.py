@@ -319,6 +319,18 @@ async def t_room3d_scenes(p, b, port):
     await pg.evaluate("openDesignerFromToolbar()"); await pg.wait_for_timeout(1200)
     await pg.evaluate("addItem('room')"); await pg.wait_for_timeout(300)
     rid = await pg.evaluate("WD.__t.items().filter(i => i.shapeType === 'room').slice(-1)[0].id")
+    # زر «🏠 ثري دي» الموحّد بالشريط (بدل 5 أزرار) - القائمة ظاهرة ومش مقطوعة، و«افتح» بيفتح مشهد الغرفة المحددة
+    nbtn = await pg.evaluate("Array.from(document.querySelectorAll('button')).filter(b => /quickOpenRoom3DFromToolbar|quickOpenGableRoof3DFromToolbar/.test(b.getAttribute('onclick') || '')).length")
+    await pg.evaluate("document.querySelector('#mz3dMenuWrap > button').click()"); await pg.wait_for_timeout(200)
+    vis = await pg.evaluate("(function(){ var m = document.getElementById('mz3dMenu'); var b = m.querySelector('button'); var r = b.getBoundingClientRect(); var el = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return m.style.display === 'block' && r.height > 10 && (el === b || b.contains(el)); })()")
+    check(nbtn == 0 and vis, 'زر «🏠 ثري دي» الواحد: القائمة ظاهرة وقابلة للكبس (والأزرار القديمة انشالت) ' + str([nbtn, vis]))
+    await pg.evaluate("document.querySelector('#mz3dMenu button').click()")
+    u = None
+    for _ in range(30):
+        await pg.wait_for_timeout(200); u = await pg.evaluate("window.__mz3dStats && window.__mz3dStats('room')")
+        if u: break
+    check(u and u['meshes'] > 5 and await pg.evaluate("document.getElementById('mz3dMenu').style.display") == 'none', '«افتح الثري دي» فتح مشهد الغرفة المحددة')
+    await pg.evaluate("closeRoom3D()"); await pg.wait_for_timeout(200)
     out = {}
     for ct in ['sandwich', 'glass', 'slide']:
         await pg.evaluate("(a) => onCeilingTypeField(a[0], a[1])", [rid, ct]); await pg.wait_for_timeout(100)
