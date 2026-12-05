@@ -19078,7 +19078,13 @@ function buildRoomFurniture3D(scene, floorPts, n, MMTOM){
 // بالثري دي إطلاقًا (الغرفة بالثري دي هلق جدران + أرضية بس)، وميزة السقف صارت مقصورة على رسم
 // شكلها كمسقط 2D بس (شوف computeCeilingPolygonMM/toggleCeilingFreehandDraw فوق).
 
-async function buildRoom3DScene(it, wrap){
+// 🧊 2026-12-05 (حمدي: "بدي ادمج كل افكار الثري دي بمكان واحد... اي شي مكرر... صلحه او الغيه"): بناء الغرفة/
+// المجلس بالثري دي (أرضية المسقط + السقف بنوعه + الحيطان والشبابيك والأبواب + الفرش) صار بمكان واحد بس. قبل هيك كان
+// في نسختين من نفس الكود (وحدة لمشهد الغرفة ووحدة لمشهد الجملون) وأي تصليح بوحدة ما يوصل للتانية.
+// target = المشهد أو THREE.Group (للطوابق: الغروب بيترفع بارتفاع الطوابق تحته). opts: ceiling (افتراضي نعم)،
+// furniture (افتراضي نعم)، keepCeilingState (كذا غرفة بمشهد واحد).
+async function addRoomToScene(target, it, opts){
+  opts = opts || {};
   const MMTOM = 1/1000;
   const pts = computeRoomPolygonMM(it);
   const n = it.roomSides.length;
@@ -19093,47 +19099,6 @@ async function buildRoom3DScene(it, wrap){
     if(!isNaN(parsed)) wallColorNum = parsed;
   }
 
-  const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xbfe0f2);
-  // 🆕 2026-09-26 (ملاحظة حمدي: "قصة الثري دي لسعتو فقير") - ضباب خفيف بلون السما نفسو حتى يصير في
-  // إحساس عمق حقيقي (الأشياء البعيدة تختفي تدريجيًا بالأفق) بدل ما يطلع المشهد "مسطّح" ومقطوع فجأة.
-  scene.fog = new THREE.Fog(0xbfe0f2, 18, 70);
-  scene.add(new THREE.AmbientLight(0xffffff, 0.7));
-  const sun = new THREE.DirectionalLight(0xffffff, 0.85);
-  sun.position.set(12, 20, 9);
-  // 🆕 2026-09-26 (ملاحظة حمدي: "قصة الثري دي لسعتو فقير") - أهم غيبة كانت الظلال: بدون ظل، كل شي
-  // (حيطان/فرش/أبواب) طالع كإنو "طايف" بالهوا وملتصق بالخلفية، مش واقف فعليًا عالأرض. هلق منفعّل
-  // ظلال حقيقية من الشمس (الضوء الرئيسي)، بصندوق كاميرا ظل واسع كفاية (± 30 متر) يغطي أي غرفة معقولة
-  // الحجم بدون ما نربطه بحساب نصف قطر المشهد (يلي بيتحسب لاحقًا تحت).
-  sun.castShadow = true;
-  sun.shadow.mapSize.width = 2048;
-  sun.shadow.mapSize.height = 2048;
-  sun.shadow.camera.left = -30; sun.shadow.camera.right = 30;
-  sun.shadow.camera.top = 30; sun.shadow.camera.bottom = -30;
-  sun.shadow.camera.near = 1; sun.shadow.camera.far = 80;
-  sun.shadow.bias = -0.0015;
-  scene.add(sun);
-  const fill = new THREE.DirectionalLight(0xffffff, 0.35);
-  fill.position.set(-10, 8, -10);
-  scene.add(fill);
-
-  // أرضية واسعة (عشب/أرض محيطة) حتى المبنى ما يطلع طايف بالفضاء
-  const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(300,300),
-    new THREE.MeshStandardMaterial({ color:0x8fae6e, roughness:1 })
-  );
-  ground.rotation.x = -Math.PI/2;
-  ground.position.y = -0.03;
-  ground.receiveShadow = true;
-  scene.add(ground);
-
-  // بلاطة الأرضية (شكل المضلع نفسو - مسقط Plan) - THREE.Shape بمستوى XY محلي، وبعدين بندوّر المِش
-  // كامل -90° حول X حتى يصير أفقي (محلي y -> world Z بالسالب، محلي x -> world X متل ما هو).
-  // 🛠️ إصلاح 2026-09-26 (ملاحظة حمدي: "كأنه في شي معكوس لما بشوف الثري دي مقارنة بالمسقط") - مسقط
-  // الأرضية/السقف 2D (buildRoomSVG/buildCeilingSVG) بيرسم بكسل.y = مم.y مباشرة (بدون قلب إشارة).
-  // هون كان محلي Y = +مم.y، وبما إنو الدوران -90° حول X بيحول محلي Y لعالم Z بالسالب، كان عالم Z =
-  // -مم.y - أي انعكاس (مرآة) لاتجاه الدوران/الترقيم مقارنة بالمسقط 2D. الحل: نقلب الإشارة هون (محلي
-  // Y = -مم.y) حتى يصير عالم Z = +مم.y بعد الدوران - نفس اتجاه المسقط 2D بالضبط (بدون أي انعكاس).
   const shape = new THREE.Shape();
   pts.slice(0,n).forEach((p,i)=>{
     const X = p.x*MMTOM, Y = -p.y*MMTOM;
@@ -19146,7 +19111,7 @@ async function buildRoom3DScene(it, wrap){
   );
   floorMesh.rotation.x = -Math.PI/2;
   floorMesh.receiveShadow = true;
-  scene.add(floorMesh);
+  target.add(floorMesh);
 
   // 🆕 2026-09-24 (وتصحيح 2026-09-26): السقف إلو شكل خاص فيه ممكن يبرز عن الأرضية - منجيبو من
   // computeCeilingPolygonMM (بروز/overhang بالمم لكل ضلع، محسوب بحيث يضل الشكل مقفول وموازي دايمًا).
@@ -19155,23 +19120,26 @@ async function buildRoom3DScene(it, wrap){
   // ممكن يوسّع المشهد شوي عن حدود الأرضية)، مش لبناء أي سطح فعلي.
   const ceilingPts = computeCeilingPolygonMM(it);
 
+  if(opts.ceiling !== false){
   // 🆕 2026-09-30.20 (طلب حمدي: "بدي اعمل تقسيمات بالسقف والسقف يكون متحرك... وبدي بس انتهي من الثري
   // دي وانا عم شوف الثري دي يصير السقف يفتح ويسكر") - نبني هون ألواح السقف المتحركة (سقف سحّاب):
   // مسطّحة، بارتفاع سقف الغرفة (heightM)، بمكانها "المقفول" الافتراضي (كإنو سقف عادي كامل). منحفظها
   // بـroom3D.ceilingPanels مع مكانها المقفول (closed) والمفتوح (open، عند حافة مجموعة جهتها + رصّة
   // بسيطة حتى تبين الألواح المكدّسة بشكل منفصل) حتى فنكشن الأنيميشن (startCeilingSlideAnimation/
   // updateCeilingSlideAnimationFrame تحت) تقدر تحرّكها حيًا بالثري دي بدون إعادة بناء المشهد.
-  room3D.ceilingPanels = [];
-  room3D.ceilingObjects = []; // 🆕 2026-10-04.6: كل مجسمات السقف (لإخفائها/إظهارها)
-  room3D.ceilingOpen = false;
-  room3D.ceilingAnim = null;
+  if(!opts.keepCeilingState){ // 🧊 2026-12-05: بالمشهد الموحّد (كذا طابق) منجمّع ألواح كل الغرف سوا
+    room3D.ceilingPanels = [];
+    room3D.ceilingObjects = []; // 🆕 2026-10-04.6: كل مجسمات السقف (لإخفائها/إظهارها)
+    room3D.ceilingOpen = false;
+    room3D.ceilingAnim = null;
+  }
   const ceilingTypeNow = getCeilingType(it);
   {
     const slideBtnReset = document.getElementById('room3DCeilingSlideBtn');
     if(slideBtnReset){
       slideBtnReset.disabled = false; slideBtnReset.textContent = '▶️ افتح السقف';
       // 🆕 2026-10-04.5: زر فتح/سكر السقف بيظهر بس لو نوع السقف "زجاج سحّاب".
-      slideBtnReset.style.display = ceilingTypeNow === 'slide' ? '' : 'none';
+      if(!opts.keepCeilingState || ceilingTypeNow === 'slide') slideBtnReset.style.display = ceilingTypeNow === 'slide' ? '' : 'none';
     }
   }
   // 🆕 2026-10-04.5: سقف ثابت (ساندويتش بانل / زجاج ثابت) - سطح واحد بشكل السقف الفعلي (أرضية + بروز)،
@@ -19186,10 +19154,10 @@ async function buildRoom3DScene(it, wrap){
       : new THREE.MeshStandardMaterial({ color:0xbcdcec, transparent:true, opacity:0.45, roughness:0.15, side:THREE.DoubleSide });
     const slab = new THREE.Mesh(slabGeo, slabMat);
     slab.position.set(ccx*MMTOM, heightM, ccy*MMTOM);
-    scene.add(slab);
+    target.add(slab);
     const slabEdges = new THREE.LineSegments(new THREE.EdgesGeometry(slabGeo), new THREE.LineBasicMaterial({ color:0x2b2f33 }));
     slabEdges.position.copy(slab.position);
-    scene.add(slabEdges);
+    target.add(slabEdges);
     room3D.ceilingObjects.push(slab, slabEdges);
   }
   {
@@ -19241,12 +19209,12 @@ async function buildRoom3DScene(it, wrap){
             const liftM = stackSlot * panelThicknessM * 1.6;
             if(axis === 'x') openX = openAlongM; else openZ = openAlongM;
             mesh.position.set(closedX, heightM, closedZ);
-            scene.add(mesh);
+            target.add(mesh);
             // حواف كل لوح (خطوط غامقة) - هاي فعليًا هي "تقطيعات الزجاج" الدقيقة يلي طلبها حمدي بالسقف
             // ("انا بالسقف برسم تقطيعات للزجاج ولازم يكون الرسم جدا دقيق").
             const edgesLines = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color:0x2b2f33 }));
             edgesLines.position.copy(mesh.position);
-            scene.add(edgesLines);
+            target.add(edgesLines);
             room3D.ceilingObjects.push(mesh, edgesLines);
             room3D.ceilingPanels.push({
               mesh, edges: edgesLines, dir,
@@ -19262,6 +19230,7 @@ async function buildRoom3DScene(it, wrap){
   }
 
   applyRoom3DCeilingVisibility(); // 🆕 2026-10-04.6: نطبّق اختيار إخفاء/إظهار السقف
+  }
 
   // كل ضلع -> كل جزء (segment) فيه: صندوق بمكانه وزاويته الصحيحة، بخامة تصميمه الفعلي لو موجود.
   for(let i=0;i<n;i++){
@@ -19345,7 +19314,7 @@ async function buildRoom3DScene(it, wrap){
           headerMesh.rotation.y = rad;
           headerMesh.castShadow = true;
           headerMesh.receiveShadow = true;
-          scene.add(headerMesh);
+          target.add(headerMesh);
         }
         if(bottomMM > 1){
           const kneeHM = bottomMM * MMTOM;
@@ -19354,7 +19323,7 @@ async function buildRoom3DScene(it, wrap){
           kneeMesh.rotation.y = rad;
           kneeMesh.castShadow = true;
           kneeMesh.receiveShadow = true;
-          scene.add(kneeMesh);
+          target.add(kneeMesh);
         }
       } else if(linkedItem){
         // احتياطي للبنود يلي مالها layout شجري (هاندريل/باب شاور) - رندر مسطّح بالخامة القديمة.
@@ -19378,7 +19347,7 @@ async function buildRoom3DScene(it, wrap){
           kneeMesh2.rotation.y = rad;
           kneeMesh2.castShadow = true;
           kneeMesh2.receiveShadow = true;
-          scene.add(kneeMesh2);
+          target.add(kneeMesh2);
         }
         const glassHM = heightM - (placeholderSillMM*MMTOM);
         mesh = new THREE.Mesh(
@@ -19399,13 +19368,75 @@ async function buildRoom3DScene(it, wrap){
           o.castShadow = !(o.material && o.material.transparent);
         }
       });
-      scene.add(mesh);
+      target.add(mesh);
     }
   }
 
   // 🆕 (طلب حمدي: "جلوس غربي عصري كنب + طاولة" حتى يكمل التصميم) - فرش افتراضي داخل الغرفة، بس لو
   // كانت الغرفة واسعة كفاية (شوف الشرط جوا الفنكشن نفسها) تلافيًا لأي تداخل مع الحيطان بغرفة صغيرة.
-  buildRoomFurniture3D(scene, pts, n, MMTOM);
+  if(opts.furniture !== false) buildRoomFurniture3D(target, pts, n, MMTOM);
+  return { heightM, polyPts: pts, polyN: n, ceilingPts };
+}
+window.addRoomToScene = addRoomToScene;
+
+async function buildRoom3DScene(it, wrap){
+  const MMTOM = 1/1000;
+  const pts = computeRoomPolygonMM(it);
+  const n = it.roomSides.length;
+  const heightM = Math.max(0.5, (it.roomHeight||2500) * MMTOM);
+  const wallThicknessM = 0.12, glassThicknessM = 0.06;
+  // 🆕 2026-09-26 (طلب حمدي: "يفضل لو اختار لون الجدار من الخارج") - لون حيطان الغرفة (وأي جزء مصمت
+  // تحت/فوق الشبابيك) بالمشهد ثلاثي الأبعاد - المستخدم بيختاره من خانة اللون بجانب ارتفاع الغرفة،
+  // وإذا ما اختار شي منستخدم نفس اللون البيج الافتراضي القديم.
+  let wallColorNum = 0xe4dcc9;
+  if(it.wallColorHex){
+    const parsed = parseInt(String(it.wallColorHex).replace('#',''), 16);
+    if(!isNaN(parsed)) wallColorNum = parsed;
+  }
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xbfe0f2);
+  // 🆕 2026-09-26 (ملاحظة حمدي: "قصة الثري دي لسعتو فقير") - ضباب خفيف بلون السما نفسو حتى يصير في
+  // إحساس عمق حقيقي (الأشياء البعيدة تختفي تدريجيًا بالأفق) بدل ما يطلع المشهد "مسطّح" ومقطوع فجأة.
+  scene.fog = new THREE.Fog(0xbfe0f2, 18, 70);
+  scene.add(new THREE.AmbientLight(0xffffff, 0.7));
+  const sun = new THREE.DirectionalLight(0xffffff, 0.85);
+  sun.position.set(12, 20, 9);
+  // 🆕 2026-09-26 (ملاحظة حمدي: "قصة الثري دي لسعتو فقير") - أهم غيبة كانت الظلال: بدون ظل، كل شي
+  // (حيطان/فرش/أبواب) طالع كإنو "طايف" بالهوا وملتصق بالخلفية، مش واقف فعليًا عالأرض. هلق منفعّل
+  // ظلال حقيقية من الشمس (الضوء الرئيسي)، بصندوق كاميرا ظل واسع كفاية (± 30 متر) يغطي أي غرفة معقولة
+  // الحجم بدون ما نربطه بحساب نصف قطر المشهد (يلي بيتحسب لاحقًا تحت).
+  sun.castShadow = true;
+  sun.shadow.mapSize.width = 2048;
+  sun.shadow.mapSize.height = 2048;
+  sun.shadow.camera.left = -30; sun.shadow.camera.right = 30;
+  sun.shadow.camera.top = 30; sun.shadow.camera.bottom = -30;
+  sun.shadow.camera.near = 1; sun.shadow.camera.far = 80;
+  sun.shadow.bias = -0.0015;
+  scene.add(sun);
+  const fill = new THREE.DirectionalLight(0xffffff, 0.35);
+  fill.position.set(-10, 8, -10);
+  scene.add(fill);
+
+  // أرضية واسعة (عشب/أرض محيطة) حتى المبنى ما يطلع طايف بالفضاء
+  const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(300,300),
+    new THREE.MeshStandardMaterial({ color:0x8fae6e, roughness:1 })
+  );
+  ground.rotation.x = -Math.PI/2;
+  ground.position.y = -0.03;
+  ground.receiveShadow = true;
+  scene.add(ground);
+
+  // بلاطة الأرضية (شكل المضلع نفسو - مسقط Plan) - THREE.Shape بمستوى XY محلي، وبعدين بندوّر المِش
+  // كامل -90° حول X حتى يصير أفقي (محلي y -> world Z بالسالب، محلي x -> world X متل ما هو).
+  // 🛠️ إصلاح 2026-09-26 (ملاحظة حمدي: "كأنه في شي معكوس لما بشوف الثري دي مقارنة بالمسقط") - مسقط
+  // الأرضية/السقف 2D (buildRoomSVG/buildCeilingSVG) بيرسم بكسل.y = مم.y مباشرة (بدون قلب إشارة).
+  // هون كان محلي Y = +مم.y، وبما إنو الدوران -90° حول X بيحول محلي Y لعالم Z بالسالب، كان عالم Z =
+  // -مم.y - أي انعكاس (مرآة) لاتجاه الدوران/الترقيم مقارنة بالمسقط 2D. الحل: نقلب الإشارة هون (محلي
+  // Y = -مم.y) حتى يصير عالم Z = +مم.y بعد الدوران - نفس اتجاه المسقط 2D بالضبط (بدون أي انعكاس).
+  const ceilingPts = (await addRoomToScene(scene, it, { ceiling: true, furniture: true })).ceilingPts;
+
 
   // كاميرا + عناصر تحكم تدوير يدوي (سحب بالماوس) - نحسب مركز ونصف قطر المبنى من نقاط المضلع.
   // 🆕 2026-09-26: منضيف نقاط السقف كمان (مش بس الأرضية) للحساب - لو في بروز سقف كبير بمكان معيّن،
@@ -19537,6 +19568,12 @@ async function openRoom3DForItem(it){
   }
 }
 window.openRoom3DForItem = openRoom3DForItem;
+// 🔎 للفحوصات: عدد المجسمات بمشهد الغرفة/الجملون (بيتأكد إنو الدمج ما ضيّع ولا زاد شي)
+window.__mz3dStats = function(which){
+  const st = which === 'gable' ? gableRoof3D : room3D; const sc = st && st.scene; if(!sc) return null;
+  let meshes = 0, lines = 0, maxY = -1e9; sc.traverse(o => { if(o.isMesh){ meshes++; } if(o.isLineSegments) lines++; if(o.isMesh && o.geometry){ o.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(o); if(isFinite(bb.max.y) && bb.max.y > maxY && bb.max.y < 100) maxY = bb.max.y; } });
+  return { meshes, lines, maxY: Math.round(maxY*1000)/1000, panels: (room3D.ceilingPanels||[]).length, bays: (gableRoof3D.bayGroups||[]).length };
+};
 
 async function openRoom3D(){
   await openRoom3DForItem(getSelected());
@@ -20059,149 +20096,16 @@ function computeGableBayPlacements(it){
 }
 window.computeGableBayPlacements = computeGableBayPlacements;
 
-// 🆕 2026-10-01 (طلب حمدي: "والطلب الأخير هوي دمج الغرفة مع السقف المتحرك بمشهد الثري دي") - بتبني
-// حيطان/أرضية/شبابيك وأبواب غرفة حقيقية جوا THREE.Group واحدة منفصلة (roomGroup)، منسوخة بنفس منطق
-// buildRoom3DScene بالضبط (حرفيًا نفس الحسابات/التسلسل) بس بدون تعديل أي شي بـbuildRoom3DScene نفسها -
-// حتى ما نخاطر نكسر مشهد الغرفة المستقل الموجود وشغال. لا منبني سقف ولا ألواح سقف متحركة هون إطلاقًا
-// (هاد كله مقصود - السقف المتحرك تبع الجملون هو يلي رح يغطي الغرفة من فوق، مش سقف الغرفة العادي).
-// منرجّع ارتفاع الغرفة بالمتر (heightM) حتى المستدعي (buildGableRoof3DScene تحت) يقدر يرفع كل قوائم
-// السقف الجملوني بمقدارها بالضبط، فتبلش فوق سقف الغرفة مباشرة.
-async function addRoomStructureToScene(scene, room, originYM){
-  const MMTOM = 1/1000;
-  const pts = computeRoomPolygonMM(room);
-  const n = room.roomSides.length;
-  const heightM = Math.max(0.5, (room.roomHeight||2500) * MMTOM);
-  const wallThicknessM = 0.12, glassThicknessM = 0.06;
-  let wallColorNum = 0xe4dcc9;
-  if(room.wallColorHex){
-    const parsed = parseInt(String(room.wallColorHex).replace('#',''), 16);
-    if(!isNaN(parsed)) wallColorNum = parsed;
-  }
-
+// 🆕 2026-10-01 (طلب حمدي: "والطلب الأخير هوي دمج الغرفة مع السقف المتحرك بمشهد الثري دي") - الغرفة جوا THREE.Group
+// منفصلة (بدون سقفها العادي - الجملون هو يلي بيغطيها)، ومنرجّع ارتفاعها حتى الجملون يبلش فوقها مباشرة.
+// 🧊 2026-12-05: ما عاد في نسخة تانية من كود الغرفة هون - بتستعمل addRoomToScene نفسها.
+async function addRoomStructureToScene(scene, room, originYM, opts){
+  // 🧊 2026-12-05: صارت بتستعمل نفس addRoomToScene (ما عاد في نسخة تانية من كود الغرفة)
   const roomGroup = new THREE.Group();
   roomGroup.position.y = originYM || 0;
-
-  const shape = new THREE.Shape();
-  pts.slice(0,n).forEach((p,i)=>{
-    const X = p.x*MMTOM, Y = -p.y*MMTOM;
-    if(i===0) shape.moveTo(X,Y); else shape.lineTo(X,Y);
-  });
-  shape.closePath();
-  const floorMesh = new THREE.Mesh(
-    new THREE.ShapeGeometry(shape),
-    new THREE.MeshStandardMaterial({ color:0xd9d2c4, roughness:0.9, side:THREE.DoubleSide })
-  );
-  floorMesh.rotation.x = -Math.PI/2;
-  floorMesh.receiveShadow = true;
-  roomGroup.add(floorMesh);
-
-  for(let i=0;i<n;i++){
-    const side = room.roomSides[i];
-    const segs = ensureRoomSideSegments(side);
-    const A = pts[i], B = pts[i+1];
-    const sideLenMM = Math.max(1, Math.hypot(B.x-A.x, B.y-A.y));
-    const ux = (B.x-A.x)/sideLenMM, uy = (B.y-A.y)/sideLenMM;
-    const rad = Math.atan2(-uy, ux);
-    let cursor = 0;
-    for(const seg of segs){
-      const segLenMM = Math.max(1, seg.length||1);
-      const startMM = { x: A.x + ux*cursor, y: A.y + uy*cursor };
-      cursor += segLenMM;
-      const endMM = { x: A.x + ux*cursor, y: A.y + uy*cursor };
-      const midX = (startMM.x + endMM.x)/2, midY = (startMM.y + endMM.y)/2;
-      const lengthM = segLenMM * MMTOM;
-      const isWall = seg.kind === 'wall';
-      const linkedItem = room3DResolveSegmentItem(seg);
-      const thicknessM = isWall ? wallThicknessM : glassThicknessM;
-      const geo = new THREE.BoxGeometry(Math.max(0.02,lengthM), heightM, thicknessM);
-      let mesh;
-      let meshCenterYM = heightM/2;
-      if(isWall){
-        mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color:wallColorNum, roughness:0.95 }));
-      } else if(linkedItem && linkedItem.layout){
-        const roomHeightMM = room.roomHeight || 2500;
-        let itemHMM = (linkedItem.height && linkedItem.height > 0) ? linkedItem.height : roomHeightMM;
-        itemHMM = Math.max(300, Math.min(itemHMM, roomHeightMM));
-        const isDoorType = isDoorLike(linkedItem);
-        let bottomMM;
-        const customSillMM = (typeof seg.sillHeightMm === 'number' && seg.sillHeightMm >= 0) ? seg.sillHeightMm : null;
-        if(customSillMM !== null){
-          bottomMM = Math.max(0, Math.min(customSillMM, Math.max(0, roomHeightMM - 100)));
-        } else if(isDoorType){
-          bottomMM = 0;
-        } else {
-          const preferredSillMM = 900;
-          bottomMM = (preferredSillMM + itemHMM <= roomHeightMM) ? preferredSillMM : Math.max(0, roomHeightMM - itemHMM - 150);
-        }
-        if(bottomMM + itemHMM > roomHeightMM){
-          itemHMM = Math.max(50, roomHeightMM - bottomMM);
-        }
-        const topMM = bottomMM + itemHMM;
-
-        const itemForWall3D = seg.flip3D ? mirrorItemLayoutForFlip3D(linkedItem) : linkedItem;
-        mesh = buildRealWindowGroup3D(itemForWall3D, segLenMM, itemHMM, thicknessM, seg.doorOpen3D);
-        meshCenterYM = (bottomMM + itemHMM/2) * MMTOM;
-
-        const infillMat = new THREE.MeshStandardMaterial({ color:wallColorNum, roughness:0.95 });
-        if(roomHeightMM - topMM > 1){
-          const headerHM = (roomHeightMM - topMM) * MMTOM;
-          const headerMesh = new THREE.Mesh(new THREE.BoxGeometry(Math.max(0.02,lengthM), headerHM, wallThicknessM), infillMat);
-          headerMesh.position.set(midX*MMTOM, topMM*MMTOM + headerHM/2, midY*MMTOM);
-          headerMesh.rotation.y = rad;
-          headerMesh.castShadow = true;
-          headerMesh.receiveShadow = true;
-          roomGroup.add(headerMesh);
-        }
-        if(bottomMM > 1){
-          const kneeHM = bottomMM * MMTOM;
-          const kneeMesh = new THREE.Mesh(new THREE.BoxGeometry(Math.max(0.02,lengthM), kneeHM, wallThicknessM), infillMat);
-          kneeMesh.position.set(midX*MMTOM, kneeHM/2, midY*MMTOM);
-          kneeMesh.rotation.y = rad;
-          kneeMesh.castShadow = true;
-          kneeMesh.receiveShadow = true;
-          roomGroup.add(kneeMesh);
-        }
-      } else if(linkedItem){
-        mesh = new THREE.Mesh(geo, await buildWallSegmentMaterials(linkedItem, segLenMM, room.roomHeight||2500));
-      } else {
-        const roomHeightMM2 = room.roomHeight || 2500;
-        const placeholderSillMM = (typeof seg.sillHeightMm === 'number' && seg.sillHeightMm > 0)
-          ? Math.min(seg.sillHeightMm, Math.max(0, roomHeightMM2 - 100)) : 0;
-        if(placeholderSillMM > 1){
-          const kneeHM2 = placeholderSillMM * MMTOM;
-          const kneeMesh2 = new THREE.Mesh(
-            new THREE.BoxGeometry(Math.max(0.02,lengthM), kneeHM2, wallThicknessM),
-            new THREE.MeshStandardMaterial({ color: wallColorNum, roughness:0.95 })
-          );
-          kneeMesh2.position.set(midX*MMTOM, kneeHM2/2, midY*MMTOM);
-          kneeMesh2.rotation.y = rad;
-          kneeMesh2.castShadow = true;
-          kneeMesh2.receiveShadow = true;
-          roomGroup.add(kneeMesh2);
-        }
-        const glassHM = heightM - (placeholderSillMM*MMTOM);
-        mesh = new THREE.Mesh(
-          new THREE.BoxGeometry(Math.max(0.02,lengthM), Math.max(0.05,glassHM), thicknessM),
-          new THREE.MeshStandardMaterial({ color:0xbcdcec, transparent:true, opacity:0.5, roughness:0.2 })
-        );
-        meshCenterYM = (placeholderSillMM*MMTOM) + Math.max(0.05,glassHM)/2;
-      }
-      mesh.position.set(midX*MMTOM, meshCenterYM, midY*MMTOM);
-      mesh.rotation.y = rad;
-      mesh.traverse(function(o){
-        if(o.isMesh){
-          o.receiveShadow = true;
-          o.castShadow = !(o.material && o.material.transparent);
-        }
-      });
-      roomGroup.add(mesh);
-    }
-  }
-
-  buildRoomFurniture3D(roomGroup, pts, n, MMTOM);
-
+  const r = await addRoomToScene(roomGroup, room, Object.assign({ ceiling: false, furniture: true }, opts || {}));
   scene.add(roomGroup);
-  return { heightM, group: roomGroup, polyPts: pts, polyN: n };
+  return { heightM: r.heightM, group: roomGroup, polyPts: r.polyPts, polyN: r.polyN, ceilingPts: r.ceilingPts };
 }
 window.addRoomStructureToScene = addRoomStructureToScene;
 
