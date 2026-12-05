@@ -41,6 +41,7 @@
     rail: { ar: 'درابزين زجاج',      w: 3.0, h: 1.0, sill: 0,   glaze: true },
     arail:{ ar: 'درابزين ألمنيوم',    w: 3.0, h: 1.0, sill: 0,   glaze: false },
     mov:  { ar: 'جدار ودرابزين متحرك', w: 3.0, h: 2.5, sill: 0,   glaze: true }, // 2026-12-05: الغيوتن
+    open: { ar: '⬜ جزء مفتوح (بلا جدار)', w: 2.0, h: 3.0, sill: 0, glaze: false }, // 2026-12-05 (حمدي: "ضلع مفتوح او جزء منه")
     scroll:{ ar: 'سيستم سيكرول',      w: 4.0, h: 2.4, sill: 0,   glaze: true }, // 2026-12-05: Seciroll فولدينغ زجاج سنغل بلا عجلات (عرض S-Q-260003)
   };
   const isRail = (k) => k === 'rail' || k === 'arail';
@@ -77,6 +78,7 @@
     let w = k.w, h = k.h, sill = k.sill;
     if (kind === 'curt') { w = r2(clamp(L - 0.8, 1, 5)); h = r2(s.fh); }
     if (kind === 'fold' || kind === 'sdoor' || kind === 'scroll') w = r2(Math.min(w, L - 1));
+    if (kind === 'open') { w = r2(Math.min(w, L)); h = r2(s.fh); }
     const o = Object.assign({ id: uid++, wall, floor: 1, kind, w, h, sill, c: r2(L / 2), item: -1 }, over || {});
     return o;
   }
@@ -118,6 +120,10 @@
   function fit(s, o) {
     const L = wallLen(s, o.wall), H = s.fh;
     o.floor = clamp(Math.round(o.floor || 1), 1, s.floors);
+    if (o.kind === 'open') { // الجزء المفتوح بيوصل للزوايا وبطول الضلع كلّو إذا بدك
+      o.w = r2(clamp(+o.w || 0.3, 0.3, L)); o.h = r2(H); o.sill = 0; o.item = -1;
+      o.c = r2(clamp(+o.c || L / 2, o.w / 2, L - o.w / 2)); return o;
+    }
     o.w = r2(clamp(+o.w || 0.3, 0.3, Math.max(0.3, L - 2 * T - 0.1)));
     o.h = r2(clamp(+o.h || 0.3, 0.3, H));
     o.sill = r2(clamp(+o.sill || 0, 0, Math.max(0, H - o.h)));
@@ -127,8 +133,9 @@
     return o;
   }
   function overlaps(s, o) {
-    if (isRail(o.kind)) return false;
-    return s.open.some((p) => p !== o && !isRail(p.kind) && p.wall === o.wall && p.floor === o.floor
+    // الدرابزين بيتراكب مع الفتحات عادي، إلا مع الجزء المفتوح (ما بيصيروا تنيناتن بنفس المكان من الضلع)
+    const mix = (p) => (!isRail(o.kind) && !isRail(p.kind)) || o.kind === 'open' || p.kind === 'open';
+    return s.open.some((p) => p !== o && mix(p) && p.wall === o.wall && p.floor === o.floor
       && Math.abs(p.c - o.c) < (p.w + o.w) / 2 - 0.001 && o.sill < p.sill + p.h - 0.001 && p.sill < o.sill + o.h - 0.001);
   }
   function glassArea(s) { return s.open.filter((o) => KINDS[o.kind].glaze).reduce((a, o) => a + o.w * o.h, 0) + (roofOf(s) !== 'sandwich' ? s.W * s.D : 0); }
@@ -145,9 +152,9 @@
       if (o.wall === 'back') return [X0 + w - a, Y0, X0 + w - b, Y0];
       if (o.wall === 'left') return [X0, Y0 + a, X0, Y0 + b];
       return [X0 + w, Y0 + h - a, X0 + w, Y0 + h - b]; }; // نفس اتجاه أضلاع المسقط بالمصمم: أمامية ← يمين ← خلفية ← يسار
-    const col = (o) => isRail(o.kind) ? '#0ea5e9' : o.kind === 'mov' ? '#7c3aed' : (o.kind === 'door' || o.kind === 'sdoor' || o.kind === 'fold') ? '#b45309' : '#0a5f93';
+    const col = (o) => o.kind === 'open' ? '#16a34a' : isRail(o.kind) ? '#0ea5e9' : o.kind === 'mov' ? '#7c3aed' : (o.kind === 'door' || o.kind === 'sdoor' || o.kind === 'fold') ? '#b45309' : '#0a5f93';
     const ops = s.open.filter((o) => (o.floor || 1) === floor).map((o) => { const [x1, y1, x2, y2] = seg(o); const on = o.id === selId, bad = overlaps(s, o);
-      return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${bad ? '#f59e0b' : col(o)}" stroke-width="${on ? 9 : 6}" stroke-linecap="butt" data-pick="${o.id}" style="cursor:pointer"/>`; }).join('');
+      return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${bad ? '#f59e0b' : col(o)}" stroke-width="${on ? 9 : 6}" stroke-linecap="butt"${o.kind === 'open' ? ' stroke-dasharray="5 4" data-open="1"' : ''} data-pick="${o.id}" style="cursor:pointer"/>`; }).join('');
     const lab = (t, x, y) => `<text x="${x}" y="${y}" font-size="11" text-anchor="middle" fill="#475569">${t}</text>`;
     return `<svg viewBox="0 0 ${w + 2 * P} ${h + 2 * P}" style="width:100%;max-height:100%;display:block" xmlns="http://www.w3.org/2000/svg">
 <rect x="${X0}" y="${Y0}" width="${w}" height="${h}" fill="${roofOf(s) === 'gable' ? '#e0f2fe' : '#f8fafc'}" stroke="#334155" stroke-width="3"/>${ops}
@@ -238,17 +245,17 @@ ${lab('الأمامية ' + s.W + 'م', X0 + w / 2, Y0 + h + 17)}${lab('الخل
     }
     function page1() {
       const o = S.open.find((x) => x.id === selId);
-      const list = S.open.length ? S.open.map((x, i) => `<li data-sel="${x.id}" class="${x.id === selId ? 'on' : ''} ${overlaps(S, x) ? 'bad' : ''}"><span><b>${i + 1}. ${KINDS[x.kind].ar}</b> ${x.w}×${x.h} م</span><span class="muted">${WALLS[x.wall]}${S.floors > 1 ? ' - ط' + x.floor : ''}</span></li>`).join('') : '<li class="muted">ما في فتحات</li>';
+      const list = S.open.length ? S.open.map((x, i) => `<li data-sel="${x.id}" class="${x.id === selId ? 'on' : ''} ${overlaps(S, x) ? 'bad' : ''}"><span><b>${i + 1}. ${KINDS[x.kind].ar}</b> ${x.kind === 'open' ? x.w + ' م' : x.w + '×' + x.h + ' م'}</span><span class="muted">${WALLS[x.wall]}${S.floors > 1 ? ' - ط' + x.floor : ''}</span></li>`).join('') : '<li class="muted">ما في فتحات</li>';
       let ed = '';
       if (o) {
         const L = wallLen(S, o.wall);
         ed = `<div style="border:1px solid #19a7ff;border-radius:10px;padding:8px;margin-top:8px">
 <div class="g2"><div><label>النوع</label><select data-o="kind">${Object.entries(KINDS).map(([k, v]) => `<option value="${k}"${o.kind === k ? ' selected' : ''}>${v.ar}</option>`).join('')}</select></div>
 <div><label>الواجهة</label><select data-o="wall">${Object.entries(WALLS).map(([k, v]) => `<option value="${k}"${o.wall === k ? ' selected' : ''}>${v}</option>`).join('')}</select></div>
-${num('w', 'العرض (م)', o.w, 0.3, 40, 0.05).replace('data-f', 'data-o')}${num('h', 'الارتفاع (م)', o.h, 0.3, 8, 0.05).replace('data-f', 'data-o')}
-${(isRail(o.kind) || o.kind === 'mov') ? '' : num('sill', 'ارتفاع الحافة (م)', o.sill, 0, 6, 0.05).replace('data-f', 'data-o')}${S.floors > 1 ? num('floor', 'الطابق', o.floor, 1, S.floors, 1).replace('data-f', 'data-o') : ''}</div>
+${num('w', o.kind === 'open' ? 'طول الجزء المفتوح (م)' : 'العرض (م)', o.w, 0.3, 40, 0.05).replace('data-f', 'data-o')}${o.kind === 'open' ? '' : num('h', 'الارتفاع (م)', o.h, 0.3, 8, 0.05).replace('data-f', 'data-o')}
+${(isRail(o.kind) || o.kind === 'mov' || o.kind === 'open') ? '' : num('sill', 'ارتفاع الحافة (م)', o.sill, 0, 6, 0.05).replace('data-f', 'data-o')}${S.floors > 1 ? num('floor', 'الطابق', o.floor, 1, S.floors, 1).replace('data-f', 'data-o') : ''}</div>
 <label>المكان على الواجهة: ${o.c} م من البداية</label><input type="range" data-o="c" min="0" max="${L}" step="0.05" value="${o.c}">
-<label>الصنف بعرض السعر</label><select data-o="item">${itemOptions(o.item)}</select>
+${o.kind === 'open' ? `<div class="muted">⬜ هالجزء بيضل مفتوح: بلا جدار ولا تصميم، وما إلو سطر بعرض السعر.</div><button class="b" data-act="fullwall" style="margin-top:6px">↔️ خلّي الضلع كلّو مفتوح (${L} م)</button>` : `<label>الصنف بعرض السعر</label><select data-o="item">${itemOptions(o.item)}</select>`}
 ${overlaps(S, o) ? '<div class="warn">⚠️ هالفتحة بتتداخل مع فتحة ثانية عالواجهة نفسها.</div>' : ''}
 <div style="display:flex;gap:6px;margin-top:8px"><button class="b" data-act="dup">نسخ</button><button class="b r" data-act="del">حذف</button></div></div>`;
       }
@@ -319,7 +326,14 @@ ${Object.keys(saved).length ? '<label>تصاميم محفوظة</label><ul class
       pg.querySelectorAll('[data-act]').forEach((b) => {
         b.onclick = () => {
           const i = S.open.findIndex((x) => x.id === selId); if (i < 0) return;
-          if (b.dataset.act === 'del') { S.open.splice(i, 1); selId = null; }
+          if (b.dataset.act === 'fullwall') {
+            const me = S.open[i], L = wallLen(S, me.wall);
+            const others = S.open.filter((x) => x !== me && x.wall === me.wall && (x.floor || 1) === (me.floor || 1));
+            if (others.length && !confirm('عهالواجهة في ' + others.length + ' فتحات - إذا الضلع كلّو صار مفتوح رح ينشالو. متأكد؟')) return;
+            S.open = S.open.filter((x) => !others.includes(x));
+            me.w = L; me.c = r2(L / 2); fit(S, me);
+          }
+          else if (b.dataset.act === 'del') { S.open.splice(i, 1); selId = null; }
           else { const c = Object.assign({}, S.open[i], { id: uid++, c: S.open[i].c + S.open[i].w + 0.1 }); fit(S, c); S.open.push(c); selId = c.id; }
           change(true);
         };
