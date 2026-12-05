@@ -10371,6 +10371,8 @@ window.wdApplyBack = function(results){
     <div style="display:flex; gap:8px;">
       <button class="camera-close-btn" id="room3DCeilingVisBtn" onclick="toggleRoom3DCeilingVisibility()" title="إخفاء السقف أو إظهاره بالثري دي (لرؤية داخل الغرفة من فوق)">🙈 أخفِ السقف</button>
       <button class="camera-close-btn" id="room3DCeilingSlideBtn" onclick="toggleCeilingSlideAnimation()" title="افتح/سكّر ألواح السقف السحّاب بحركة حية - حددي جهة كل لوح (يمين/شمال) من لوحة تحكم الغرفة قبل ما تفتحي الثري دي">▶️ افتح السقف</button>
+      <button class="camera-close-btn" id="room3DGiyBtn" data-giy-open="room" onclick="mzGiyToggle('room','open')" style="display:none;" title="افتح/سكّر الجدار والدرابزين المتحرك (الدرف بتنزل وبتصير بلكون)">⬇️ افتح الجدار المتحرك</button>
+      <button class="camera-close-btn" id="room3DGiyCleanBtn" onclick="mzGiyToggle('room','clean')" style="display:none;" title="وضع التنظيف: الدرفة الثابتة التحتانية بتنقلب">🧽 تنظيف</button>
       <button class="camera-close-btn" id="room3DRecordBtn" onclick="recordRoom3DVideo()">🎥 سجّل وحمّل فيديو 360°</button>
       <button class="camera-close-btn" onclick="closeRoom3D()">✕ إغلاق</button>
     </div>
@@ -10392,6 +10394,8 @@ window.wdApplyBack = function(results){
         <button class="camera-close-btn" id="gableRoof3DSpeedMedium" onclick="setGableRoofLiveSlideSpeed('medium')" title="سرعة متوسطة">🚶</button>
         <button class="camera-close-btn" id="gableRoof3DSpeedFast" onclick="setGableRoofLiveSlideSpeed('fast')" title="سرعة سريعة">🐇</button>
       </div>
+      <button class="camera-close-btn" id="gableRoof3DGiyBtn" onclick="mzGiyToggle('gable','open')" style="display:none;" title="افتح/سكّر الجدار والدرابزين المتحرك">⬇️ افتح الجدار المتحرك</button>
+      <button class="camera-close-btn" id="gableRoof3DGiyCleanBtn" onclick="mzGiyToggle('gable','clean')" style="display:none;" title="وضع التنظيف">🧽 تنظيف</button>
       <button class="camera-close-btn" id="gableRoof3DSlideBtn" onclick="toggleGableBaySlideAnimation()" title="افتح/سكّر الوحدات المتحركة بحركة حية - حدد حالة كل وحدة (شمال/يمين/ثابتة) من لوحة التحكم قبل ما تفتح الثري دي">▶️ افتح الوحدات</button>
       <!-- 🆕 2026-10-01.10 (بلاغ حمدي: "زر تسجيل الفيديو مو موجود بالثري دي تبع السقف") - نفس زر
            room3DRecordBtn بالضبط (recordGableRoof3DVideo). -->
@@ -19679,7 +19683,7 @@ async function addRoomToScene(target, it, opts){
           try{
             const gm = MzGiyotin.buildModel(THREE, Object.assign({}, linkedItem, { width: segLenMM, height: itemHMM }));
             const gg = new THREE.Group(); gm.root.position.y = -itemHMM * MMTOM / 2; gg.add(gm.root);
-            if(seg.flip3D) gg.scale.z = -1;
+            gm.cleanSign = seg.flip3D ? -1 : 1; // الدرفة الثابتة بتنقلب لجوّا الغرفة (مش لبرّا)
             gg.userData.mzGiy = true; gg.userData.mzGiyModel = gm; mesh = gg;
           }catch(e){ console.warn('[جدار ودرابزين متحرك ثري دي]', e); }
         }
@@ -19909,6 +19913,7 @@ async function buildRoom3DScene(it, wrap){
     // فوق: لازم حلقة رندر وحيدة بس للـcanvas).
     if(room3D.ceilingAnim) updateCeilingSlideAnimationFrame();
     if(room3D.louverAnim) updateLouverFrame();
+    if(mzGiyTick('room')) renderer.shadowMap.needsUpdate = true;
     renderer.render(scene, camera);
   }
   animate();
@@ -19970,6 +19975,30 @@ function mzToggle3DMenu(e){ if(e) e.stopPropagation(); const m = document.getEle
 window.mzHide3DMenu = mzHide3DMenu; window.mzToggle3DMenu = mzToggle3DMenu;
 document.addEventListener('click', (e) => { const w = document.getElementById('mz3dMenuWrap'); if(w && !w.contains(e.target)) mzHide3DMenu(); });
 // 🔎 للفحوصات: عدد المجسمات بمشهد الغرفة/الجملون (بيتأكد إنو الدمج ما ضيّع ولا زاد شي)
+// 🪟 2026-12-05 (حمدي: "طبعا بدي"): فتح/سكر وتنظيف الجدار والدرابزين المتحرك جوّا مشهد الغرفة والجملون
+const mzGiyState = { room: { scene: null, models: [], open: 0, clean: 0, tOpen: 0, tClean: 0 }, gable: { scene: null, models: [], open: 0, clean: 0, tOpen: 0, tClean: 0 } };
+function mzGiyTick(which){
+  const S = mzGiyState[which], sc = (which === 'gable' ? gableRoof3D : room3D).scene; if(!sc) return false;
+  if(S.scene !== sc){ S.scene = sc; S.models = []; S.open = S.clean = S.tOpen = S.tClean = 0; sc.traverse(o => { if(o.userData && o.userData.mzGiyModel) S.models.push(o.userData.mzGiyModel); });
+    const pre = which === 'gable' ? 'gableRoof3D' : 'room3D', has = S.models.length > 0;
+    ['GiyBtn', 'GiyCleanBtn'].forEach(k => { const b = document.getElementById(pre + k); if(b){ b.style.display = has ? '' : 'none'; } });
+    const b = document.getElementById(pre + 'GiyBtn'); if(b) b.textContent = '⬇️ افتح الجدار المتحرك'; }
+  if(!S.models.length) return false;
+  let moving = false; const now = performance.now(), dt = Math.min(0.1, ((now - (S._t || now)) / 1000) || 0.016); S._t = now;
+  [['open', 'tOpen'], ['clean', 'tClean']].forEach(([k, t]) => { const d = S[t] - S[k]; if(Math.abs(d) > 0.002){ S[k] += d * Math.min(1, dt * 3.2); moving = true; } else S[k] = S[t]; });
+  if(moving || S._dirty){ S._dirty = false;
+    S.models.forEach(m => m.panels.forEach(p => { if(p.i === 0){ p.g.rotation.x = S.clean * 0.44 * (m.cleanSign || 1); } else { p.g.position.y = p.y0 - S.open * (p.y0 - m.dims.sill); } })); }
+  return moving;
+}
+function mzGiyToggle(which, what){
+  const S = mzGiyState[which]; if(!S) return;
+  const pre = which === 'gable' ? 'gableRoof3D' : 'room3D';
+  if(what === 'open'){ S.tOpen = S.tOpen ? 0 : 1; S.tClean = 0; }
+  else { S.tClean = S.tClean ? 0 : 1; S.tOpen = 0; }
+  const b = document.getElementById(pre + 'GiyBtn'); if(b) b.textContent = S.tOpen ? '⬆️ سكّر الجدار المتحرك' : '⬇️ افتح الجدار المتحرك';
+  const c = document.getElementById(pre + 'GiyCleanBtn'); if(c) c.classList.toggle('active', !!S.tClean);
+}
+window.mzGiyToggle = mzGiyToggle; window.__mzGiyState = (w) => { const S = mzGiyState[w]; return { n: S.models.length, open: S.open, clean: S.clean, y: S.models[0] ? S.models[0].panels.filter(p => p.i > 0).map(p => p.g.position.y) : [] }; };
 window.__mzGiy3DCount = function(which){ const st = which === 'gable' ? gableRoof3D : room3D; const sc = st && st.scene; if(!sc) return null; let n = 0; sc.traverse(o => { if(o.userData && o.userData.mzGiy) n++; }); return n; };
 window.__mz3dStats = function(which){
   const st = which === 'gable' ? gableRoof3D : room3D; const sc = st && st.scene; if(!sc) return null;
@@ -20779,6 +20808,7 @@ async function buildGableRoof3DScene(it, wrap){
     }
     // فتح/سكر الوحدات بيتحدث بنفس الوقت بغض النظر عن التسجيل (حتى لو حمدي بدو يسجّل فيديو وقت ما
     // الوحدات عم تتحرك سوا - الكاميرا بتدور والوحدات بتتحرك بنفس اللحظة بدون تعارض).
+    if(mzGiyTick('gable')) renderer.shadowMap.needsUpdate = true;
     if(gableRoof3D.slideAnim){
       updateGableBaySlideAnimationFrame();
       // الوحدات فعليًا عم تتحرك هلق - لازم الظل يتحدث كل فريم طول مدة الحركة بس (دقة بصرية صح وقت
