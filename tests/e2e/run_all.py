@@ -504,6 +504,47 @@ async def t_merge_rows(p, b, port):
     await ctx.close()
 
 
+async def t_room_giy3d(p, b, port):
+    """🪟 2026-12-05 (حمدي: "افتح الغرفة ثري دي + سقف جمالون ما ظهروا البنود اللي هنن الجدار ودرابزين متحرك"): ضلع غرفة مصمم كجدار ودرابزين متحرك بيبين بالثري دي (لحالها ومع الجملون)"""
+    print('• 🪟 جدار ودرابزين متحرك عضلع غرفة بالثري دي')
+    fx = os.path.join(ROOT, 'tests', 'e2e', 'fixtures', 'three')
+    ctx = await new_ctx(p, b); pg = await ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
+    pg.on('dialog', lambda d: asyncio.ensure_future(d.accept()))
+    await ctx.route('**/three.min.js', lambda r: r.fulfill(status=200, content_type='application/javascript', body=open(os.path.join(fx, 'three.min.js'), 'rb').read()))
+    await ctx.route('**/OrbitControls.js', lambda r: r.fulfill(status=200, content_type='application/javascript', body=open(os.path.join(fx, 'OrbitControls.js'), 'rb').read()))
+    await open_tool(pg, port, [[1200, 1400, 'Hinged Window']])
+    await pg.evaluate("openDesignerFromToolbar()"); await pg.wait_for_timeout(1200)
+    await pg.evaluate("addItem('room')"); await pg.wait_for_timeout(300)
+    rid = await pg.evaluate("WD.__t.items().filter(i => i.shapeType === 'room').slice(-1)[0].id")
+    # الضلع 1 والضلع 2: صمم ← جدار ودرابزين متحرك
+    for k in [0, 1]:
+        await pg.evaluate("(a) => { const r = WD.__t.items().find(i => i.id === a[0]); const s = r.roomSides[a[1]]; designRoomSideSegment(r.id, s.id, s.segments[0].id); }", [rid, k]); await pg.wait_for_timeout(500)
+        await pg.evaluate("setShape('guillotine')"); await pg.wait_for_timeout(300)
+    # مع سقف إلو سطر بالعرض: «صمم» ضلع تاني ما لازم يعمل من سطر السقف بند تصميم
+    await pg.evaluate("(id) => { WD.__t.sel(id); onCeilingTypeField(id, 'louver'); }", rid); await pg.evaluate("wdSaveAndClose()"); await pg.wait_for_timeout(800)
+    await pg.evaluate("openDesignerFromToolbar()"); await pg.wait_for_timeout(800)
+    await pg.evaluate("(a) => { const r = WD.__t.items().find(i => i.id === a); const s = r.roomSides[2]; designRoomSideSegment(r.id, s.id, s.segments[0].id); }", rid); await pg.wait_for_timeout(500)
+    ghost = await pg.evaluate("WD.__t.items().filter(i => /Louvered/.test(i.label || '')).length")
+    check(ghost == 0, 'سطر السقف ما صار بند تصميم بعد «صمم» ضلع ' + str(ghost))
+    gi = await pg.evaluate("WD.__t.items().filter(i => i.shapeType === 'guillotine').map(i => [i.width, i.height, !!i.sourceRowUid])")
+    async def count(which):
+        st = None
+        for _ in range(40):
+            await pg.wait_for_timeout(250); st = await pg.evaluate("(w) => window.__mzGiy3DCount ? window.__mzGiy3DCount(w) : null", which)
+            if st is not None and st >= 0: break
+        return st
+    await pg.evaluate("(id) => openRoom3DForItem(WD.__t.items().find(i => i.id === id))", rid)
+    n1 = await count('room')
+    await pg.evaluate("closeRoom3D()"); await pg.wait_for_timeout(200)
+    await pg.evaluate("(id) => { addItem('gableRoof'); const g = WD.__t.items().slice(-1)[0]; g.gableLinkedRoomId = id; }", rid); await pg.wait_for_timeout(300)
+    await pg.evaluate("(id) => openRoom3DForItem(WD.__t.items().find(i => i.id === id))", rid)
+    n2 = await count('gable')
+    check(len(gi) == 2 and n1 == 2 and n2 == 2, 'الجدار والدرابزين المتحرك بيبين بالثري دي (غرفة: ' + str(n1) + '، غرفة+جملون: ' + str(n2) + ') ' + str(gi))
+    if os.environ.get('GY_SHOT'): await pg.wait_for_timeout(1500); await pg.screenshot(path='/tmp/gy/room_giy.png')
+    check(not errs, 'بلا أخطاء ' + str(errs[:3]))
+    await ctx.close()
+
+
 async def t_room3d_scenes(p, b, port):
     """🧊 مشهد الغرفة/المجلس والجملون بالثري دي: السقف بأنواعو (ساندويتش/زجاج/سحّاب متحرك)، الغرفة المربوطة تحت الجملون"""
     print('• 🧊 ثري دي الغرفة والجملون')
@@ -4698,7 +4739,7 @@ async def main():
         b = await p.chromium.launch()
         only = sys.argv[sys.argv.index('--only') + 1].split(',') if '--only' in sys.argv else None
         for fn, args in [(t_types_and_roundtrip, ()), (t_old_misguessed, ()), (t_handrail_plan, ()), (t_handrail_template, ()), (t_note_pdf_import, ()), (t_supply_item_change, ()), (t_syria_wording, ()), (t_quote_options, ()), (t_glass_partition, ()), (t_dup_quote_new_client, ()), (t_glass_on_sketch, ()), (t_hr_print_total, ()), (t_row_insert_below, ()), (t_items_manager_audit, ()), (t_print_hides_toasts, ()), (t_plan_any_item, ()), (t_wd_header_toggle, ()), (t_shower_mount, ()), (t_design_partial_ref, ()), (t_handrail_draw, (False,)), (t_handrail_draw, (True,)), (t_edit_panel, (False,)), (t_edit_panel, (True,)), (t_catalog, ()), (t_drive_proxy, ()),
-                         (t_share_pdf, ()), (t_share_pick, ()), (t_cad_import, ()), (t_quotes_server, ()), (t_company, ()), (t_fx_bar, ()), (t_acct_ai, ()), (t_acct_en, ()), (t_acct_review, ()), (t_dash_en, ()), (t_auth_headers, ()), (t_payroll_auto, ()), (t_warranty_template, ()), (t_hr3d_toolbar, ()), (t_print_titles, ()), (t_dash_accountant, ()), (t_quote_status, ()), (t_tickets, ()), (t_sliding_ids, ()), (t_view_version, ()), (t_shower_wall, ()), (t_camera_quad, ()), (t_house3d, ()), (t_room3d_scenes, ()), (t_room_open_seg, ()), (t_house3d_items, ()), (t_louver_roof, ()), (t_merge_rows, ()), (t_guillotine, ()), (t_real3d, ()), (t_real3d_pergola, ()), (t_pergola_posts, ()), (t_hr_sizes_steppers, ()), (t_survey, ()), (t_cutplan, ()), (t_install_checklist, ()), (t_techcat, ()), (t_catalog_manage, ()), (t_techcat_video_edit, ()), (t_back_button, ()), (t_design_new_item_confirm, ()), (t_mobile_delete_item, ()), (t_refresh_restore, ()), (t_items_sync, ()), (t_dash_items_mgr, ()), (t_activity_log, ()), (t_proc_products, ()), (t_collections, ()), (t_acct_statement_wa, ()), (t_acct_syp_invoice, ()), (t_owner_stale_session, ()), (t_dash_seed_load, ()), (t_users_columns, ()), (t_save_speed, ()), (t_fast_save, ()), (t_fast_save_real_pdf, ()), (t_wa_quote_draft, ()), (t_wa_pdf, ()), (t_price_sync, ()), (t_sufiya_site, (tmp,))]:
+                         (t_share_pdf, ()), (t_share_pick, ()), (t_cad_import, ()), (t_quotes_server, ()), (t_company, ()), (t_fx_bar, ()), (t_acct_ai, ()), (t_acct_en, ()), (t_acct_review, ()), (t_dash_en, ()), (t_auth_headers, ()), (t_payroll_auto, ()), (t_warranty_template, ()), (t_hr3d_toolbar, ()), (t_print_titles, ()), (t_dash_accountant, ()), (t_quote_status, ()), (t_tickets, ()), (t_sliding_ids, ()), (t_view_version, ()), (t_shower_wall, ()), (t_camera_quad, ()), (t_house3d, ()), (t_room3d_scenes, ()), (t_room_open_seg, ()), (t_room_giy3d, ()), (t_house3d_items, ()), (t_louver_roof, ()), (t_merge_rows, ()), (t_guillotine, ()), (t_real3d, ()), (t_real3d_pergola, ()), (t_pergola_posts, ()), (t_hr_sizes_steppers, ()), (t_survey, ()), (t_cutplan, ()), (t_install_checklist, ()), (t_techcat, ()), (t_catalog_manage, ()), (t_techcat_video_edit, ()), (t_back_button, ()), (t_design_new_item_confirm, ()), (t_mobile_delete_item, ()), (t_refresh_restore, ()), (t_items_sync, ()), (t_dash_items_mgr, ()), (t_activity_log, ()), (t_proc_products, ()), (t_collections, ()), (t_acct_statement_wa, ()), (t_acct_syp_invoice, ()), (t_owner_stale_session, ()), (t_dash_seed_load, ()), (t_users_columns, ()), (t_save_speed, ()), (t_fast_save, ()), (t_fast_save_real_pdf, ()), (t_wa_quote_draft, ()), (t_wa_pdf, ()), (t_price_sync, ()), (t_sufiya_site, (tmp,))]:
             if only and fn.__name__ not in only: continue
             await fn(p, b, port, *args)
         await b.close()

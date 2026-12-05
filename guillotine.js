@@ -340,5 +340,5 @@ ${row('gw', '', 'عرض الزجاج', 'العرض', null)}${row('gh', '', 'طو
     return api;
   }
 
-  root.MzGiyotin = { modsOf, calcOne, PROFILES, CUT_ROWS, ACC, STEPS, calc, svg, cutSheetHTML, printCutSheet, openDedEditor, openViewer, panelsOf, DED_KEY };
+  root.MzGiyotin = { buildModel, modsOf, calcOne, PROFILES, CUT_ROWS, ACC, STEPS, calc, svg, cutSheetHTML, printCutSheet, openDedEditor, openViewer, panelsOf, DED_KEY };
 })(typeof window !== 'undefined' ? window : globalThis);
