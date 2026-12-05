@@ -15,7 +15,7 @@
   try{ var io = indexedDB.open.bind(indexedDB); indexedDB.open = function(){ throw new Error('view-only'); }; }catch(e){}
 })();
 </script>
-<script src="company.js?v=2026-11-13.1"></script><script src="guillotine.js?v=2026-12-05.3"></script><!-- 🪟 غيوتن (شباك المقصلة) --><!-- 🏢 إعدادات الشركة (اسم، لوغو، عنوان، بنك...) -->
+<script src="company.js?v=2026-11-13.1"></script><script src="guillotine.js?v=2026-12-05.4"></script><!-- 🪟 غيوتن (شباك المقصلة) --><!-- 🏢 إعدادات الشركة (اسم، لوغو، عنوان، بنك...) -->
 <!-- ===== MERZONA ACCESS GATE - START (لا تحذف هاد القسم إلا إذا بديت تستخدم حماية أقوى متل Cloudflare Access) ===== -->
 <style id="mz-gate-style">body{display:none!important;}</style>
 <script id="mz-error-reporter">
@@ -19673,6 +19673,16 @@ async function addRoomToScene(target, it, opts){
 
         const itemForWall3D = seg.flip3D ? mirrorItemLayoutForFlip3D(linkedItem) : linkedItem;
         mesh = buildRealWindowGroup3D(itemForWall3D, segLenMM, itemHMM, thicknessM, seg.doorOpen3D);
+        // 🪟 2026-12-05 (حمدي: "افتح الغرفة ثري دي + سقف جمالون ما ظهروا البنود اللي هنن الجدار ودرابزين متحرك"):
+        // الجدار والدرابزين المتحرك كان يطلع زجاج سادة - هلق بموديلو الحقيقي (صندوق الموتور، الحلق، الدرف، الأقسام) بمقاس الجزء.
+        if(linkedItem.shapeType === 'guillotine' && window.MzGiyotin && MzGiyotin.buildModel){
+          try{
+            const gm = MzGiyotin.buildModel(THREE, Object.assign({}, linkedItem, { width: segLenMM, height: itemHMM }));
+            const gg = new THREE.Group(); gm.root.position.y = -itemHMM * MMTOM / 2; gg.add(gm.root);
+            if(seg.flip3D) gg.scale.z = -1;
+            gg.userData.mzGiy = true; gg.userData.mzGiyModel = gm; mesh = gg;
+          }catch(e){ console.warn('[جدار ودرابزين متحرك ثري دي]', e); }
+        }
         meshCenterYM = (bottomMM + itemHMM/2) * MMTOM;
 
         const infillMat = new THREE.MeshStandardMaterial({ color:wallColorNum, roughness:0.95 }); // نفس لون حيطان الغرفة المختار
@@ -19960,6 +19970,7 @@ function mzToggle3DMenu(e){ if(e) e.stopPropagation(); const m = document.getEle
 window.mzHide3DMenu = mzHide3DMenu; window.mzToggle3DMenu = mzToggle3DMenu;
 document.addEventListener('click', (e) => { const w = document.getElementById('mz3dMenuWrap'); if(w && !w.contains(e.target)) mzHide3DMenu(); });
 // 🔎 للفحوصات: عدد المجسمات بمشهد الغرفة/الجملون (بيتأكد إنو الدمج ما ضيّع ولا زاد شي)
+window.__mzGiy3DCount = function(which){ const st = which === 'gable' ? gableRoof3D : room3D; const sc = st && st.scene; if(!sc) return null; let n = 0; sc.traverse(o => { if(o.userData && o.userData.mzGiy) n++; }); return n; };
 window.__mz3dStats = function(which){
   const st = which === 'gable' ? gableRoof3D : room3D; const sc = st && st.scene; if(!sc) return null;
   let meshes = 0, lines = 0, maxY = -1e9; sc.traverse(o => { if(o.isMesh){ meshes++; } if(o.isLineSegments) lines++; if(o.isMesh && o.geometry){ o.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(o); if(isFinite(bb.max.y) && bb.max.y > maxY && bb.max.y < 100) maxY = bb.max.y; } });
@@ -23709,6 +23720,8 @@ function buildItemFromSavedDesign(design, uid, label){
 window.WD = window.WD || {};
 
 WD.loadFromRows = function(rowData){
+  // 📋 2026-12-05: سطر سقف الغرفة تابع للغرفة نفسها - ما بيصير بند تصميم لحالو (من أي مكان انفتح المصمم)
+  rowData = (rowData || []).filter(r => { const tr = r && r.uid ? document.querySelector('#qty-rows tr[data-row-uid="' + r.uid + '"]') : null; return !(tr && tr.dataset.mzCeilingOf); });
   const existingByUid = {};
   items.forEach(it => { if(it.sourceRowUid) existingByUid[it.sourceRowUid] = it; });
   const newItems = [];
