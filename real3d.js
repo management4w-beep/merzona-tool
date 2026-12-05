@@ -227,7 +227,7 @@ function bevelBoxGeo(w, h, d, b){
 
 function isOpeningSupported(it, H){
   if(!it || !(it.width > 0) || !(it.height > 0) || !it.layout) return false;
-  if(H.isHandrail(it) || H.isMirror(it) || H.isRoom(it) || H.isPergola(it) || H.isGableRoof(it)) return false;
+  if(H.isHandrail(it) || H.isMirror(it) || H.isRoom(it) || H.isPergola(it) || H.isGableRoof(it) || (it && it.shapeType === 'guillotine')) return false; // 🪟 الغيوتن إلو ثري دي خاص (guillotine.js)
   if(it.archTop) return false;
   return true;
 }

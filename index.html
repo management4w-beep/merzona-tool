@@ -15,7 +15,7 @@
   try{ var io = indexedDB.open.bind(indexedDB); indexedDB.open = function(){ throw new Error('view-only'); }; }catch(e){}
 })();
 </script>
-<script src="company.js?v=2026-11-13.1"></script><!-- 🏢 إعدادات الشركة (اسم، لوغو، عنوان، بنك...) -->
+<script src="company.js?v=2026-11-13.1"></script><script src="guillotine.js?v=2026-12-05.1"></script><!-- 🪟 غيوتن (شباك المقصلة) --><!-- 🏢 إعدادات الشركة (اسم، لوغو، عنوان، بنك...) -->
 <!-- ===== MERZONA ACCESS GATE - START (لا تحذف هاد القسم إلا إذا بديت تستخدم حماية أقوى متل Cloudflare Access) ===== -->
 <style id="mz-gate-style">body{display:none!important;}</style>
 <script id="mz-error-reporter">
@@ -9263,6 +9263,7 @@ window.wdApplyBack = function(results){
         </div>
         <div class="add-row" style="margin-top:6px;">
           <button onclick="addItem('pergola')" style="flex:1;">⛱️ + بيرغولا / مظلة جديدة</button>
+          <button onclick="addItem('guillotine')" style="flex:1;">🪟 + غيوتن (مقصلة) جديد</button>
         </div>
         <div class="add-row" style="margin-top:6px;">
           <button onclick="addItem('mirror')" style="flex:1;">🪞 + مرآة جديدة</button>
@@ -9296,6 +9297,9 @@ window.wdApplyBack = function(results){
         </div>
         <div class="shape-toggle">
           <button id="btnPergola" onclick="setShape('pergola')" style="flex:1;">⛱️ بيرغولا / مظلة</button>
+        </div>
+        <div class="shape-toggle">
+          <button id="btnGuillotine" onclick="setShape('guillotine')" style="flex:1;">🪟 غيوتن (مقصلة)</button>
         </div>
         <div class="shape-toggle">
           <button id="btnMirror" onclick="setShape('mirror')" style="flex:1;">🪞 مرآة</button>
@@ -9904,6 +9908,18 @@ window.wdApplyBack = function(results){
           <div id="gableBaysPreview" style="border:1px solid var(--wd-line,#333);border-radius:8px;padding:8px;display:flex;justify-content:center;"></div>
           <div class="add-row" style="margin-top:8px;">
             <button type="button" onclick="openGableRoof3D()" class="small" style="flex:1;">🏕️ مشهد ثري دي حقيقي (جملون + قوائم + فتح/سكر حي)</button>
+          </div>
+        </div>
+
+        <!-- 🪟 2026-12-05: غيوتن (شباك المقصلة) - العرض والطول من خانات المقاس العادية -->
+        <div style="margin-top:10px; display:none;" id="guillotineBlock">
+          <label>عدد الدرف (الثابتة التحتانية القلّابة + المتحركة)</label>
+          <select id="inGiyPanels" onchange="onGiyPanelsChange(this.value)"><option value="2">2 (1 متحركة + ثابتة)</option><option value="3">3 (2 متحركة + ثابتة)</option><option value="4">4 (3 متحركة + ثابتة)</option></select>
+          <div id="giySummary" style="font-size:12px;color:var(--wd-muted,#64748b);margin-top:4px;"></div>
+          <div class="add-row" style="margin-top:8px;flex-wrap:wrap;gap:6px;">
+            <button type="button" class="small" style="flex:1;" onclick="mzGiyOpen3D()">🧊 ثري دي (فتح/سكر/تنظيف/تفكيك/تركيب)</button>
+            <button type="button" class="small" style="flex:1;" onclick="mzGiyCutSheet()">🖨️ ورقة القص والقطع</button>
+            <button type="button" class="small" style="flex:1;" onclick="mzGiyDed()">⚙️ التخصيمات</button>
           </div>
         </div>
 
@@ -11314,7 +11330,7 @@ function getPrintAvailPx(pageItemCount, forceFullFill){
   return { availW: Math.max(150, cellW), availH: Math.max(120, cellH) };
 }
 
-const SHAPE_LABELS = { window:'شباك', door:'باب', slidingWindow:'شباك سحّاب', slidingDoor:'باب سحّاب', foldingDoor:'باب فولدينغ', showerGlassDoor:'باب زجاج بدون إطار', handrail:'هاندريل', pergola:'بيرغولا / مظلة', mirror:'مرآة', room:'غرفة/مجلس', gableRoof:'سقف جملون متحرك' };
+const SHAPE_LABELS = { window:'شباك', door:'باب', slidingWindow:'شباك سحّاب', slidingDoor:'باب سحّاب', foldingDoor:'باب فولدينغ', showerGlassDoor:'باب زجاج بدون إطار', handrail:'هاندريل', pergola:'بيرغولا / مظلة', mirror:'مرآة', room:'غرفة/مجلس', gableRoof:'سقف جملون متحرك', guillotine:'غيوتن (مقصلة)' };
 const HANDRAIL_GAP_MM = 5;
 // مواقع أزواج مسامير Stand Off أفقيًا داخل عرض اللوح - كل زوج بيصير عنده مسمارين (فوق وتحت) - قابل للتوسيع لأكتر من زوجين للألواح الكبيرة
 function getStandoffPairPositions(pairs){
@@ -11837,6 +11853,7 @@ function makeItem(type){
     it.roofFootprintSides = null;
   }
   if(type === 'pergola'){ it.layout = leaf('plain'); it.width = 4000; it.height = 3000; pgEnsure(it); }
+  if(type === 'guillotine'){ it.layout = leaf('plain'); it.width = 3000; it.height = 2500; it.giyPanels = 3; }
   return it;
 }
 
@@ -11975,6 +11992,7 @@ function setShape(type){
     syncHandrailDims(it);
   }
   if(type === 'pergola'){ it.layout = leaf('plain'); it.archTop = false; pgEnsure(it); }
+  if(type === 'guillotine'){ it.layout = leaf('plain'); it.archTop = false; if(!it.giyPanels) it.giyPanels = 3; }
   if(type === 'mirror'){
     mirrorEnsure(it);
     if(!it.layout || it.layout.kind !== 'leaf') it.layout = leaf('plain');
@@ -13245,7 +13263,7 @@ function renderThicknessOptions(it){
   const slideBlock = document.getElementById('slidingThicknessBlock');
   const showerBlock = document.getElementById('showerDoorBlock');
   const slidingLeafBlock = document.getElementById('slidingDoorLeafBlock');
-  if(isHandrail(it) || isMirror(it)){
+  if(isHandrail(it) || isMirror(it) || isGuillotine(it)){
     hingeBlock.style.display = 'none';
     slideBlock.style.display = 'none';
     showerBlock.style.display = 'none';
@@ -13293,7 +13311,7 @@ function loadSelectedIntoControls(){
     document.getElementById(id).disabled = disabled;
   });
   renderTemplateSections();
-  if(!it){ ['gableRoofBlock','roomBlock','handrailBlock','mirrorBlock','pergolaBlock'].forEach(function(id){ var e=document.getElementById(id); if(e) e.style.display='none'; }); return; }
+  if(!it){ ['gableRoofBlock','roomBlock','handrailBlock','mirrorBlock','pergolaBlock','guillotineBlock'].forEach(function(id){ var e=document.getElementById(id); if(e) e.style.display='none'; }); return; }
 
   { const pgb = document.getElementById('pergolaBlock'); if(pgb) pgb.style.display = 'none'; }
   // 🆕 2026-09-24: "غرفة/مجلس" - لوحة تحكم مختلفة كليًا (أضلاع + زوايا)، منعزلة عن باقي أنواع البنود
@@ -13327,6 +13345,10 @@ function loadSelectedIntoControls(){
   }
 
   // 🆕 2026-11-09: بيرغولا / مظلة - لوحة مستقلة (طول، عمق، ارتفاع، أعمدة، تيوبات، سقف)
+  { const gy = isGuillotine(it); const gb = document.getElementById('guillotineBlock'); if(gb) gb.style.display = gy ? 'block' : 'none';
+    if(gy){ const sp = document.getElementById('inGiyPanels'); if(sp) sp.value = String(it.giyPanels || 3); mzGiyRenderSummary(it);
+      ['hingeThicknessBlock','slidingThicknessBlock','slidingDoorLeafBlock'].forEach(function(id){ var e = document.getElementById(id); if(e) e.style.display = 'none'; });
+      { const ia = document.getElementById('inArch'); const cr = ia && ia.closest('.check-row'); if(cr) cr.style.display = 'none'; } } }
   const pg = isPergola(it);
   document.getElementById('pergolaBlock').style.display = pg ? 'block' : 'none';
   if(pg){
@@ -13394,6 +13416,7 @@ function loadSelectedIntoControls(){
   document.getElementById('btnShowerDoor').classList.toggle('active', it.shapeType==='showerGlassDoor');
   document.getElementById('btnHandrail').classList.toggle('active', it.shapeType==='handrail');
   { const bp = document.getElementById('btnPergola'); if(bp) bp.classList.toggle('active', it.shapeType==='pergola'); }
+  { const bg = document.getElementById('btnGuillotine'); if(bg) bg.classList.toggle('active', it.shapeType==='guillotine'); }
   document.getElementById('btnMirror').classList.toggle('active', it.shapeType==='mirror');
 }
 
@@ -14294,6 +14317,7 @@ function classifyItem(it){
   if(it.shapeType === 'room') return { en:'Plan', ar:'مسقط' };
   if(it.shapeType === 'gableRoof') return { en:'Gable Roof Plan', ar:'مسقط سقف جملون' };
   if(it.shapeType === 'pergola') return { en:'Pergola - Plan + Front', ar:'بيرغولا - مسقط + واجهة' };
+  if(it.shapeType === 'guillotine') return { en:'Guillotine Glass System', ar:'غيوتن (شباك مقصلة قابل للتنظيف)' };
   if(it.isRoomWallElevation) return { en:'Elevation', ar:'منظور' };
   if(it.shapeType === 'foldingDoor') return { en:'Folding Door', ar:'باب فولدينغ' };
   if(it.shapeType === 'slidingDoor') return { en:'Sliding Door', ar:'باب سحّاب' };
@@ -21546,6 +21570,7 @@ window.onGableSlideSpeedChange = onGableSlideSpeedChange;
 
 function buildItemSVG(it){
   if(isPergola(it)) return buildPergolaSVG(it, null);
+  if(isGuillotine(it) && window.MzGiyotin) return MzGiyotin.svg(it);
   if(isHandrail(it)) return buildHandrailSVG(it);
   if(isMirror(it)) return buildMirrorSVG(it);
   if(isRoom(it)) return buildRoomSVG(it);
@@ -21711,7 +21736,7 @@ function buildItemSVG(it){
 // التخزين: it.exhaustFans = [{ id, diaIn, fx, fy, cx, cy }] - fx/fy موقع نسبي (0..1) من عرض/ارتفاع البند، و cx/cy = "ملقوطة
 // بالوسط" (لو تغيّرت المقاسات أو انسحب فاصل بتضل بوسط قسمها). الإنش = 25.4 مم.
 const FAN_SNAP_PX = 22;
-function fanSupported(it){ return !!it && !isHandrail(it) && !isPergola(it) && !isMirror(it) && !isRoom(it) && !isGableRoof(it) && !isShowerDoor(it) && it.width > 0 && it.height > 0; }
+function fanSupported(it){ return !!it && !isHandrail(it) && !isPergola(it) && !isGuillotine(it) && !isMirror(it) && !isRoom(it) && !isGableRoof(it) && !isShowerDoor(it) && it.width > 0 && it.height > 0; }
 function fanRadiusMM(f){ const d = parseFloat(f && f.diaIn); return (isFinite(d) && d > 0 ? d : 12) * 25.4 / 2; }
 function fanLeafRectsMM(it){
   const out = [];
@@ -22463,6 +22488,7 @@ function buildPrintSVG(it, pageItemCount){
 }
 function buildPrintSVGCore(it, pageItemCount){
   if(isPergola(it)) return buildPergolaSVG(it, pageItemCount);
+  if(isGuillotine(it) && window.MzGiyotin) return MzGiyotin.svg(it);
   if(isHandrail(it)){
     if(hrHasPlan(it)){
       // 📐 صفحة الهاندريل: المسقط فوق (حوالي 40%) والواجهة تحت
@@ -22628,7 +22654,7 @@ function buildPrintSheetHTML(opts){
       const refLine = it.refCode ? `<div class="print-item-ref">مرجع الجدول / Reference: <b>${it.refCode}</b></div>` : '';
       // بوضعية طباعة مقاسات التصنيع، الرسمة نفسها أصلاً مرسومة على المقاس المعدّل (باين برقمها فوق
       // الرسمة) - فما لزمة نكرر كابشن "مقاس التصنيع" تاني، بيصير تكرار بلا فايدة.
-      const mfg = (!useMfgSizes && !isHandrail(it) && !isMirror(it) && !isPergola(it) && !it.mfgExcluded) ? getMfgSizeMm(it) : null;
+      const mfg = (!useMfgSizes && !isHandrail(it) && !isMirror(it) && !isPergola(it) && !isGuillotine(it) && !it.mfgExcluded) ? getMfgSizeMm(it) : null;
       const mfgLine = (mfg && mfg.hasAdjust) ? `<div class="print-item-mfg">📐 مقاس التصنيع (بعد التعديل اليدوي): <b>${mfg.w} × ${mfg.h} mm</b></div>` : '';
       html += `<div class="print-item">
         <div class="print-item-title">${it.label} — ${typeLabel}</div>
@@ -22887,6 +22913,15 @@ updateUndoButton();
    width = الطول (مع الجدول)، height = العمق/البروز (مع الجدول)، pgHeight = ارتفاع الأعمدة.
    الرسمة: مسقط من فوق + واجهة من قدام + قائمة قص التيوبات (عدد × طول لكل مقاس). */
 function isPergola(it){ return !!it && it.shapeType === 'pergola'; }
+function isGuillotine(it){ return !!it && it.shapeType === 'guillotine'; } // 🪟 2026-12-05 غيوتن
+window.isGuillotine = isGuillotine;
+function mzGiyRenderSummary(it){ const el = document.getElementById('giySummary'); if(!el || !window.MzGiyotin) return; const c = MzGiyotin.calc(it);
+  el.textContent = 'الزجاج ' + c.glass.w + '×' + c.glass.h + ' ×' + c.n + ' · ألمنيوم ≈ ' + c.kg + ' كغ' + (c.allZero ? ' · التخصيمات صفر (مبدئي)' : ''); }
+function onGiyPanelsChange(v){ const it = getSelected(); if(!it || !isGuillotine(it)) return; pushHistory(true); it.giyPanels = Math.max(2, Math.min(4, parseInt(v, 10) || 3)); mzGiyRenderSummary(it); renderGallery(); }
+function mzGiyOpen3D(){ const it = getSelected(); if(!it || !isGuillotine(it) || !window.MzGiyotin) return; return MzGiyotin.openViewer(it, { onChange: () => { try{ pushHistory(true); }catch(e){} mzGiyRenderSummary(it); renderGallery(); } }); }
+function mzGiyCutSheet(){ const it = getSelected(); if(!it || !isGuillotine(it) || !window.MzGiyotin) return; return MzGiyotin.printCutSheet(it); }
+function mzGiyDed(){ const it = getSelected(); if(!it || !isGuillotine(it) || !window.MzGiyotin) return; return MzGiyotin.openDedEditor(it, () => { try{ pushHistory(true); }catch(e){} mzGiyRenderSummary(it); renderGallery(); }); }
+window.onGiyPanelsChange = onGiyPanelsChange; window.mzGiyOpen3D = mzGiyOpen3D; window.mzGiyCutSheet = mzGiyCutSheet; window.mzGiyDed = mzGiyDed;
 function pgSize(sz, def){ const m = String(sz || '').match(/(\d{2,3})\s*[x×*]\s*(\d{2,3})/i); return m ? [+m[1], +m[2]] : def; }
 function pgEnsure(it){
   if(!(it.pgHeight > 0)) it.pgHeight = 2700;
@@ -23203,6 +23238,7 @@ function guessShapeTypeFromName(name){
   const s = (name||'').toLowerCase();
   if(isHandrailName(s)) return 'handrail';
   if(/pergola|بيرغولا|برغولا|بيرجولا|carport|car\s*shade|مظلة/.test(s)) return 'pergola';
+  if(/guillotine|giyotin|غيوتن|غيوتين|جيوتين|مقصلة|vertical\s*sliding\s*glass/.test(s)) return 'guillotine';
   const hasShower = /shower|شاور|\(دش\)/.test(s) && !/mirror|مرآ|مراي/.test(s);
   const hasSliding = /sliding|سحاب|سحّاب|lif[te]\s*(&|and)\s*slide/.test(s);
   const hasFolding = /folding|فولدينغ|فولدينج/.test(s);
@@ -23280,7 +23316,7 @@ function mzFixMisguessedHandrail(it, rd){
 }
 
 // حقول إضافية (هاندريل / شاور / فورست / مراوح) كانت ما تنحفظ مع التصميم فترجع للقيم الافتراضية بعد إعادة البناء
-const SAVED_EXTRA_KEYS = ['planForItemId','showerMount','showerClampFloor','showerClampWall','hrDimMode','hrFlatBackup','hrFlatSegs','hrPlan','hrGlassHeight','hrKind','hrMount','hrPanelCount','hrPanelWidth','hrSegments','hrStandoffPairs','hrTotalLength','showerLeftPanel','showerRightPanel','showerLeftWidth','showerRightWidth','showerTotalMode','showerGlassMm','showerWallL','showerWallR','showerWallGap','frostPattern','frostTopClearH','frostBottomClearH','exhaustFans','pgHeight','pgMount','pgPostsPerRow','pgPost','pgBeam','pgSlat','pgSlatGap','pgRoof','pgMaterial','pgPostStyle','pgDblGap','pgCornerF','pgCornerS','pgInfill','pgInfillGap','pgInfillCount','pgInfillDir','pgPostCustom','r3dColor','r3dGlass','r3dBg'];
+const SAVED_EXTRA_KEYS = ['giyPanels','giyDed','planForItemId','showerMount','showerClampFloor','showerClampWall','hrDimMode','hrFlatBackup','hrFlatSegs','hrPlan','hrGlassHeight','hrKind','hrMount','hrPanelCount','hrPanelWidth','hrSegments','hrStandoffPairs','hrTotalLength','showerLeftPanel','showerRightPanel','showerLeftWidth','showerRightWidth','showerTotalMode','showerGlassMm','showerWallL','showerWallR','showerWallGap','frostPattern','frostTopClearH','frostBottomClearH','exhaustFans','pgHeight','pgMount','pgPostsPerRow','pgPost','pgBeam','pgSlat','pgSlatGap','pgRoof','pgMaterial','pgPostStyle','pgDblGap','pgCornerF','pgCornerS','pgInfill','pgInfillGap','pgInfillCount','pgInfillDir','pgPostCustom','r3dColor','r3dGlass','r3dBg'];
 function buildItemFromSavedDesign(design, uid, label){
   const _it = {
     id: nextId++,
@@ -23901,7 +23937,7 @@ function cpDel(kind, i){ CP[kind].splice(i, 1); cpSaveManual(); cpRender(); }
 function cpAddAllItems(){
   const have = new Set(CP.glass.map(p => String(p.key).split(':')[0]));
   let n = 0;
-  items.filter(it => !it.isCameraTemp && !it.mfgExcluded && !isShowerDoor(it) && !isHandrail(it) && !isMirror(it) && !isPergola(it) && (typeof isRoom !== 'function' || !isRoom(it)) && !have.has('x' + it.id)).forEach(it => {
+  items.filter(it => !it.isCameraTemp && !it.mfgExcluded && !isShowerDoor(it) && !isHandrail(it) && !isMirror(it) && !isPergola(it) && !isGuillotine(it) && (typeof isRoom !== 'function' || !isRoom(it)) && !have.has('x' + it.id)).forEach(it => {
     const m = getMfgSizeMm(it); if(!(m.w > 0 && m.h > 0)) return;
     CP.glass.push({ manual: true, key: 'x' + it.id + ':' + Date.now(), code: it.refCode || '', item: it.label || '', name: it.label || 'لوح', w: m.w, h: m.h, qty: getPurchItemQty(it) }); n++;
   });
@@ -25288,6 +25324,7 @@ function build3DHandrailPlanSVG(it){
 }
 function build3DRenderSVG(it){
   if(isPergola(it)) return buildPergolaSVG(it, null);
+  if(isGuillotine(it) && window.MzGiyotin) return MzGiyotin.svg(it);
   if(isHandrail(it) && hrHasPlan(it)){
     const s3 = build3DHandrailPlanSVG(it);
     if(s3) return s3 + '<div style="margin-top:10px;border-top:1px dashed #cfd8dc;padding-top:8px;"><div style="font-size:12px;color:#455a64;margin-bottom:4px;font-family:var(--wd-font-ui);">📐 المسقط</div>' + buildHandrailPlanSVG(it, { maxW: 520, maxH: 260 }) + '</div>';
