@@ -6675,16 +6675,31 @@ function mzCadOpen(){
 async function mzHouseOpen(){
   try{
     await mzCadLoadScript('house3d.js', 'MzHouse3D');
-    window.MzHouse3D.open({ items: ITEMS, onAdd: (rows) => {
-      document.querySelectorAll('#qty-rows tr').forEach((tr) => {
-        const v = (s) => (tr.querySelector(s) || {}).value || '';
-        if(!v('.item-input').trim() && !v('.w-input').trim() && !v('.h-input').trim()) tr.remove();
-      });
-      rows.forEach((r) => { addQtyRow(String(r.w), String(r.h), String(r.qty || 1), '', r.item); });
-      renumber(); recalc();
-    } });
+    window.MzHouse3D.open({ items: ITEMS, onBuild: (spec) => mzBuildHouseFromSpec(spec) });
   }catch(e){ alert(e.message || 'ما قدرت فتح أداة التصميم'); }
 }
+// 🏠 2026-12-05: البداية السريعة ← كل فتحة سطر بعرض السعر (بصنفها)، بعدين المصمم: غرف/طوابق/سقف مربوطين، وبعدين الثري دي الموحّد
+function mzBuildHouseFromSpec(spec){
+  document.querySelectorAll('#qty-rows tr').forEach((tr) => {
+    const v = (q) => (tr.querySelector(q) || {}).value || '';
+    if(!v('.item-input').trim() && !v('.w-input').trim() && !v('.h-input').trim()) tr.remove();
+  });
+  const uidMap = {};
+  (spec.open || []).forEach((o) => {
+    addQtyRow(String(Math.round(o.w * 1000)), String(Math.round(o.h * 1000)), '1', '', o.item);
+    const rows = document.querySelectorAll('#qty-rows tr'); const tr = rows[rows.length - 1]; if(!tr) return;
+    if(!(o.item >= 0)){ const ni = tr.querySelector('.item-input'); if(ni){ ni.value = o.label || 'فتحة'; tr.dataset.itemName = ni.value; } }
+    uidMap[o.id] = ensureRowUid(tr);
+  });
+  renumber(); recalc();
+  openDesignerFromToolbar();
+  const res = window.mzHouseBuildRooms ? window.mzHouseBuildRooms(spec, uidMap) : null;
+  if(res && res.rooms.length){
+    setTimeout(() => { try{ const r = (WD.__t.items() || []).find((i) => i.id === res.rooms[0]); if(r) openRoom3DForItem(r); }catch(e){} }, 400);
+  }
+  return res;
+}
+window.mzBuildHouseFromSpec = mzBuildHouseFromSpec;
 async function shareQuotationToClient(){
   const btn = document.getElementById('shareClientBtn');
   const origText = btn ? btn.textContent : null;
@@ -9190,23 +9205,23 @@ window.wdApplyBack = function(results){
         <option value="9">9 بنود بالصفحة</option>
       </select>
       <button class="printBtn" onclick="preparePrint()">🖨️ طباعة / حفظ PDF</button>
-      <button class="printBtn" onclick="open3DPreview()">🧊 عرض ثري دي</button>
+      <button class="printBtn" onclick="open3DPreview()" title="صورة ثري دي واقعية لكل بند (شباك/باب...) لحالو">🧊 ثري دي البنود</button>
       <button class="printBtn" onclick="window.openCameraOverlay()">📷 كاميرا</button>
       <button class="printBtn" onclick="openPurchasingOverlay()">🛒 المشتريات</button>
       <button class="printBtn" onclick="openMfgSizesOverlay()">📐 مقاسات التصنيع</button>
-      <!-- 🆕 2026-09-30.15 (طلب حمدي) - اختصار سريع لأزرار الغرفة/المجلس (ثري دي حقيقي، رسم المسقط، رسم السقف) بشريط الأزرار العلوي -->
-      <button class="printBtn" onclick="quickOpenRoom3DFromToolbar()" title="بدك تكوني حددتي بند غرفة/مجلس، أو منختارلك أول وحدة موجودة تلقائيًا">🏠 ثري دي الغرفة</button>
-      <button class="printBtn" onclick="quickStartRoomFloorDrawFromToolbar()" title="بدك تكوني حددتي بند غرفة/مجلس، أو منختارلك أول وحدة موجودة تلقائيًا">✏️ ارسم المسقط</button>
-      <!-- 🛠️ 2026-10-02 (توضيح بعد سؤال حمدي: صار عنا زرين بنفس اسم "ارسم السقف" - هاد وزر quickDrawRoofFromToolbar
-           تحت - رغم إنهم لوظيفتين مختلفتين تمامًا: هاد سقف داخلي مسطّح 2D تابع لبند الغرفة نفسها، والتاني
-           سقف جملوني خارجي بزجاج ثابت حقيقي بالثري دي. غيّرنا النص هون بس حتى يبين الفرق فورًا بالترويسة). -->
-      <button class="printBtn" onclick="quickStartCeilingDrawFromToolbar()" title="سقف داخلي مسطّح (ثنائي الأبعاد فقط) تابع لبند الغرفة/المجلس نفسه - مختلف عن سقف الجملون الخارجي. بدك تكوني حددتي بند غرفة/مجلس، أو منختارلك أول وحدة موجودة تلقائيًا">🔲 سقف داخلي (2D)</button>
-      <!-- 🆕 2026-10-01.9 (طلب حمدي) - رابع اختصار كان ناقص: عرض السقف الجملوني المتحرك بالثري دي -->
-      <button class="printBtn" onclick="quickOpenGableRoof3DFromToolbar()" title="بدك تكوني حددتي بند سقف جملون متحرك، أو منختارلك أول وحدة موجودة تلقائيًا">🏕️ ثري دي السقف الجملوني</button>
-      <!-- 🆕 2026-10-02 (طلب حمدي: "لازم السقف يعتبر كأنه بند من البنود بالنسبة للرسم... بختار رسم
-           السقف فبيفتحلي بند بالمصمم وببدأ فيه") - خامس اختصار: يبدأ رسم مسقط سقف جملون موحّد مباشرة،
-           وينشئ سقف جملون جديد تلقائيًا لو ما في ولا وحدة بالتصميم بعد (نفس مبدأ إضافة شباك جديد). -->
-      <button class="printBtn" onclick="quickDrawRoofFromToolbar()" title="بينشئلك سقف جملون جديد تلقائيًا لو ما في ولا وحدة بعد، وبيفتحلك رسم مسقط السقف فورًا">🏗️ ارسم السقف</button>
+      <!-- 🧊 2026-12-05 (حمدي: "ادمج كل افكار الثري دي بمكان واحد"): الأزرار الخمسة (ثري دي الغرفة، ارسم المسقط، سقف داخلي،
+           ثري دي الجملون، ارسم السقف) صارت زر واحد «🏠 ثري دي» مع قائمة. «افتح الثري دي» بيفتح المشهد الموحّد: البناية بكل
+           طوابقها + سقفها أو الجملون المتحرك فوقها. -->
+      <span id="mz3dMenuWrap" style="position:relative;display:inline-block;">
+        <button class="printBtn" type="button" onclick="mzToggle3DMenu(event)">🏠 ثري دي ▾</button>
+        <div id="mz3dMenu" style="display:none;position:absolute;top:100%;inset-inline-start:0;z-index:50;background:#fff;border:1px solid #cbd5e1;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:6px;min-width:250px;">
+          <button class="printBtn" type="button" style="display:block;width:100%;margin:3px 0;text-align:start" onclick="mzHide3DMenu();mzOpenUnified3D()">🏠 افتح الثري دي (البناية + السقف/الجملون)</button>
+          <button class="printBtn" type="button" style="display:block;width:100%;margin:3px 0;text-align:start" onclick="mzHide3DMenu();quickStartRoomFloorDrawFromToolbar()">✏️ ارسم المسقط (أرضية الغرفة)</button>
+          <button class="printBtn" type="button" style="display:block;width:100%;margin:3px 0;text-align:start" onclick="mzHide3DMenu();quickStartCeilingDrawFromToolbar()">🔲 سقف الغرفة (ساندويتش/زجاج/سحّاب)</button>
+          <button class="printBtn" type="button" style="display:block;width:100%;margin:3px 0;text-align:start" onclick="mzHide3DMenu();quickDrawRoofFromToolbar()">🏗️ ارسم سقف الجملون المتحرك</button>
+          <button class="printBtn" type="button" style="display:block;width:100%;margin:3px 0;text-align:start" onclick="mzHide3DMenu();if(window.mzHouseOpen) mzHouseOpen()">🏠 صمم بيتك (بداية سريعة: طوابق وفتحات وسقف)</button>
+        </div>
+      </span>
     </div>
     <div class="wd-header-toggle"><button id="wdHeaderToggleBtn" onclick="toggleWdHeader()" type="button">▼ إظهار الترويسة والأدوات</button></div>
   </header>
@@ -9614,6 +9629,12 @@ window.wdApplyBack = function(results){
           <div>
             <label>ارتفاع الغرفة الافتراضي (مم) - بيُستخدم كارتفاع مبدئي لأي ضلع جديد لما ينصمم</label>
             <input type="text" inputmode="decimal" id="inRoomHeight" min="1000" oninput="restrictMeasureChars(this);onRoomHeightChange()" onblur="evalMeasureField(this);onRoomHeightChange()" value="2500">
+          </div>
+          <!-- 🏢 2026-12-05 (حمدي: "بلش طوابق"): الغرفة بتنحط فوق غرفة تانية = طابق فوقها، وبالثري دي بتطلع البناية كاملة -->
+          <div style="margin-top:10px;" id="roomFloorRow">
+            <label>🏢 الطابق - حطها فوق غرفة تانية (بالثري دي بتطلع البناية كلها سوا)</label>
+            <select id="inRoomAbove" onchange="onRoomAboveChange(this.value)"></select>
+            <div id="roomFloorInfo" style="font-size:12px;color:var(--wd-muted,#64748b);margin-top:3px;"></div>
           </div>
           <!-- 🆕 2026-09-26 (طلب حمدي: "يفضل لو اختار لون الجدار من الخارج") - لون موحّد لكل حيطان/أجزاء
                الغرفة المصمتة (حيطان كاملة + الأجزاء المصمتة تحت/فوق الشبابيك) بالمشهد الثلاثي الأبعاد،
@@ -13285,6 +13306,7 @@ function loadSelectedIntoControls(){
     document.getElementById('normalDimsRow').style.display = 'none';
     document.getElementById('inArch').closest('.check-row').style.display = 'none';
     document.getElementById('inRoomHeight').value = it.roomHeight || 2500;
+    renderRoomFloorUI(it);
     const wallColorEl = document.getElementById('inRoomWallColor');
     if(wallColorEl) wallColorEl.value = it.wallColorHex || '#e4dcc9';
     renderRoomSidesUI(it);
@@ -19078,7 +19100,67 @@ function buildRoomFurniture3D(scene, floorPts, n, MMTOM){
 // بالثري دي إطلاقًا (الغرفة بالثري دي هلق جدران + أرضية بس)، وميزة السقف صارت مقصورة على رسم
 // شكلها كمسقط 2D بس (شوف computeCeilingPolygonMM/toggleCeilingFreehandDraw فوق).
 
-async function buildRoom3DScene(it, wrap){
+// 🏢 2026-12-05 (حمدي: "بلش طوابق") - الطوابق: كل غرفة/مجلس ممكن تنحط فوق غرفة تانية. الغرف يلي إلها نفس buildingId
+// هي بناية وحدة، وfloorLevel = رقم الطابق (1 = أرضي). بالثري دي كل طابق بيترفع بمجموع ارتفاعات الطوابق تحته.
+function getBuildingStack(room){
+  if(!room || !isRoom(room)) return [];
+  if(!room.buildingId) return [room];
+  const L = items.filter(i => isRoom(i) && i.buildingId === room.buildingId);
+  return L.sort((a, b) => (a.floorLevel||1) - (b.floorLevel||1) || items.indexOf(a) - items.indexOf(b));
+}
+window.getBuildingStack = getBuildingStack;
+function roomFloorName(r){ const k = r.floorLevel || 1; return k === 1 ? 'الأرضي' : ('الطابق ' + k); }
+function renderRoomFloorUI(it){
+  const sel = document.getElementById('inRoomAbove'); if(!sel) return;
+  const others = items.filter(i => isRoom(i) && i.id !== it.id && !(it.buildingId && i.buildingId === it.buildingId && (i.floorLevel||1) > (it.floorLevel||1)));
+  const below = it.buildingId ? getBuildingStack(it).filter(r => (r.floorLevel||1) === (it.floorLevel||1) - 1)[0] : null;
+  sel.innerHTML = '<option value="">— أرضي (مش فوق شي)</option>' + others.map(r => '<option value="' + r.id + '"' + (below && below.id === r.id ? ' selected' : '') + '>فوق: ' + escAttr(r.label || ('غرفة ' + r.id)) + (r.buildingId ? ' (' + roomFloorName(r) + ')' : '') + '</option>').join('');
+  const stack = getBuildingStack(it); const info = document.getElementById('roomFloorInfo');
+  if(info) info.textContent = stack.length > 1 ? ('هاي ' + roomFloorName(it) + ' - البناية فيها ' + stack.length + ' طوابق: ' + stack.map(r => (r.label || r.id) + ' (' + roomFloorName(r) + ')').join(' ← ')) : '';
+}
+window.renderRoomFloorUI = renderRoomFloorUI;
+function onRoomAboveChange(belowId){
+  const it = getSelected(); if(!it || !isRoom(it)) return;
+  pushHistory(true);
+  const oldB = it.buildingId;
+  if(!belowId){ delete it.buildingId; delete it.floorLevel; }
+  else {
+    const below = items.find(i => i.id == belowId && isRoom(i)); if(!below) return;
+    if(!below.buildingId){ below.buildingId = 'b' + below.id + '_' + Date.now().toString(36); below.floorLevel = 1; }
+    it.buildingId = below.buildingId; it.floorLevel = (below.floorLevel||1) + 1;
+    // أي غرفة كانت بنفس الطابق فوق هي (بنفس البناية) بتنزاح طابق لفوق
+    items.filter(i => isRoom(i) && i.id !== it.id && i.buildingId === it.buildingId && (i.floorLevel||1) >= it.floorLevel).forEach(i => { i.floorLevel = (i.floorLevel||1) + 1; });
+  }
+  // البناية القديمة: نرتّب أرقام طوابقها من جديد (بلا فراغات) وإذا ضلّت غرفة وحدة بتصير لحالها
+  if(oldB && oldB !== it.buildingId){ const rest = items.filter(i => isRoom(i) && i.buildingId === oldB).sort((a, b) => (a.floorLevel||1) - (b.floorLevel||1));
+    if(rest.length <= 1) rest.forEach(r => { delete r.buildingId; delete r.floorLevel; }); else rest.forEach((r, k) => { r.floorLevel = k + 1; }); }
+  renderRoomFloorUI(it); renderGallery();
+  if(typeof scheduleAutoSave === 'function') try{ scheduleAutoSave(); }catch(e){}
+}
+window.onRoomAboveChange = onRoomAboveChange;
+// البناية كاملة بالمشهد: كل طابق بغروب مرفوع. الطوابق التحتانية سقفها بلاطة ثابتة (ساندويتش)، وآخر طابق بنوع سقفه
+// (أو بلا سقف إذا في جملون فوقه). بيرجّع الارتفاع الكلي وآخر غرفة.
+async function addBuildingToScene(scene, room, opts){
+  opts = opts || {};
+  const stack = getBuildingStack(room); let y = 0, top = null; const parts = [];
+  for(let k = 0; k < stack.length; k++){
+    const r = stack[k], last = k === stack.length - 1;
+    const g = new THREE.Group(); g.position.y = y; scene.add(g);
+    const res = await addRoomToScene(g, r, { ceiling: last ? opts.topCeiling !== false : true, ceilingTypeOverride: last ? null : 'sandwich', keepCeilingState: k > 0, furniture: true });
+    parts.push({ room: r, y, res }); top = r;
+    y += res.heightM + (last ? 0 : 0.08);
+  }
+  return { totalHeightM: y, top, parts, stack };
+}
+window.addBuildingToScene = addBuildingToScene;
+
+// 🧊 2026-12-05 (حمدي: "بدي ادمج كل افكار الثري دي بمكان واحد... اي شي مكرر... صلحه او الغيه"): بناء الغرفة/
+// المجلس بالثري دي (أرضية المسقط + السقف بنوعه + الحيطان والشبابيك والأبواب + الفرش) صار بمكان واحد بس. قبل هيك كان
+// في نسختين من نفس الكود (وحدة لمشهد الغرفة ووحدة لمشهد الجملون) وأي تصليح بوحدة ما يوصل للتانية.
+// target = المشهد أو THREE.Group (للطوابق: الغروب بيترفع بارتفاع الطوابق تحته). opts: ceiling (افتراضي نعم)،
+// furniture (افتراضي نعم)، keepCeilingState (كذا غرفة بمشهد واحد).
+async function addRoomToScene(target, it, opts){
+  opts = opts || {};
   const MMTOM = 1/1000;
   const pts = computeRoomPolygonMM(it);
   const n = it.roomSides.length;
@@ -19093,47 +19175,6 @@ async function buildRoom3DScene(it, wrap){
     if(!isNaN(parsed)) wallColorNum = parsed;
   }
 
-  const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xbfe0f2);
-  // 🆕 2026-09-26 (ملاحظة حمدي: "قصة الثري دي لسعتو فقير") - ضباب خفيف بلون السما نفسو حتى يصير في
-  // إحساس عمق حقيقي (الأشياء البعيدة تختفي تدريجيًا بالأفق) بدل ما يطلع المشهد "مسطّح" ومقطوع فجأة.
-  scene.fog = new THREE.Fog(0xbfe0f2, 18, 70);
-  scene.add(new THREE.AmbientLight(0xffffff, 0.7));
-  const sun = new THREE.DirectionalLight(0xffffff, 0.85);
-  sun.position.set(12, 20, 9);
-  // 🆕 2026-09-26 (ملاحظة حمدي: "قصة الثري دي لسعتو فقير") - أهم غيبة كانت الظلال: بدون ظل، كل شي
-  // (حيطان/فرش/أبواب) طالع كإنو "طايف" بالهوا وملتصق بالخلفية، مش واقف فعليًا عالأرض. هلق منفعّل
-  // ظلال حقيقية من الشمس (الضوء الرئيسي)، بصندوق كاميرا ظل واسع كفاية (± 30 متر) يغطي أي غرفة معقولة
-  // الحجم بدون ما نربطه بحساب نصف قطر المشهد (يلي بيتحسب لاحقًا تحت).
-  sun.castShadow = true;
-  sun.shadow.mapSize.width = 2048;
-  sun.shadow.mapSize.height = 2048;
-  sun.shadow.camera.left = -30; sun.shadow.camera.right = 30;
-  sun.shadow.camera.top = 30; sun.shadow.camera.bottom = -30;
-  sun.shadow.camera.near = 1; sun.shadow.camera.far = 80;
-  sun.shadow.bias = -0.0015;
-  scene.add(sun);
-  const fill = new THREE.DirectionalLight(0xffffff, 0.35);
-  fill.position.set(-10, 8, -10);
-  scene.add(fill);
-
-  // أرضية واسعة (عشب/أرض محيطة) حتى المبنى ما يطلع طايف بالفضاء
-  const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(300,300),
-    new THREE.MeshStandardMaterial({ color:0x8fae6e, roughness:1 })
-  );
-  ground.rotation.x = -Math.PI/2;
-  ground.position.y = -0.03;
-  ground.receiveShadow = true;
-  scene.add(ground);
-
-  // بلاطة الأرضية (شكل المضلع نفسو - مسقط Plan) - THREE.Shape بمستوى XY محلي، وبعدين بندوّر المِش
-  // كامل -90° حول X حتى يصير أفقي (محلي y -> world Z بالسالب، محلي x -> world X متل ما هو).
-  // 🛠️ إصلاح 2026-09-26 (ملاحظة حمدي: "كأنه في شي معكوس لما بشوف الثري دي مقارنة بالمسقط") - مسقط
-  // الأرضية/السقف 2D (buildRoomSVG/buildCeilingSVG) بيرسم بكسل.y = مم.y مباشرة (بدون قلب إشارة).
-  // هون كان محلي Y = +مم.y، وبما إنو الدوران -90° حول X بيحول محلي Y لعالم Z بالسالب، كان عالم Z =
-  // -مم.y - أي انعكاس (مرآة) لاتجاه الدوران/الترقيم مقارنة بالمسقط 2D. الحل: نقلب الإشارة هون (محلي
-  // Y = -مم.y) حتى يصير عالم Z = +مم.y بعد الدوران - نفس اتجاه المسقط 2D بالضبط (بدون أي انعكاس).
   const shape = new THREE.Shape();
   pts.slice(0,n).forEach((p,i)=>{
     const X = p.x*MMTOM, Y = -p.y*MMTOM;
@@ -19146,7 +19187,7 @@ async function buildRoom3DScene(it, wrap){
   );
   floorMesh.rotation.x = -Math.PI/2;
   floorMesh.receiveShadow = true;
-  scene.add(floorMesh);
+  target.add(floorMesh);
 
   // 🆕 2026-09-24 (وتصحيح 2026-09-26): السقف إلو شكل خاص فيه ممكن يبرز عن الأرضية - منجيبو من
   // computeCeilingPolygonMM (بروز/overhang بالمم لكل ضلع، محسوب بحيث يضل الشكل مقفول وموازي دايمًا).
@@ -19155,23 +19196,26 @@ async function buildRoom3DScene(it, wrap){
   // ممكن يوسّع المشهد شوي عن حدود الأرضية)، مش لبناء أي سطح فعلي.
   const ceilingPts = computeCeilingPolygonMM(it);
 
+  if(opts.ceiling !== false){
   // 🆕 2026-09-30.20 (طلب حمدي: "بدي اعمل تقسيمات بالسقف والسقف يكون متحرك... وبدي بس انتهي من الثري
   // دي وانا عم شوف الثري دي يصير السقف يفتح ويسكر") - نبني هون ألواح السقف المتحركة (سقف سحّاب):
   // مسطّحة، بارتفاع سقف الغرفة (heightM)، بمكانها "المقفول" الافتراضي (كإنو سقف عادي كامل). منحفظها
   // بـroom3D.ceilingPanels مع مكانها المقفول (closed) والمفتوح (open، عند حافة مجموعة جهتها + رصّة
   // بسيطة حتى تبين الألواح المكدّسة بشكل منفصل) حتى فنكشن الأنيميشن (startCeilingSlideAnimation/
   // updateCeilingSlideAnimationFrame تحت) تقدر تحرّكها حيًا بالثري دي بدون إعادة بناء المشهد.
-  room3D.ceilingPanels = [];
-  room3D.ceilingObjects = []; // 🆕 2026-10-04.6: كل مجسمات السقف (لإخفائها/إظهارها)
-  room3D.ceilingOpen = false;
-  room3D.ceilingAnim = null;
-  const ceilingTypeNow = getCeilingType(it);
+  if(!opts.keepCeilingState){ // 🧊 2026-12-05: بالمشهد الموحّد (كذا طابق) منجمّع ألواح كل الغرف سوا
+    room3D.ceilingPanels = [];
+    room3D.ceilingObjects = []; // 🆕 2026-10-04.6: كل مجسمات السقف (لإخفائها/إظهارها)
+    room3D.ceilingOpen = false;
+    room3D.ceilingAnim = null;
+  }
+  const ceilingTypeNow = opts.ceilingTypeOverride || getCeilingType(it);
   {
     const slideBtnReset = document.getElementById('room3DCeilingSlideBtn');
     if(slideBtnReset){
       slideBtnReset.disabled = false; slideBtnReset.textContent = '▶️ افتح السقف';
       // 🆕 2026-10-04.5: زر فتح/سكر السقف بيظهر بس لو نوع السقف "زجاج سحّاب".
-      slideBtnReset.style.display = ceilingTypeNow === 'slide' ? '' : 'none';
+      if(!opts.keepCeilingState || ceilingTypeNow === 'slide') slideBtnReset.style.display = ceilingTypeNow === 'slide' ? '' : 'none';
     }
   }
   // 🆕 2026-10-04.5: سقف ثابت (ساندويتش بانل / زجاج ثابت) - سطح واحد بشكل السقف الفعلي (أرضية + بروز)،
@@ -19186,14 +19230,14 @@ async function buildRoom3DScene(it, wrap){
       : new THREE.MeshStandardMaterial({ color:0xbcdcec, transparent:true, opacity:0.45, roughness:0.15, side:THREE.DoubleSide });
     const slab = new THREE.Mesh(slabGeo, slabMat);
     slab.position.set(ccx*MMTOM, heightM, ccy*MMTOM);
-    scene.add(slab);
+    target.add(slab);
     const slabEdges = new THREE.LineSegments(new THREE.EdgesGeometry(slabGeo), new THREE.LineBasicMaterial({ color:0x2b2f33 }));
     slabEdges.position.copy(slab.position);
-    scene.add(slabEdges);
+    target.add(slabEdges);
     room3D.ceilingObjects.push(slab, slabEdges);
   }
   {
-    const slideBounds = getCeilingSlideBoundsMM(it);
+    const slideBounds = ceilingTypeNow === 'slide' ? getCeilingSlideBoundsMM(it) : null;
     if(slideBounds){
       // 🛠️ ملاحظة: axis='x' -> عالم X، axis='y' -> عالم Z - بدون أي قلب إشارة (نفس تحويل الأرضية فوق:
       // عالم X = مم.x*MMTOM، عالم Z = مم.y*MMTOM، بدون علامة سالبة - شوف شرح الإصلاح 2026-09-26 فوق).
@@ -19241,12 +19285,12 @@ async function buildRoom3DScene(it, wrap){
             const liftM = stackSlot * panelThicknessM * 1.6;
             if(axis === 'x') openX = openAlongM; else openZ = openAlongM;
             mesh.position.set(closedX, heightM, closedZ);
-            scene.add(mesh);
+            target.add(mesh);
             // حواف كل لوح (خطوط غامقة) - هاي فعليًا هي "تقطيعات الزجاج" الدقيقة يلي طلبها حمدي بالسقف
             // ("انا بالسقف برسم تقطيعات للزجاج ولازم يكون الرسم جدا دقيق").
             const edgesLines = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color:0x2b2f33 }));
             edgesLines.position.copy(mesh.position);
-            scene.add(edgesLines);
+            target.add(edgesLines);
             room3D.ceilingObjects.push(mesh, edgesLines);
             room3D.ceilingPanels.push({
               mesh, edges: edgesLines, dir,
@@ -19262,6 +19306,7 @@ async function buildRoom3DScene(it, wrap){
   }
 
   applyRoom3DCeilingVisibility(); // 🆕 2026-10-04.6: نطبّق اختيار إخفاء/إظهار السقف
+  }
 
   // كل ضلع -> كل جزء (segment) فيه: صندوق بمكانه وزاويته الصحيحة، بخامة تصميمه الفعلي لو موجود.
   for(let i=0;i<n;i++){
@@ -19345,7 +19390,7 @@ async function buildRoom3DScene(it, wrap){
           headerMesh.rotation.y = rad;
           headerMesh.castShadow = true;
           headerMesh.receiveShadow = true;
-          scene.add(headerMesh);
+          target.add(headerMesh);
         }
         if(bottomMM > 1){
           const kneeHM = bottomMM * MMTOM;
@@ -19354,7 +19399,7 @@ async function buildRoom3DScene(it, wrap){
           kneeMesh.rotation.y = rad;
           kneeMesh.castShadow = true;
           kneeMesh.receiveShadow = true;
-          scene.add(kneeMesh);
+          target.add(kneeMesh);
         }
       } else if(linkedItem){
         // احتياطي للبنود يلي مالها layout شجري (هاندريل/باب شاور) - رندر مسطّح بالخامة القديمة.
@@ -19378,7 +19423,7 @@ async function buildRoom3DScene(it, wrap){
           kneeMesh2.rotation.y = rad;
           kneeMesh2.castShadow = true;
           kneeMesh2.receiveShadow = true;
-          scene.add(kneeMesh2);
+          target.add(kneeMesh2);
         }
         const glassHM = heightM - (placeholderSillMM*MMTOM);
         mesh = new THREE.Mesh(
@@ -19399,13 +19444,79 @@ async function buildRoom3DScene(it, wrap){
           o.castShadow = !(o.material && o.material.transparent);
         }
       });
-      scene.add(mesh);
+      target.add(mesh);
     }
   }
 
   // 🆕 (طلب حمدي: "جلوس غربي عصري كنب + طاولة" حتى يكمل التصميم) - فرش افتراضي داخل الغرفة، بس لو
   // كانت الغرفة واسعة كفاية (شوف الشرط جوا الفنكشن نفسها) تلافيًا لأي تداخل مع الحيطان بغرفة صغيرة.
-  buildRoomFurniture3D(scene, pts, n, MMTOM);
+  if(opts.furniture !== false) buildRoomFurniture3D(target, pts, n, MMTOM);
+  return { heightM, polyPts: pts, polyN: n, ceilingPts };
+}
+window.addRoomToScene = addRoomToScene;
+
+async function buildRoom3DScene(it, wrap){
+  const MMTOM = 1/1000;
+  const pts = computeRoomPolygonMM(it);
+  const n = it.roomSides.length;
+  const heightM = Math.max(0.5, (it.roomHeight||2500) * MMTOM);
+  const wallThicknessM = 0.12, glassThicknessM = 0.06;
+  // 🆕 2026-09-26 (طلب حمدي: "يفضل لو اختار لون الجدار من الخارج") - لون حيطان الغرفة (وأي جزء مصمت
+  // تحت/فوق الشبابيك) بالمشهد ثلاثي الأبعاد - المستخدم بيختاره من خانة اللون بجانب ارتفاع الغرفة،
+  // وإذا ما اختار شي منستخدم نفس اللون البيج الافتراضي القديم.
+  let wallColorNum = 0xe4dcc9;
+  if(it.wallColorHex){
+    const parsed = parseInt(String(it.wallColorHex).replace('#',''), 16);
+    if(!isNaN(parsed)) wallColorNum = parsed;
+  }
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xbfe0f2);
+  // 🆕 2026-09-26 (ملاحظة حمدي: "قصة الثري دي لسعتو فقير") - ضباب خفيف بلون السما نفسو حتى يصير في
+  // إحساس عمق حقيقي (الأشياء البعيدة تختفي تدريجيًا بالأفق) بدل ما يطلع المشهد "مسطّح" ومقطوع فجأة.
+  scene.fog = new THREE.Fog(0xbfe0f2, 18, 70);
+  scene.add(new THREE.AmbientLight(0xffffff, 0.7));
+  const sun = new THREE.DirectionalLight(0xffffff, 0.85);
+  sun.position.set(12, 20, 9);
+  // 🆕 2026-09-26 (ملاحظة حمدي: "قصة الثري دي لسعتو فقير") - أهم غيبة كانت الظلال: بدون ظل، كل شي
+  // (حيطان/فرش/أبواب) طالع كإنو "طايف" بالهوا وملتصق بالخلفية، مش واقف فعليًا عالأرض. هلق منفعّل
+  // ظلال حقيقية من الشمس (الضوء الرئيسي)، بصندوق كاميرا ظل واسع كفاية (± 30 متر) يغطي أي غرفة معقولة
+  // الحجم بدون ما نربطه بحساب نصف قطر المشهد (يلي بيتحسب لاحقًا تحت).
+  sun.castShadow = true;
+  sun.shadow.mapSize.width = 2048;
+  sun.shadow.mapSize.height = 2048;
+  sun.shadow.camera.left = -30; sun.shadow.camera.right = 30;
+  sun.shadow.camera.top = 30; sun.shadow.camera.bottom = -30;
+  sun.shadow.camera.near = 1; sun.shadow.camera.far = 80;
+  sun.shadow.bias = -0.0015;
+  scene.add(sun);
+  const fill = new THREE.DirectionalLight(0xffffff, 0.35);
+  fill.position.set(-10, 8, -10);
+  scene.add(fill);
+
+  // أرضية واسعة (عشب/أرض محيطة) حتى المبنى ما يطلع طايف بالفضاء
+  const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(300,300),
+    new THREE.MeshStandardMaterial({ color:0x8fae6e, roughness:1 })
+  );
+  ground.rotation.x = -Math.PI/2;
+  ground.position.y = -0.03;
+  ground.receiveShadow = true;
+  scene.add(ground);
+
+  // بلاطة الأرضية (شكل المضلع نفسو - مسقط Plan) - THREE.Shape بمستوى XY محلي، وبعدين بندوّر المِش
+  // كامل -90° حول X حتى يصير أفقي (محلي y -> world Z بالسالب، محلي x -> world X متل ما هو).
+  // 🛠️ إصلاح 2026-09-26 (ملاحظة حمدي: "كأنه في شي معكوس لما بشوف الثري دي مقارنة بالمسقط") - مسقط
+  // الأرضية/السقف 2D (buildRoomSVG/buildCeilingSVG) بيرسم بكسل.y = مم.y مباشرة (بدون قلب إشارة).
+  // هون كان محلي Y = +مم.y، وبما إنو الدوران -90° حول X بيحول محلي Y لعالم Z بالسالب، كان عالم Z =
+  // -مم.y - أي انعكاس (مرآة) لاتجاه الدوران/الترقيم مقارنة بالمسقط 2D. الحل: نقلب الإشارة هون (محلي
+  // Y = -مم.y) حتى يصير عالم Z = +مم.y بعد الدوران - نفس اتجاه المسقط 2D بالضبط (بدون أي انعكاس).
+  // 🏢 2026-12-05: البناية كاملة (كل الطوابق) - غرفة لحالها = طابق واحد متل قبل بالضبط
+  const bld = await addBuildingToScene(scene, it, { topCeiling: true });
+  const ceilingPts = (bld.parts.find(p => p.room === it) || bld.parts[0]).res.ceilingPts;
+  const sceneHeightM = Math.max(heightM, bld.totalHeightM);
+  room3D.building = bld.stack.length > 1 ? bld.stack.map(r => r.id) : null;
+
 
   // كاميرا + عناصر تحكم تدوير يدوي (سحب بالماوس) - نحسب مركز ونصف قطر المبنى من نقاط المضلع.
   // 🆕 2026-09-26: منضيف نقاط السقف كمان (مش بس الأرضية) للحساب - لو في بروز سقف كبير بمكان معيّن،
@@ -19416,9 +19527,9 @@ async function buildRoom3DScene(it, wrap){
   const centerZ = (Math.min(...zs)+Math.max(...zs))/2;
   // 🛠️ 2026-09-30.19: شلنا getMaxCeilingZoneHeightMM (نظام الأجزاء المرفوعة/المخفّضة انحذف) - هلق
   // بس ارتفاع الغرفة العادي heightM بيأثر على توسيع إطار الكاميرا.
-  const radius = Math.max(3, Math.hypot(Math.max(...xs)-Math.min(...xs), Math.max(...zs)-Math.min(...zs))/2 * 1.9 + heightM);
-  const lookHeight = heightM*0.42;
-  const cameraHeight = heightM*0.85;
+  const radius = Math.max(3, Math.hypot(Math.max(...xs)-Math.min(...xs), Math.max(...zs)-Math.min(...zs))/2 * 1.9 + sceneHeightM);
+  const lookHeight = sceneHeightM*0.42;
+  const cameraHeight = sceneHeightM*(sceneHeightM > heightM ? 1.05 : 0.85);
 
   const w = wrap.clientWidth || window.innerWidth;
   const h = wrap.clientHeight || (window.innerHeight - 60);
@@ -19516,6 +19627,9 @@ async function buildRoom3DScene(it, wrap){
 // نفسها، لأنو محرر جزء السقف ممكن ينفتح من قائمة أجزاء غرفة مو بالضرورة هي المحددة حاليًا بالشاشة).
 async function openRoom3DForItem(it){
   if(!it || !isRoom(it)) return;
+  // 🧊 2026-12-05 (مكان واحد): إذا في جملون مربوط بأي طابق من هالبناية، منفتح المشهد الكامل (البناية + الجملون المتحرك)
+  { const ids = getBuildingStack(it).map(r => r.id); const g = items.find(i => isGableRoof(i) && ids.indexOf(i.gableLinkedRoomId) !== -1);
+    if(g){ closeRoom3D(); return openGableRoof3D(g); } }
   if(!it.roomSides || it.roomSides.length < 3){
     alert('لازم عالأقل 3 أضلاع بالأرضية (وتكون الغرفة مرسومة/متكاملة) قبل ما تفتح المشهد ثري دي.');
     return;
@@ -19537,6 +19651,26 @@ async function openRoom3DForItem(it){
   }
 }
 window.openRoom3DForItem = openRoom3DForItem;
+// 🧊 2026-12-05: زر «🏠 ثري دي» الموحّد - بيختار شو يفتح حسب البند المحدد (غرفة/طابق ← البناية كلها، جملون ← الجملون مع بنايته)
+function mzOpenUnified3D(){
+  const sel = getSelected();
+  if(sel && isRoom(sel)) return openRoom3DForItem(sel);
+  if(sel && isGableRoof(sel)) return openGableRoof3D(sel);
+  const r = items.find(i => isRoom(i)); if(r) return openRoom3DForItem(r);
+  const g = items.find(i => isGableRoof(i)); if(g) return openGableRoof3D(g);
+  alert('ما في غرفة أو جملون بالتصميم لسا. ابدأ من «🏠 صمم بيتك» بالقائمة، أو ضيف غرفة/مجلس.');
+}
+window.mzOpenUnified3D = mzOpenUnified3D;
+function mzHide3DMenu(){ const m = document.getElementById('mz3dMenu'); if(m) m.style.display = 'none'; }
+function mzToggle3DMenu(e){ if(e) e.stopPropagation(); const m = document.getElementById('mz3dMenu'); if(!m) return; m.style.display = m.style.display === 'none' ? 'block' : 'none'; }
+window.mzHide3DMenu = mzHide3DMenu; window.mzToggle3DMenu = mzToggle3DMenu;
+document.addEventListener('click', (e) => { const w = document.getElementById('mz3dMenuWrap'); if(w && !w.contains(e.target)) mzHide3DMenu(); });
+// 🔎 للفحوصات: عدد المجسمات بمشهد الغرفة/الجملون (بيتأكد إنو الدمج ما ضيّع ولا زاد شي)
+window.__mz3dStats = function(which){
+  const st = which === 'gable' ? gableRoof3D : room3D; const sc = st && st.scene; if(!sc) return null;
+  let meshes = 0, lines = 0, maxY = -1e9; sc.traverse(o => { if(o.isMesh){ meshes++; } if(o.isLineSegments) lines++; if(o.isMesh && o.geometry){ o.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(o); if(isFinite(bb.max.y) && bb.max.y > maxY && bb.max.y < 100) maxY = bb.max.y; } });
+  return { meshes, lines, maxY: Math.round(maxY*1000)/1000, panels: (room3D.ceilingPanels||[]).length, bays: (gableRoof3D.bayGroups||[]).length };
+};
 
 async function openRoom3D(){
   await openRoom3DForItem(getSelected());
@@ -20059,151 +20193,6 @@ function computeGableBayPlacements(it){
 }
 window.computeGableBayPlacements = computeGableBayPlacements;
 
-// 🆕 2026-10-01 (طلب حمدي: "والطلب الأخير هوي دمج الغرفة مع السقف المتحرك بمشهد الثري دي") - بتبني
-// حيطان/أرضية/شبابيك وأبواب غرفة حقيقية جوا THREE.Group واحدة منفصلة (roomGroup)، منسوخة بنفس منطق
-// buildRoom3DScene بالضبط (حرفيًا نفس الحسابات/التسلسل) بس بدون تعديل أي شي بـbuildRoom3DScene نفسها -
-// حتى ما نخاطر نكسر مشهد الغرفة المستقل الموجود وشغال. لا منبني سقف ولا ألواح سقف متحركة هون إطلاقًا
-// (هاد كله مقصود - السقف المتحرك تبع الجملون هو يلي رح يغطي الغرفة من فوق، مش سقف الغرفة العادي).
-// منرجّع ارتفاع الغرفة بالمتر (heightM) حتى المستدعي (buildGableRoof3DScene تحت) يقدر يرفع كل قوائم
-// السقف الجملوني بمقدارها بالضبط، فتبلش فوق سقف الغرفة مباشرة.
-async function addRoomStructureToScene(scene, room, originYM){
-  const MMTOM = 1/1000;
-  const pts = computeRoomPolygonMM(room);
-  const n = room.roomSides.length;
-  const heightM = Math.max(0.5, (room.roomHeight||2500) * MMTOM);
-  const wallThicknessM = 0.12, glassThicknessM = 0.06;
-  let wallColorNum = 0xe4dcc9;
-  if(room.wallColorHex){
-    const parsed = parseInt(String(room.wallColorHex).replace('#',''), 16);
-    if(!isNaN(parsed)) wallColorNum = parsed;
-  }
-
-  const roomGroup = new THREE.Group();
-  roomGroup.position.y = originYM || 0;
-
-  const shape = new THREE.Shape();
-  pts.slice(0,n).forEach((p,i)=>{
-    const X = p.x*MMTOM, Y = -p.y*MMTOM;
-    if(i===0) shape.moveTo(X,Y); else shape.lineTo(X,Y);
-  });
-  shape.closePath();
-  const floorMesh = new THREE.Mesh(
-    new THREE.ShapeGeometry(shape),
-    new THREE.MeshStandardMaterial({ color:0xd9d2c4, roughness:0.9, side:THREE.DoubleSide })
-  );
-  floorMesh.rotation.x = -Math.PI/2;
-  floorMesh.receiveShadow = true;
-  roomGroup.add(floorMesh);
-
-  for(let i=0;i<n;i++){
-    const side = room.roomSides[i];
-    const segs = ensureRoomSideSegments(side);
-    const A = pts[i], B = pts[i+1];
-    const sideLenMM = Math.max(1, Math.hypot(B.x-A.x, B.y-A.y));
-    const ux = (B.x-A.x)/sideLenMM, uy = (B.y-A.y)/sideLenMM;
-    const rad = Math.atan2(-uy, ux);
-    let cursor = 0;
-    for(const seg of segs){
-      const segLenMM = Math.max(1, seg.length||1);
-      const startMM = { x: A.x + ux*cursor, y: A.y + uy*cursor };
-      cursor += segLenMM;
-      const endMM = { x: A.x + ux*cursor, y: A.y + uy*cursor };
-      const midX = (startMM.x + endMM.x)/2, midY = (startMM.y + endMM.y)/2;
-      const lengthM = segLenMM * MMTOM;
-      const isWall = seg.kind === 'wall';
-      const linkedItem = room3DResolveSegmentItem(seg);
-      const thicknessM = isWall ? wallThicknessM : glassThicknessM;
-      const geo = new THREE.BoxGeometry(Math.max(0.02,lengthM), heightM, thicknessM);
-      let mesh;
-      let meshCenterYM = heightM/2;
-      if(isWall){
-        mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color:wallColorNum, roughness:0.95 }));
-      } else if(linkedItem && linkedItem.layout){
-        const roomHeightMM = room.roomHeight || 2500;
-        let itemHMM = (linkedItem.height && linkedItem.height > 0) ? linkedItem.height : roomHeightMM;
-        itemHMM = Math.max(300, Math.min(itemHMM, roomHeightMM));
-        const isDoorType = isDoorLike(linkedItem);
-        let bottomMM;
-        const customSillMM = (typeof seg.sillHeightMm === 'number' && seg.sillHeightMm >= 0) ? seg.sillHeightMm : null;
-        if(customSillMM !== null){
-          bottomMM = Math.max(0, Math.min(customSillMM, Math.max(0, roomHeightMM - 100)));
-        } else if(isDoorType){
-          bottomMM = 0;
-        } else {
-          const preferredSillMM = 900;
-          bottomMM = (preferredSillMM + itemHMM <= roomHeightMM) ? preferredSillMM : Math.max(0, roomHeightMM - itemHMM - 150);
-        }
-        if(bottomMM + itemHMM > roomHeightMM){
-          itemHMM = Math.max(50, roomHeightMM - bottomMM);
-        }
-        const topMM = bottomMM + itemHMM;
-
-        const itemForWall3D = seg.flip3D ? mirrorItemLayoutForFlip3D(linkedItem) : linkedItem;
-        mesh = buildRealWindowGroup3D(itemForWall3D, segLenMM, itemHMM, thicknessM, seg.doorOpen3D);
-        meshCenterYM = (bottomMM + itemHMM/2) * MMTOM;
-
-        const infillMat = new THREE.MeshStandardMaterial({ color:wallColorNum, roughness:0.95 });
-        if(roomHeightMM - topMM > 1){
-          const headerHM = (roomHeightMM - topMM) * MMTOM;
-          const headerMesh = new THREE.Mesh(new THREE.BoxGeometry(Math.max(0.02,lengthM), headerHM, wallThicknessM), infillMat);
-          headerMesh.position.set(midX*MMTOM, topMM*MMTOM + headerHM/2, midY*MMTOM);
-          headerMesh.rotation.y = rad;
-          headerMesh.castShadow = true;
-          headerMesh.receiveShadow = true;
-          roomGroup.add(headerMesh);
-        }
-        if(bottomMM > 1){
-          const kneeHM = bottomMM * MMTOM;
-          const kneeMesh = new THREE.Mesh(new THREE.BoxGeometry(Math.max(0.02,lengthM), kneeHM, wallThicknessM), infillMat);
-          kneeMesh.position.set(midX*MMTOM, kneeHM/2, midY*MMTOM);
-          kneeMesh.rotation.y = rad;
-          kneeMesh.castShadow = true;
-          kneeMesh.receiveShadow = true;
-          roomGroup.add(kneeMesh);
-        }
-      } else if(linkedItem){
-        mesh = new THREE.Mesh(geo, await buildWallSegmentMaterials(linkedItem, segLenMM, room.roomHeight||2500));
-      } else {
-        const roomHeightMM2 = room.roomHeight || 2500;
-        const placeholderSillMM = (typeof seg.sillHeightMm === 'number' && seg.sillHeightMm > 0)
-          ? Math.min(seg.sillHeightMm, Math.max(0, roomHeightMM2 - 100)) : 0;
-        if(placeholderSillMM > 1){
-          const kneeHM2 = placeholderSillMM * MMTOM;
-          const kneeMesh2 = new THREE.Mesh(
-            new THREE.BoxGeometry(Math.max(0.02,lengthM), kneeHM2, wallThicknessM),
-            new THREE.MeshStandardMaterial({ color: wallColorNum, roughness:0.95 })
-          );
-          kneeMesh2.position.set(midX*MMTOM, kneeHM2/2, midY*MMTOM);
-          kneeMesh2.rotation.y = rad;
-          kneeMesh2.castShadow = true;
-          kneeMesh2.receiveShadow = true;
-          roomGroup.add(kneeMesh2);
-        }
-        const glassHM = heightM - (placeholderSillMM*MMTOM);
-        mesh = new THREE.Mesh(
-          new THREE.BoxGeometry(Math.max(0.02,lengthM), Math.max(0.05,glassHM), thicknessM),
-          new THREE.MeshStandardMaterial({ color:0xbcdcec, transparent:true, opacity:0.5, roughness:0.2 })
-        );
-        meshCenterYM = (placeholderSillMM*MMTOM) + Math.max(0.05,glassHM)/2;
-      }
-      mesh.position.set(midX*MMTOM, meshCenterYM, midY*MMTOM);
-      mesh.rotation.y = rad;
-      mesh.traverse(function(o){
-        if(o.isMesh){
-          o.receiveShadow = true;
-          o.castShadow = !(o.material && o.material.transparent);
-        }
-      });
-      roomGroup.add(mesh);
-    }
-  }
-
-  buildRoomFurniture3D(roomGroup, pts, n, MMTOM);
-
-  scene.add(roomGroup);
-  return { heightM, group: roomGroup, polyPts: pts, polyN: n };
-}
-window.addRoomStructureToScene = addRoomStructureToScene;
 
 async function buildGableRoof3DScene(it, wrap){
   const MMTOM = 1/1000;
@@ -20279,8 +20268,9 @@ async function buildGableRoof3DScene(it, wrap){
   if(linkedRoom){
     // الغرفة المربوطة منبنيها بالأرض (originYM=0) - حيطانها/شبابيكها/أرضيتها الحقيقية، وبنرجع ارتفاعها
     // بالمتر حتى نرفع قوائم السقف الجملوني فوقها بالضبط بالسطر تحت.
-    const roomResult = await addRoomStructureToScene(scene, linkedRoom, 0);
-    roomOriginYM = roomResult.heightM;
+    // 🏢 2026-12-05: البناية كاملة تحت الجملون (كل الطوابق)، والجملون بيركب فوق آخر طابق
+    const bld = await addBuildingToScene(scene, linkedRoom, { topCeiling: false });
+    roomOriginYM = bld.totalHeightM;
   } else {
     // ما في غرفة مربوطة - السقف عنصر مستقل لحاله، فمنرسملو أرضية/قاعدة تخطيطية بسيطة بلون بيج تحته
     // مباشرة فوق الأرض (متل ما كان الحال قبل ميزة الدمج).
@@ -20431,8 +20421,8 @@ async function buildGableRoof3DScene(it, wrap){
   window.addEventListener('resize', gableRoof3D.onResize);
 }
 
-async function openGableRoof3D(){
-  const it = getSelected(); if(!it || !isGableRoof(it)) return;
+async function openGableRoof3D(itArg){
+  const it = (itArg && itArg.shapeType) ? itArg : getSelected(); if(!it || !isGableRoof(it)) return;
   closeGableRoof3D();
   document.getElementById('gableRoof3DOverlay').style.display = 'block';
   gableRoof3D.itemId = it.id;
@@ -24013,6 +24003,47 @@ window.getGridDims = getGridDims;
 window.getPrintAvailPx = getPrintAvailPx;
 window.makeItem = makeItem;
 window.addItem = addItem;
+// 🏠 2026-12-05 (حمدي: "ادمج كل افكار الثري دي بمكان واحد"): «صمم بيتك» صارت بداية سريعة - هون منبني مواصفاتها كبنود
+// حقيقية بالمصمم: غرفة لكل طابق (بناية وحدة)، أضلاعها الأمامية ← اليمين ← الخلفية ← اليسار، وكل فتحة جزء "مصمم" مربوط
+// بسطرها بعرض السعر (uidMap) مع ارتفاع الحافة، والباقي جدار. السقف: نوع سقف آخر طابق، أو بند جملون مربوط فوقه.
+function mzHouseBuildRooms(spec, uidMap){
+  const typeAr = { house: 'البيت', room: 'الغرفة', majlis: 'المجلس' }[spec.type] || 'البيت';
+  const floors = Math.max(1, Math.min(6, Math.round(spec.floors || 1)));
+  const bId = floors > 1 ? ('b_h' + Date.now().toString(36)) : null;
+  const rooms = [];
+  for(let f = 1; f <= floors; f++){
+    addItem('room'); const r = items[items.length - 1];
+    r.label = typeAr + (floors > 1 ? ' - ' + (f === 1 ? 'الأرضي' : 'الطابق ' + f) : '');
+    r.roomHeight = Math.round((spec.fh || 3) * 1000);
+    if(spec.wallHex) r.wallColorHex = spec.wallHex;
+    if(bId){ r.buildingId = bId; r.floorLevel = f; }
+    const top = f === floors;
+    r.ceilingType = top && (spec.roof === 'glass' || spec.roof === 'slide') ? spec.roof : 'sandwich';
+    r.roomSides = ['front', 'right', 'back', 'left'].map(wl => {
+      const L = Math.round(((wl === 'front' || wl === 'back') ? spec.W : spec.D) * 1000);
+      const ops = (spec.open || []).filter(o => o.wall === wl && (o.floor || 1) === f)
+        .map(o => ({ o, a: Math.round((o.c - o.w / 2) * 1000), b: Math.round((o.c + o.w / 2) * 1000) })).sort((x, y) => x.a - y.a);
+      const segs = []; let cur = 0;
+      ops.forEach(({ o, a, b }) => {
+        a = Math.max(a, cur); b = Math.min(b, L); if(b - a < 50) return;
+        if(a - cur >= 1) segs.push({ id: 'rg' + (roomSegIdCounter++), length: a - cur, kind: 'wall', rowUid: null });
+        segs.push({ id: 'rg' + (roomSegIdCounter++), length: b - a, kind: 'design', rowUid: (uidMap && uidMap[o.id]) || null, sillHeightMm: Math.round((o.sill || 0) * 1000) });
+        cur = b;
+      });
+      if(L - cur >= 1 || !segs.length) segs.push({ id: 'rg' + (roomSegIdCounter++), length: Math.max(1, L - cur), kind: 'wall', rowUid: null });
+      return { id: 'rs' + (roomSideIdCounter++), length: L, angleDeg: 90, segments: segs };
+    });
+    rooms.push(r);
+  }
+  Object.values(uidMap || {}).forEach(uid => { const t = items.find(i => i.sourceRowUid === uid); if(t){ t.isRoomWallElevation = true; if(spec.alu) t.r3dColor = spec.alu; if(spec.glass) t.r3dGlass = spec.glass; } });
+  let gable = null;
+  if(spec.roof === 'gable'){ addItem('gableRoof'); gable = items[items.length - 1]; gable.gableLinkedRoomId = rooms[rooms.length - 1].id; gable.label = 'جملون ' + typeAr; try{ syncGableSizeFromLinkedRoom(gable); }catch(e){} }
+  selectedId = rooms[0].id;
+  try{ renderChips(); }catch(e){} try{ loadSelectedIntoControls(); }catch(e){} try{ renderGallery(); }catch(e){}
+  try{ scheduleDesignSave(); }catch(e){}
+  return { rooms: rooms.map(r => r.id), gable: gable ? gable.id : null };
+}
+window.mzHouseBuildRooms = mzHouseBuildRooms;
 window.deleteItem = deleteItem;
 window.selectItem = selectItem;
 window.getSelected = getSelected;
