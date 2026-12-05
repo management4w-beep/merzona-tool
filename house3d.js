@@ -41,6 +41,7 @@
     rail: { ar: 'درابزين زجاج',      w: 3.0, h: 1.0, sill: 0,   glaze: true },
     arail:{ ar: 'درابزين ألمنيوم',    w: 3.0, h: 1.0, sill: 0,   glaze: false },
     mov:  { ar: 'جدار ودرابزين متحرك', w: 3.0, h: 2.5, sill: 0,   glaze: true }, // 2026-12-05: الغيوتن
+    scroll:{ ar: 'سيستم سيكرول',      w: 4.0, h: 2.4, sill: 0,   glaze: true }, // 2026-12-05: Seciroll فولدينغ زجاج سنغل بلا عجلات (عرض S-Q-260003)
   };
   const isRail = (k) => k === 'rail' || k === 'arail';
   // 2026-12-05 (حمدي: "بإضافة الفتحة مو مكتوب كل البنود تبعي"): بند من الكتالوج → نوع الفتحة من اسمو
@@ -48,6 +49,7 @@
     const n = (String(it && it.en || '') + ' ' + String(it && it.ar || '')).toLowerCase();
     if (/guillotine|giyotin|غيوتن|غيوتين|مقصلة|movable|درابزين\s*متحرك|جدار\s*متحرك/.test(n)) return 'mov';
     if (/handrail|railing|balustrade|درابزين|هاندريل/.test(n)) return /glass|زجاج/.test(n) ? 'rail' : 'arail';
+    if (/seciroll|scroll|سيكرول|سكرول/.test(n)) return 'scroll';
     if (/curtain|واجهة|ستارة/.test(n)) return 'curt';
     if (/fold|فولد/.test(n)) return 'fold';
     if (/sliding\s*door|باب\s*سح/.test(n)) return 'sdoor';
@@ -74,7 +76,7 @@
     const k = KINDS[kind], L = wallLen(s, wall);
     let w = k.w, h = k.h, sill = k.sill;
     if (kind === 'curt') { w = r2(clamp(L - 0.8, 1, 5)); h = r2(s.fh); }
-    if (kind === 'fold' || kind === 'sdoor') w = r2(Math.min(w, L - 1));
+    if (kind === 'fold' || kind === 'sdoor' || kind === 'scroll') w = r2(Math.min(w, L - 1));
     const o = Object.assign({ id: uid++, wall, floor: 1, kind, w, h, sill, c: r2(L / 2), item: -1 }, over || {});
     return o;
   }
@@ -105,6 +107,7 @@
       case 'fold': return pick(/^folding door eu/);
       case 'curt': return pick(/^glass curtain wall$/);
       case 'rail': return pick(/^glass handrail for balcony/);
+      case 'scroll': { const f = (ITEMS || []).findIndex((it) => /seciroll|scroll|سيكرول|سكرول/i.test(String(it.en || '') + ' ' + String(it.ar || ''))); return f >= 0 ? f : pick(/^folding door eu/); }
       case 'arail': return pick(/handrail|railing/, /glass/);
       case 'mov': { const f = (ITEMS || []).findIndex((it) => /guillotine|giyotin|movable|غيوتن|درابزين\s*متحرك|جدار\s*متحرك/i.test(String(it.en || '') + ' ' + String(it.ar || ''))); return f; }
       default: return pick(/^hinged window/);

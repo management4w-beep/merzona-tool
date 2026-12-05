@@ -23586,7 +23586,7 @@ function guessShapeTypeFromName(name){
   if(/pergola|بيرغولا|برغولا|بيرجولا|carport|car\s*shade|مظلة/.test(s)) return 'pergola';
   const hasShower = /shower|شاور|\(دش\)/.test(s) && !/mirror|مرآ|مراي/.test(s);
   const hasSliding = /sliding|سحاب|سحّاب|lif[te]\s*(&|and)\s*slide/.test(s);
-  const hasFolding = /folding|فولدينغ|فولدينج/.test(s);
+  const hasFolding = /folding|فولدينغ|فولدينج|seciroll|scroll|سيكرول|سكرول/.test(s); // 2026-12-05: سيستم السيكرول = فولدينغ بلا عجلات (عرض S-Q-260003)
   const hasDoor = /\bdoors?\b|\bgates?\b|باب|بوابة|lif[te]\s*(&|and)\s*slide/.test(s);
   // فواصل الشاور: بالعادة زجاج ثابت بس - منبلّش لوح ثابت، ولو في باب بتكبس "باب زجاج بدون إطار" وبيتقسم لحاله
   if(hasShower && /partition|فواصل|فاصل/.test(s)) return 'window';
