@@ -436,6 +436,12 @@ async def t_louver_roof(p, b, port):
         await pg.evaluate("toggleCeilingSlideAnimation()"); await pg.wait_for_timeout(4200)
         await pg.evaluate("(function(){ var R = window.__mzRoom3D(); var c = R.camera; c.position.set(c.position.x*0.6, 6, c.position.z*0.6); if(R.controls){ R.controls.update(); } })()"); await pg.wait_for_timeout(500); await pg.screenshot(path='/tmp/gy/louver.png')
         await pg.evaluate("toggleCeilingSlideAnimation()"); await pg.wait_for_timeout(1800); await pg.screenshot(path='/tmp/gy/louver_c.png')
+    # 🛋️ الفرش بمقاساتو الحقيقية حسب الغرفة
+    F = await pg.evaluate("[[3000,3000],[5000,4000],[2000,2000],[8000,6000],[1400,3000]].map(d => window.__mzFurnitureFor(d[0], d[1]))")
+    def ok_in(f, w, d): return f['box'] is None or (f['box'][0] >= 0.29 and f['box'][1] >= 0.29 and f['box'][2] <= w - 0.29 and f['box'][3] <= d - 0.29)
+    check([len(f['sofas']) for f in F] == [1, 2, 1, 2, 0] and [f['sofas'][0]['len'] if f['sofas'] else 0 for f in F] == [2.1, 2.1, 0.85, 2.1, 0]
+          and F[2]['table'] is None and F[1]['table']['w'] == 1.1 and F[0]['table']['w'] == 0.8
+          and all(ok_in(f, w, d) for f, (w, d) in zip(F, [(3, 3), (5, 4), (2, 2), (8, 6), (1.4, 3)])), 'الفرش بمقاسات حقيقية: 3×3 كنبة وطاولة صغيرة، 5×4 كنبتين، 2×2 كرسي، 8×6 كنبتين 2.10، 1.4م بلا فرش، وكلو جوّا الحيطان ' + str(F))
     await pg.evaluate("closeRoom3D()"); await pg.wait_for_timeout(200)
     await pg.evaluate("wdSaveAndClose()"); await pg.wait_for_timeout(1000)
     rows = await pg.evaluate("Array.from(document.querySelectorAll('#qty-rows tr')).map(tr => [tr.querySelector('.item-input').value, tr.querySelector('.w-input').value, tr.querySelector('.h-input').value, tr.dataset.mzCeilingOf || ''])")
