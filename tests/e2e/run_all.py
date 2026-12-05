@@ -259,38 +259,53 @@ async def t_camera_quad(p, b, port):
 
 
 async def t_house3d(p, b, port):
-    """🏠 صمم بيتك: فتح الأداة، تغيير الأبعاد، إضافة فتحة، وتحويلها لبنود بجدول الكميات"""
-    print('• 🏠 صمم بيتك 3D')
+    """🏠 صمم بيتك = بداية سريعة للمصمم (2026-12-05): المعالج ← غرف/طوابق/فتحات مربوطة بأسطر العرض/سقف أو جملون ← الثري دي الموحّد"""
+    print('• 🏠 صمم بيتك (بداية سريعة للمصمم)')
     fx = os.path.join(ROOT, 'tests', 'e2e', 'fixtures', 'three')
     ctx = await new_ctx(p, b); pg = await ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
     pg.on('dialog', lambda d: asyncio.ensure_future(d.accept()))
     await ctx.route('**/three.min.js', lambda r: r.fulfill(status=200, content_type='application/javascript', body=open(os.path.join(fx, 'three.min.js'), 'rb').read()))
     await ctx.route('**/OrbitControls.js', lambda r: r.fulfill(status=200, content_type='application/javascript', body=open(os.path.join(fx, 'OrbitControls.js'), 'rb').read()))
     await open_tool(pg, port, [])
-    await pg.evaluate("mzHouseOpen()"); await pg.wait_for_timeout(1500)
-    check(await pg.evaluate("!!document.getElementById('mzHouseModal')"), 'نافذة التصميم انفتحت')
-    check(await pg.evaluate("!!document.querySelector('#hCv canvas')"), 'مشهد 3D انرسم')
+    await pg.evaluate("mzHouseOpen()"); await pg.wait_for_timeout(1200)
+    check(await pg.evaluate("!!document.getElementById('mzHouseModal') && !document.querySelector('#mzHouseModal canvas') && !!document.querySelector('#hPlan svg')"), 'المعالج انفتح بمسقط 2D (بلا مشهد ثري دي منفصل)')
     for t in ['room', 'majlis', 'house']:
-        await pg.click(f'[data-type="{t}"]'); await pg.wait_for_timeout(300)
-        if os.environ.get('MZ_SHOTS'): await pg.wait_for_timeout(1200); await pg.screenshot(path=f'/tmp/h3d-{t}.png')
-        n = await pg.evaluate("MzHouse3D.open && document.querySelectorAll('#mzHouseModal .types button.on').length")
-        check(n == 1, 'نوع ' + t)
-    await pg.click('[data-t="1"]'); await pg.click('#hAddK'); await pg.select_option('#hAddK', 'door'); await pg.click('#hAdd'); await pg.wait_for_timeout(300)
-    cnt = await pg.evaluate("document.querySelectorAll('#hPg .ol li').length")
-    check(cnt == 7, 'انضافت فتحة: ' + str(cnt))
-    await pg.click('#hOut'); await pg.click('#hIn'); await pg.wait_for_timeout(300)
-    if os.environ.get('MZ_SHOTS'): await pg.wait_for_timeout(800); await pg.screenshot(path='/tmp/h3d-in.png')
+        await pg.click(f'[data-type="{t}"]'); await pg.wait_for_timeout(250)
+        check(await pg.evaluate("document.querySelectorAll('#mzHouseModal .types button.on').length") == 1, 'نوع ' + t)
+    # بيت طابقين + جملون
+    await pg.fill('[data-f="floors"]', '2'); await pg.dispatch_event('[data-f="floors"]', 'change'); await pg.wait_for_timeout(200)
+    await pg.select_option('[data-f="roof"]', 'gable'); await pg.wait_for_timeout(200)
+    check(await pg.evaluate("document.querySelectorAll('#hFl [data-vf]').length") == 2, 'معاينة الطوابق (أرضي + تاني)')
+    await pg.click('[data-t="1"]'); await pg.select_option('#hAddK', 'door'); await pg.click('#hAdd'); await pg.wait_for_timeout(250)
+    # الفتحة الجديدة عالطابق التاني
+    await pg.fill('[data-o="floor"]', '2'); await pg.dispatch_event('[data-o="floor"]', 'change'); await pg.wait_for_timeout(200)
+    n_open = await pg.evaluate("document.querySelectorAll('#hPg .ol li').length")
+    check(n_open == 7, 'انضافت فتحة: ' + str(n_open))
+    lines = await pg.evaluate("document.querySelectorAll('#hPlan [data-pick]').length")
+    check(lines == 1, 'معاينة الطابق التاني فيها الفتحة الجديدة بس ' + str(lines))
+    await pg.click('[data-t="2"]'); await pg.click('[data-alu="white"]'); await pg.click('[data-wallc="grey"]'); await pg.wait_for_timeout(150)
     await pg.click('[data-t="3"]'); await pg.wait_for_timeout(200)
-    await pg.evaluate("document.getElementById('hShot').click && 0")
-    await pg.click('#hAddQ'); await pg.wait_for_timeout(500)
-    rows = await pg.evaluate("document.querySelectorAll('#qty-rows tr').length")
-    check(rows >= 4, 'بنود انضافت لجدول الكميات: ' + str(rows))
-    ws = await pg.evaluate("Array.from(document.querySelectorAll('#qty-rows .w-input')).map(function(e){return e.value})")
-    check(all(w for w in ws), 'المقاسات معبّاة ' + str(ws))
-    check(not await pg.evaluate("!!document.getElementById('mzHouseModal')"), 'النافذة سكّرت')
+    await pg.click('#hBuild')
+    gs = None
+    for _ in range(40):
+        await pg.wait_for_timeout(250); gs = await pg.evaluate("window.__mz3dStats && window.__mz3dStats('gable')")
+        if gs: break
+    check(not await pg.evaluate("!!document.getElementById('mzHouseModal')"), 'المعالج سكّر')
+    rows = await pg.evaluate("Array.from(document.querySelectorAll('#qty-rows tr')).map(function(tr){ return [tr.querySelector('.item-input').value, tr.querySelector('.w-input').value, tr.querySelector('.h-input').value, tr.dataset.rowUid]; })")
+    check(len(rows) == 7 and all(r[0] and r[1] and r[2] for r in rows), '7 فتحات = 7 أسطر بعرض السعر بأصنافها ومقاساتها ' + str([r[:3] for r in rows]))
+    d = await pg.evaluate("""(function(){ var its = WD.__t.items(); var rooms = its.filter(function(i){ return i.shapeType === 'room'; }); var g = its.filter(function(i){ return i.shapeType === 'gableRoof'; });
+      var segs = []; rooms.forEach(function(r){ r.roomSides.forEach(function(sd){ sd.segments.forEach(function(sg){ if(sg.kind === 'design') segs.push(sg.rowUid); }); }); });
+      var linked = segs.filter(function(u){ return its.some(function(i){ return i.sourceRowUid === u && i.isRoomWallElevation && i.r3dColor === 'white'; }); }).length;
+      return { rooms: rooms.map(function(r){ return [r.label, r.floorLevel || 0, !!r.buildingId, r.roomSides.length, Math.round(r.roomSides[0].length), r.wallColorHex]; }), same: rooms.length === 2 && rooms[0].buildingId === rooms[1].buildingId,
+        segs: segs.length, linked: linked, gable: g.length, gableLink: g.length ? rooms.some(function(r){ return r.id === g[0].gableLinkedRoomId && r.floorLevel === 2; }) : false }; })()""")
+    print('   built:', d)
+    check(len(d['rooms']) == 2 and d['same'] and d['rooms'][0][1] == 1 and d['rooms'][1][1] == 2 and d['rooms'][0][3] == 4 and d['rooms'][0][4] == 10000 and d['rooms'][0][5] == '#b9bbbd', 'طابقين (بناية وحدة) كل واحد غرفة 4 أضلاع 10م، لون الجدار ' + str(d['rooms']))
+    check(d['segs'] == 7 and d['linked'] == 7, 'كل فتحة جزء مصمم مربوط بسطرها وبتصميمها (ولون الألمنيوم) ' + str(d))
+    check(d['gable'] == 1 and d['gableLink'], 'الجملون انربط بآخر طابق')
+    check(gs and gs['bays'] >= 1 and gs['maxY'] > 6.0, 'انفتح المشهد الموحّد: البناية (طابقين) + الجملون ' + str(gs))
+    await pg.evaluate("closeGableRoof3D()")
     check(not errs, 'بلا أخطاء ' + str(errs[:2]))
     await ctx.close()
-
 
 async def t_room3d_scenes(p, b, port):
     """🧊 مشهد الغرفة/المجلس والجملون بالثري دي: السقف بأنواعو (ساندويتش/زجاج/سحّاب متحرك)، الغرفة المربوطة تحت الجملون"""

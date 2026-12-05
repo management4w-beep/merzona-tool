@@ -6675,16 +6675,31 @@ function mzCadOpen(){
 async function mzHouseOpen(){
   try{
     await mzCadLoadScript('house3d.js', 'MzHouse3D');
-    window.MzHouse3D.open({ items: ITEMS, onAdd: (rows) => {
-      document.querySelectorAll('#qty-rows tr').forEach((tr) => {
-        const v = (s) => (tr.querySelector(s) || {}).value || '';
-        if(!v('.item-input').trim() && !v('.w-input').trim() && !v('.h-input').trim()) tr.remove();
-      });
-      rows.forEach((r) => { addQtyRow(String(r.w), String(r.h), String(r.qty || 1), '', r.item); });
-      renumber(); recalc();
-    } });
+    window.MzHouse3D.open({ items: ITEMS, onBuild: (spec) => mzBuildHouseFromSpec(spec) });
   }catch(e){ alert(e.message || 'ما قدرت فتح أداة التصميم'); }
 }
+// 🏠 2026-12-05: البداية السريعة ← كل فتحة سطر بعرض السعر (بصنفها)، بعدين المصمم: غرف/طوابق/سقف مربوطين، وبعدين الثري دي الموحّد
+function mzBuildHouseFromSpec(spec){
+  document.querySelectorAll('#qty-rows tr').forEach((tr) => {
+    const v = (q) => (tr.querySelector(q) || {}).value || '';
+    if(!v('.item-input').trim() && !v('.w-input').trim() && !v('.h-input').trim()) tr.remove();
+  });
+  const uidMap = {};
+  (spec.open || []).forEach((o) => {
+    addQtyRow(String(Math.round(o.w * 1000)), String(Math.round(o.h * 1000)), '1', '', o.item);
+    const rows = document.querySelectorAll('#qty-rows tr'); const tr = rows[rows.length - 1]; if(!tr) return;
+    if(!(o.item >= 0)){ const ni = tr.querySelector('.item-input'); if(ni){ ni.value = o.label || 'فتحة'; tr.dataset.itemName = ni.value; } }
+    uidMap[o.id] = ensureRowUid(tr);
+  });
+  renumber(); recalc();
+  openDesignerFromToolbar();
+  const res = window.mzHouseBuildRooms ? window.mzHouseBuildRooms(spec, uidMap) : null;
+  if(res && res.rooms.length){
+    setTimeout(() => { try{ const r = (WD.__t.items() || []).find((i) => i.id === res.rooms[0]); if(r) openRoom3DForItem(r); }catch(e){} }, 400);
+  }
+  return res;
+}
+window.mzBuildHouseFromSpec = mzBuildHouseFromSpec;
 async function shareQuotationToClient(){
   const btn = document.getElementById('shareClientBtn');
   const origText = btn ? btn.textContent : null;
@@ -23974,6 +23989,47 @@ window.getGridDims = getGridDims;
 window.getPrintAvailPx = getPrintAvailPx;
 window.makeItem = makeItem;
 window.addItem = addItem;
+// 🏠 2026-12-05 (حمدي: "ادمج كل افكار الثري دي بمكان واحد"): «صمم بيتك» صارت بداية سريعة - هون منبني مواصفاتها كبنود
+// حقيقية بالمصمم: غرفة لكل طابق (بناية وحدة)، أضلاعها الأمامية ← اليمين ← الخلفية ← اليسار، وكل فتحة جزء "مصمم" مربوط
+// بسطرها بعرض السعر (uidMap) مع ارتفاع الحافة، والباقي جدار. السقف: نوع سقف آخر طابق، أو بند جملون مربوط فوقه.
+function mzHouseBuildRooms(spec, uidMap){
+  const typeAr = { house: 'البيت', room: 'الغرفة', majlis: 'المجلس' }[spec.type] || 'البيت';
+  const floors = Math.max(1, Math.min(6, Math.round(spec.floors || 1)));
+  const bId = floors > 1 ? ('b_h' + Date.now().toString(36)) : null;
+  const rooms = [];
+  for(let f = 1; f <= floors; f++){
+    addItem('room'); const r = items[items.length - 1];
+    r.label = typeAr + (floors > 1 ? ' - ' + (f === 1 ? 'الأرضي' : 'الطابق ' + f) : '');
+    r.roomHeight = Math.round((spec.fh || 3) * 1000);
+    if(spec.wallHex) r.wallColorHex = spec.wallHex;
+    if(bId){ r.buildingId = bId; r.floorLevel = f; }
+    const top = f === floors;
+    r.ceilingType = top && (spec.roof === 'glass' || spec.roof === 'slide') ? spec.roof : 'sandwich';
+    r.roomSides = ['front', 'right', 'back', 'left'].map(wl => {
+      const L = Math.round(((wl === 'front' || wl === 'back') ? spec.W : spec.D) * 1000);
+      const ops = (spec.open || []).filter(o => o.wall === wl && (o.floor || 1) === f)
+        .map(o => ({ o, a: Math.round((o.c - o.w / 2) * 1000), b: Math.round((o.c + o.w / 2) * 1000) })).sort((x, y) => x.a - y.a);
+      const segs = []; let cur = 0;
+      ops.forEach(({ o, a, b }) => {
+        a = Math.max(a, cur); b = Math.min(b, L); if(b - a < 50) return;
+        if(a - cur >= 1) segs.push({ id: 'rg' + (roomSegIdCounter++), length: a - cur, kind: 'wall', rowUid: null });
+        segs.push({ id: 'rg' + (roomSegIdCounter++), length: b - a, kind: 'design', rowUid: (uidMap && uidMap[o.id]) || null, sillHeightMm: Math.round((o.sill || 0) * 1000) });
+        cur = b;
+      });
+      if(L - cur >= 1 || !segs.length) segs.push({ id: 'rg' + (roomSegIdCounter++), length: Math.max(1, L - cur), kind: 'wall', rowUid: null });
+      return { id: 'rs' + (roomSideIdCounter++), length: L, angleDeg: 90, segments: segs };
+    });
+    rooms.push(r);
+  }
+  Object.values(uidMap || {}).forEach(uid => { const t = items.find(i => i.sourceRowUid === uid); if(t){ t.isRoomWallElevation = true; if(spec.alu) t.r3dColor = spec.alu; if(spec.glass) t.r3dGlass = spec.glass; } });
+  let gable = null;
+  if(spec.roof === 'gable'){ addItem('gableRoof'); gable = items[items.length - 1]; gable.gableLinkedRoomId = rooms[rooms.length - 1].id; gable.label = 'جملون ' + typeAr; try{ syncGableSizeFromLinkedRoom(gable); }catch(e){} }
+  selectedId = rooms[0].id;
+  try{ renderChips(); }catch(e){} try{ loadSelectedIntoControls(); }catch(e){} try{ renderGallery(); }catch(e){}
+  try{ scheduleDesignSave(); }catch(e){}
+  return { rooms: rooms.map(r => r.id), gable: gable ? gable.id : null };
+}
+window.mzHouseBuildRooms = mzHouseBuildRooms;
 window.deleteItem = deleteItem;
 window.selectItem = selectItem;
 window.getSelected = getSelected;
