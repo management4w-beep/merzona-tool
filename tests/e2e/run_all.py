@@ -391,6 +391,76 @@ async def t_room3d_scenes(p, b, port):
     await ctx.close()
 
 
+async def t_guillotine(p, b, port):
+    """🪟 غيوتن (2026-12-05): بند بالمصمم (من اسم السطر كمان)، رسمة، ورقة قص بأكواد الكتالوج، تخصيمات، ثري دي فتح/تنظيف/تفكيك/مراحل"""
+    print('• 🪟 غيوتن')
+    fx = os.path.join(ROOT, 'tests', 'e2e', 'fixtures', 'three')
+    ctx = await new_ctx(p, b); pg = await ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
+    pg.on('dialog', lambda d: asyncio.ensure_future(d.accept()))
+    await ctx.route('**/three.min.js', lambda r: r.fulfill(status=200, content_type='application/javascript', body=open(os.path.join(fx, 'three.min.js'), 'rb').read()))
+    await ctx.route('**/OrbitControls.js', lambda r: r.fulfill(status=200, content_type='application/javascript', body=open(os.path.join(fx, 'OrbitControls.js'), 'rb').read()))
+    await pg.goto(f'http://127.0.0.1:{port}/index.html'); await pg.wait_for_timeout(2500)
+    await pg.evaluate("ITEMS.push({en:'Guillotine Glass System', ar:'غيوتن زجاج', specEn:'', glassEn:'', glassAr:''})")
+    await pg.evaluate(ADD % json.dumps([[3200, 2600, 'Guillotine Glass System']]))
+    await pg.evaluate("openDesignerFromToolbar()"); await pg.wait_for_timeout(1200)
+    it = await pg.evaluate("(function(){ var i = WD.__t.items()[0]; return [i.shapeType, i.width, i.height, i.giyPanels]; })()")
+    check(it[0] == 'guillotine' and it[1] == 3200 and it[2] == 2600, 'سطر «Guillotine» صار بند غيوتن بمقاسو ' + str(it))
+    iid = await pg.evaluate("WD.__t.items()[0].id"); await pg.evaluate("(id) => WD.__t.sel(id)", iid); await pg.wait_for_timeout(300)
+    check(await pg.is_visible('#guillotineBlock') and 'الزجاج 3200×867' in await pg.inner_text('#giySummary'), 'لوحة الغيوتن + الملخص (الزجاج 3200×867 ×3) ' + await pg.inner_text('#giySummary'))
+    svgok = await pg.evaluate("(function(){ var h = (document.querySelector('#gallery') || document.body).innerHTML; return h.indexOf('صندوق الموتور') >= 0 && h.indexOf('قلّابة للتنظيف') >= 0; })()")
+    check(svgok, 'رسمة الغيوتن بالمعرض (صندوق الموتور + الدرف)')
+    if os.environ.get('GY_SHOT'): await pg.screenshot(path='/tmp/gy/gallery.png')
+
+    # ورقة القص
+    html = await pg.evaluate("MzGiyotin.cutSheetHTML(WD.__t.items()[0])")
+    check(all(c in html for c in ['6002', '6014', '6007', '6010', 'Tüp Motor', 'التخصيمات كلها صفر', '>3200<', '>2600<']), 'ورقة القص فيها أكواد الكتالوج والمقاسات الاسمية والتنبيه إنو التخصيم صفر')
+    # التخصيمات
+    await pg.click('#guillotineBlock button:has-text("التخصيمات")'); await pg.wait_for_timeout(200)
+    await pg.fill('#mzGiyDed input[data-k="k1"][data-f="d"]', '20'); await pg.fill('#mzGiyDed input[data-k="gw"][data-f="d"]', '180')
+    await pg.click('#gdSave'); await pg.wait_for_timeout(200)
+    c = await pg.evaluate("(function(){ var c = MzGiyotin.calc(WD.__t.items()[0]); return [c.cut[0].len, c.glass.w, c.allZero]; })()")
+    check(c == [2580, 3020, False], 'التخصيم انطبق (الحلق 2600−20، الزجاج 3200−180) ' + str(c))
+    await reopen(pg)
+    keep = await pg.evaluate("(function(){ var i = WD.__t.items()[0]; return [i.giyPanels, i.giyDed && i.giyDed.k1 && i.giyDed.k1.d]; })()")
+    check(keep == [3, 20], 'عدد الدرف والتخصيمات انحفظوا مع البند ' + str(keep))
+    # الثري دي
+    await pg.evaluate("(id) => WD.__t.sel(id)", iid); await pg.wait_for_timeout(200)
+    await pg.evaluate("window.__gy = mzGiyOpen3D()"); await pg.wait_for_timeout(800)
+    ok3d = await pg.evaluate("!!document.querySelector('#mzGiyViewer canvas') && window.__gy.model && window.__gy.model.panels.length === 3 && window.__gy.model.parts.length > 20")
+    check(ok3d, 'الثري دي: المشهد فيه 3 درف وكل القطع')
+    y0 = await pg.evaluate("window.__gy.model.panels[2].g.position.y")
+    await pg.click('#mzGiyViewer [data-a="open"]'); await pg.wait_for_timeout(1800)
+    y1 = await pg.evaluate("window.__gy.model.panels[2].g.position.y")
+    check(y1 < y0 - 0.8, 'افتح: الدرف المتحركة نزلت ورا الثابتة (بلكون) ' + str([round(y0, 2), round(y1, 2)]))
+    if os.environ.get('GY_SHOT'): await pg.screenshot(path='/tmp/gy/open.png')
+
+    await pg.click('#mzGiyViewer [data-a="clean"]'); await pg.wait_for_timeout(1800)
+    rx = await pg.evaluate("[window.__gy.model.panels[0].g.rotation.x, window.__gy.model.panels[2].g.position.y]")
+    check(rx[0] > 0.3 and abs(rx[1] - y0) < 0.05, 'وضع التنظيف: الثابتة قلبت لجوّا والمتحركة رجعت مسكّرة ' + str(rx))
+    if os.environ.get('GY_SHOT'): await pg.screenshot(path='/tmp/gy/clean.png')
+
+    await pg.click('#mzGiyViewer [data-a="explode"]'); await pg.wait_for_timeout(1800)
+    ex = await pg.evaluate("(function(){ var p = window.__gy.model.parts[0]; return p.mesh.position.distanceTo(p.home); })()")
+    check(ex > 0.3, 'فكّك القطع: القطع ابتعدت ' + str(round(ex, 2)))
+    if os.environ.get('GY_SHOT'): await pg.screenshot(path='/tmp/gy/explode.png')
+
+    await pg.click('#mzGiyViewer [data-a="steps"]'); await pg.wait_for_timeout(300)
+    s1 = await pg.evaluate("[document.getElementById('gyStepTxt').textContent, window.__gy.model.parts.filter(function(p){ return p.mesh.visible; }).length]")
+    await pg.click('#mzGiyViewer [data-a="next"]'); await pg.click('#mzGiyViewer [data-a="next"]'); await pg.wait_for_timeout(300)
+    s3 = await pg.evaluate("[document.getElementById('gyStepTxt').textContent, window.__gy.model.parts.filter(function(p){ return p.mesh.visible; }).length]")
+    check('المرحلة 1 من 8' in s1[0] and 'صندوق الموتور' in s1[0] and 'المرحلة 3 من 8' in s3[0] and s3[1] > s1[1] > 0, 'التركيب مرحلة مرحلة: كل مرحلة بتضيف قطعها ' + str([s1[1], s3[1]]))
+    if os.environ.get('GY_SHOT'): await pg.screenshot(path='/tmp/gy/steps.png')
+
+    await pg.click('#mzGiyViewer [data-a="x"]'); await pg.wait_for_timeout(200)
+    check(not await pg.evaluate("!!document.getElementById('mzGiyViewer')"), 'العارض تسكّر')
+    # بند جديد من زر الإضافة
+    await pg.evaluate("addItem('guillotine')"); await pg.wait_for_timeout(200)
+    nw = await pg.evaluate("(function(){ var i = WD.__t.items().slice(-1)[0]; return [i.shapeType, i.width, i.height, i.giyPanels]; })()")
+    check(nw == ['guillotine', 3000, 2500, 3], 'زر «+ غيوتن» بيضيف بند 3000×2500 بـ3 درف ' + str(nw))
+    check(not errs, 'بلا أخطاء ' + str(errs[:3]))
+    await ctx.close()
+
+
 async def t_real3d(p, b, port):
     """✨ ثري دي واقعي: كل شباك/باب بينعرض صورة WebGL واقعية + عارض تفاعلي (لون/زجاج) - وإذا ما في WebGL بتضل الرسمة"""
     print('• ✨ ثري دي واقعي')
@@ -4391,7 +4461,7 @@ async def main():
         b = await p.chromium.launch()
         only = sys.argv[sys.argv.index('--only') + 1].split(',') if '--only' in sys.argv else None
         for fn, args in [(t_types_and_roundtrip, ()), (t_old_misguessed, ()), (t_handrail_plan, ()), (t_handrail_template, ()), (t_note_pdf_import, ()), (t_supply_item_change, ()), (t_syria_wording, ()), (t_quote_options, ()), (t_glass_partition, ()), (t_dup_quote_new_client, ()), (t_glass_on_sketch, ()), (t_hr_print_total, ()), (t_row_insert_below, ()), (t_items_manager_audit, ()), (t_print_hides_toasts, ()), (t_plan_any_item, ()), (t_wd_header_toggle, ()), (t_shower_mount, ()), (t_design_partial_ref, ()), (t_handrail_draw, (False,)), (t_handrail_draw, (True,)), (t_edit_panel, (False,)), (t_edit_panel, (True,)), (t_catalog, ()), (t_drive_proxy, ()),
-                         (t_share_pdf, ()), (t_share_pick, ()), (t_cad_import, ()), (t_quotes_server, ()), (t_company, ()), (t_fx_bar, ()), (t_acct_ai, ()), (t_acct_en, ()), (t_acct_review, ()), (t_dash_en, ()), (t_auth_headers, ()), (t_payroll_auto, ()), (t_warranty_template, ()), (t_hr3d_toolbar, ()), (t_print_titles, ()), (t_dash_accountant, ()), (t_quote_status, ()), (t_tickets, ()), (t_sliding_ids, ()), (t_view_version, ()), (t_shower_wall, ()), (t_camera_quad, ()), (t_house3d, ()), (t_room3d_scenes, ()), (t_real3d, ()), (t_real3d_pergola, ()), (t_pergola_posts, ()), (t_hr_sizes_steppers, ()), (t_survey, ()), (t_cutplan, ()), (t_install_checklist, ()), (t_techcat, ()), (t_catalog_manage, ()), (t_techcat_video_edit, ()), (t_back_button, ()), (t_design_new_item_confirm, ()), (t_mobile_delete_item, ()), (t_refresh_restore, ()), (t_items_sync, ()), (t_dash_items_mgr, ()), (t_activity_log, ()), (t_proc_products, ()), (t_collections, ()), (t_acct_statement_wa, ()), (t_acct_syp_invoice, ()), (t_owner_stale_session, ()), (t_dash_seed_load, ()), (t_users_columns, ()), (t_save_speed, ()), (t_fast_save, ()), (t_fast_save_real_pdf, ()), (t_wa_quote_draft, ()), (t_wa_pdf, ()), (t_price_sync, ()), (t_sufiya_site, (tmp,))]:
+                         (t_share_pdf, ()), (t_share_pick, ()), (t_cad_import, ()), (t_quotes_server, ()), (t_company, ()), (t_fx_bar, ()), (t_acct_ai, ()), (t_acct_en, ()), (t_acct_review, ()), (t_dash_en, ()), (t_auth_headers, ()), (t_payroll_auto, ()), (t_warranty_template, ()), (t_hr3d_toolbar, ()), (t_print_titles, ()), (t_dash_accountant, ()), (t_quote_status, ()), (t_tickets, ()), (t_sliding_ids, ()), (t_view_version, ()), (t_shower_wall, ()), (t_camera_quad, ()), (t_house3d, ()), (t_room3d_scenes, ()), (t_guillotine, ()), (t_real3d, ()), (t_real3d_pergola, ()), (t_pergola_posts, ()), (t_hr_sizes_steppers, ()), (t_survey, ()), (t_cutplan, ()), (t_install_checklist, ()), (t_techcat, ()), (t_catalog_manage, ()), (t_techcat_video_edit, ()), (t_back_button, ()), (t_design_new_item_confirm, ()), (t_mobile_delete_item, ()), (t_refresh_restore, ()), (t_items_sync, ()), (t_dash_items_mgr, ()), (t_activity_log, ()), (t_proc_products, ()), (t_collections, ()), (t_acct_statement_wa, ()), (t_acct_syp_invoice, ()), (t_owner_stale_session, ()), (t_dash_seed_load, ()), (t_users_columns, ()), (t_save_speed, ()), (t_fast_save, ()), (t_fast_save_real_pdf, ()), (t_wa_quote_draft, ()), (t_wa_pdf, ()), (t_price_sync, ()), (t_sufiya_site, (tmp,))]:
             if only and fn.__name__ not in only: continue
             await fn(p, b, port, *args)
         await b.close()
