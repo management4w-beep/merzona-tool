@@ -321,8 +321,9 @@ ${row('gw', '', 'عرض الزجاج', 'العرض', null)}${row('gh', '', 'طو
       // (بيصير درابزين) وبعدين الثابتة بتنقلب؛ والسكر بالعكس: بترجع الثابتة دغري وبعدين بتطلع الدرف.
       const eff = { open: (target.open < s.open && s.clean > 0.03) ? s.open : target.open, clean: (target.clean > s.clean && s.open < 0.97) ? s.clean : target.clean, explode: target.explode };
       const now = performance.now(), dt = Math.min(0.1, ((now - (api._t || now)) / 1000) || 0.016); api._t = now;
-      // 2026-12-06 (حمدي: "الدرف بتنزل وبتطلع عالبطيء"): سرعة ثابتة - النزول/الطلوع كلّو 0.9 ثانية، القلب 0.6 ثانية
-      const SPD = { open: 1 / 0.9, clean: 1 / 0.6 };
+      // 2026-12-06 (حمدي: "الدرف بتنزل وبتطلع عالبطيء اصلا" + "بدي السرعة بطيئة كتير"): متل الموتور الحقيقي -
+      // النزول/الطلوع كلّو 8 ثواني بسرعة ثابتة، والقلب للتنظيف 3 ثواني. (__mzGiyTestSpeed للفحوصات بس)
+      const TS = root.__mzGiyTestSpeed || 1, SPD = { open: TS / 8, clean: TS / 3 };
       ['open', 'clean', 'explode'].forEach((k) => { const dv = eff[k] - s[k]; if (Math.abs(dv) > 0.002) { s[k] += SPD[k] ? Math.sign(dv) * Math.min(Math.abs(dv), dt * SPD[k]) : dv * Math.min(1, dt * 4.5); moving = true; } else s[k] = eff[k]; });
       apply(); controls && controls.update(); renderer && renderer.render(scene, camera); }
     if (renderer) { resize(); window.addEventListener('resize', resize); loop(); }
