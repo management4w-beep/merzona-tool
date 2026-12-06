@@ -693,11 +693,12 @@ async def t_guillotine(p, b, port):
     # من مسكّر: التنظيف بينزّل الدرف أول وبعدين بيقلب
     await pg.click('#mzGiyViewer [data-a="close"]'); await pg.wait_for_timeout(3500)
     c0 = await pg.evaluate("[window.__gy.state.open, window.__gy.state.clean]")
-    await pg.click('#mzGiyViewer [data-a="clean"]'); await pg.wait_for_timeout(450)
-    c1 = await pg.evaluate("[window.__gy.state.open, window.__gy.state.clean]")
-    await pg.wait_for_timeout(3500)
-    c2 = await pg.evaluate("[window.__gy.state.open, window.__gy.state.clean]")
-    check(c0[0] < 0.03 and c0[1] < 0.03 and c1[0] > 0.1 and c1[1] < 0.01 and c2[0] > 0.97 and c2[1] > 0.9, 'التنظيف بالترتيب: الدرف بتنزل أول وبعدين الثابتة بتنقلب ' + str([c0, c1, c2]))
+    # منراقب كل 30مس: ممنوع الثابتة تنقلب (clean > 0.02) والدرف لسا ما نزلت (open < 0.97)
+    await pg.evaluate("window.__gyBad = 0; window.__gySeen = 0; window.__gyMon = setInterval(function(){ var s = window.__gy.state; window.__gySeen++; if(s.clean > 0.02 && s.open < 0.97) window.__gyBad++; }, 30)")
+    await pg.click('#mzGiyViewer [data-a="clean"]'); await pg.wait_for_timeout(4000)
+    c2 = await pg.evaluate("[window.__gy.state.open, window.__gy.state.clean, window.__gyBad, window.__gySeen]")
+    await pg.evaluate("clearInterval(window.__gyMon)")
+    check(c0[0] < 0.03 and c0[1] < 0.03 and c2[0] > 0.97 and c2[1] > 0.9 and c2[2] == 0 and c2[3] > 20, 'التنظيف بالترتيب: الدرف بتنزل أول وبعدين الثابتة بتنقلب ' + str([c0, c2]))
     if os.environ.get('GY_SHOT'): await pg.screenshot(path='/tmp/gy/clean.png')
 
     await pg.click('#mzGiyViewer [data-a="explode"]'); await pg.wait_for_timeout(1800)
