@@ -277,7 +277,7 @@ ${row('gw', '', 'عرض الزجاج', 'العرض', null)}${row('gh', '', 'طو
     wrap.style.cssText = 'position:fixed;inset:0;z-index:100001;background:#0f172a;display:flex;flex-direction:column;direction:rtl;font-family:inherit';
     wrap.innerHTML = `<div style="display:flex;gap:6px;align-items:center;padding:8px 10px;background:#0b2433;color:#fff;flex-wrap:wrap">
 <b style="flex:1;font-size:15px">🪟 جدار ودرابزين متحرك ${esc(it.label || '')} - ${it.width}×${it.height}</b>
-<button data-a="open" class="gb">⬇️ افتح (بلكون)</button><button data-a="close" class="gb">⬆️ سكّر (جدار كامل)</button><button data-a="clean" class="gb">🧽 وضع التنظيف</button>
+<button data-a="open" class="gb">⬇️ افتح (بلكون)</button><button data-a="close" class="gb">⬆️ سكّر (جدار كامل)</button><button data-a="clean" class="gb" title="الدرف بتنزل أول (درابزين) وبعدين الثابتة التحتانية بتنقلب لجوّا">🧽 وضع التنظيف</button>
 <button data-a="explode" class="gb">🔩 فكّك القطع</button><button data-a="steps" class="gb">🧩 ركّب مرحلة مرحلة</button><button data-a="cut" class="gb">🖨️ ورقة القص</button><button data-a="ded" class="gb">⚙️ التخصيمات</button><button data-a="x" class="gb">✕</button></div>
 <div id="gyCv" style="flex:1;min-height:0;position:relative"></div>
 <div id="gyStep" style="display:none;background:#fff;padding:8px 12px;font-size:14px;align-items:center;gap:8px"><button data-a="prev" class="gb2">→ السابقة</button><div id="gyStepTxt" style="flex:1"></div><button data-a="next" class="gb2">التالية ←</button></div>
@@ -317,7 +317,11 @@ ${row('gw', '', 'عرض الزجاج', 'العرض', null)}${row('gh', '', 'طو
     }
     function resize() { if (!renderer) return; const w = host.clientWidth || 800, h = host.clientHeight || 500; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
     function loop() { raf = requestAnimationFrame(loop); const s = api.state; let moving = false;
-      ['open', 'clean', 'explode'].forEach((k) => { const dv = target[k] - s[k]; if (Math.abs(dv) > 0.002) { s[k] += dv * 0.08; moving = true; } else s[k] = target[k]; });
+      // 2026-12-06 (حمدي: "قاعدة التنظيف ما بيفتح الا لما الشكل بصير درابزين"): التنظيف بالترتيب - الدرف بتنزل أول
+      // (بيصير درابزين) وبعدين الثابتة بتنقلب؛ والسكر بالعكس: بترجع الثابتة دغري وبعدين بتطلع الدرف.
+      const eff = { open: (target.open < s.open && s.clean > 0.03) ? s.open : target.open, clean: (target.clean > s.clean && s.open < 0.97) ? s.clean : target.clean, explode: target.explode };
+      const now = performance.now(), dt = Math.min(0.1, ((now - (api._t || now)) / 1000) || 0.016); api._t = now;
+      ['open', 'clean', 'explode'].forEach((k) => { const dv = eff[k] - s[k]; if (Math.abs(dv) > 0.002) { s[k] += dv * Math.min(1, dt * 4.5); moving = true; } else s[k] = eff[k]; });
       apply(); controls && controls.update(); renderer && renderer.render(scene, camera); }
     if (renderer) { resize(); window.addEventListener('resize', resize); loop(); }
     const stepBar = wrap.querySelector('#gyStep'), stepTxt = wrap.querySelector('#gyStepTxt');
@@ -327,8 +331,9 @@ ${row('gw', '', 'عرض الزجاج', 'العرض', null)}${row('gh', '', 'طو
       const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a;
       if (a === 'x') return close();
       if (a === 'open') { target.open = 1; target.clean = 0; btn('clean').classList.remove('on'); }
+      if (a === 'open' || a === 'close' || a === 'clean') { /* بيمشي بالترتيب من حلقة الرسم */ }
       if (a === 'close') { target.open = 0; target.clean = 0; btn('clean').classList.remove('on'); }
-      if (a === 'clean') { target.open = 0; target.clean = target.clean ? 0 : 1; btn('clean').classList.toggle('on', !!target.clean); }
+      if (a === 'clean') { target.clean = target.clean ? 0 : 1; if (target.clean) target.open = 1; btn('clean').classList.toggle('on', !!target.clean); }
       if (a === 'explode') { target.explode = target.explode ? 0 : 1; btn('explode').classList.toggle('on', !!target.explode); }
       if (a === 'steps') { api.state.stepMode = !api.state.stepMode; btn('steps').classList.toggle('on', api.state.stepMode); stepBar.style.display = api.state.stepMode ? 'flex' : 'none'; if (api.state.stepMode) { api.state.step = 1; target.explode = 0.35; target.open = 0; target.clean = 0; btn('clean').classList.remove('on'); btn('explode').classList.remove('on'); showStep(); } else { target.explode = 0; apply(); } }
       if (a === 'next' && api.state.step < STEPS.length) { api.state.step++; showStep(); }
