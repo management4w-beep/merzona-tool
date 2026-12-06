@@ -15,7 +15,7 @@
   try{ var io = indexedDB.open.bind(indexedDB); indexedDB.open = function(){ throw new Error('view-only'); }; }catch(e){}
 })();
 </script>
-<script src="company.js?v=2026-11-13.1"></script><script src="guillotine.js?v=2026-12-05.4"></script><!-- 🪟 غيوتن (شباك المقصلة) --><!-- 🏢 إعدادات الشركة (اسم، لوغو، عنوان، بنك...) -->
+<script src="company.js?v=2026-11-13.1"></script><script src="guillotine.js?v=2026-12-06.1"></script><!-- 🪟 غيوتن (شباك المقصلة) --><!-- 🏢 إعدادات الشركة (اسم، لوغو، عنوان، بنك...) -->
 <!-- ===== MERZONA ACCESS GATE - START (لا تحذف هاد القسم إلا إذا بديت تستخدم حماية أقوى متل Cloudflare Access) ===== -->
 <style id="mz-gate-style">body{display:none!important;}</style>
 <script id="mz-error-reporter">
@@ -20008,7 +20008,9 @@ function mzGiyTick(which){
     const b = document.getElementById(pre + 'GiyBtn'); if(b) b.textContent = '⬇️ افتح الجدار المتحرك'; }
   if(!S.models.length) return false;
   let moving = false; const now = performance.now(), dt = Math.min(0.1, ((now - (S._t || now)) / 1000) || 0.016); S._t = now;
-  [['open', 'tOpen'], ['clean', 'tClean']].forEach(([k, t]) => { const d = S[t] - S[k]; if(Math.abs(d) > 0.002){ S[k] += d * Math.min(1, dt * 3.2); moving = true; } else S[k] = S[t]; });
+  // 2026-12-06: التنظيف بس لما يصير درابزين (الدرف نازلة) - وبالسكر الثابتة بترجع أول
+  const eff = { tOpen: (S.tOpen < S.open && S.clean > 0.03) ? S.open : S.tOpen, tClean: (S.tClean > S.clean && S.open < 0.97) ? S.clean : S.tClean };
+  [['open', 'tOpen'], ['clean', 'tClean']].forEach(([k, t]) => { const d = eff[t] - S[k]; if(Math.abs(d) > 0.002){ S[k] += d * Math.min(1, dt * 3.2); moving = true; } else S[k] = eff[t]; });
   if(moving || S._dirty){ S._dirty = false;
     S.models.forEach(m => m.panels.forEach(p => { if(p.i === 0){ p.g.rotation.x = S.clean * 0.44 * (m.cleanSign || 1); } else { p.g.position.y = p.y0 - S.open * (p.y0 - m.dims.sill); } })); }
   return moving;
@@ -20017,7 +20019,7 @@ function mzGiyToggle(which, what){
   const S = mzGiyState[which]; if(!S) return;
   const pre = which === 'gable' ? 'gableRoof3D' : 'room3D';
   if(what === 'open'){ S.tOpen = S.tOpen ? 0 : 1; S.tClean = 0; }
-  else { S.tClean = S.tClean ? 0 : 1; S.tOpen = 0; }
+  else { S.tClean = S.tClean ? 0 : 1; if(S.tClean) S.tOpen = 1; } // التنظيف بينزّل الدرف أول
   const b = document.getElementById(pre + 'GiyBtn'); if(b) b.textContent = S.tOpen ? '⬆️ سكّر الجدار المتحرك' : '⬇️ افتح الجدار المتحرك';
   const c = document.getElementById(pre + 'GiyCleanBtn'); if(c) c.classList.toggle('active', !!S.tClean);
 }

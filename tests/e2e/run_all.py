@@ -554,7 +554,7 @@ async def t_room_giy3d(p, b, port):
     check(vis != 'none' and st[0]['n'] == 2 and st[0]['open'] > 0.95 and all(a < b - 0.3 for a, b in zip(st[0]['y'], y0)) and 'سكّر' in st[1], 'زر «افتح الجدار المتحرك» بمشهد الجملون بينزّل الدرف ' + str([vis, y0, st]))
     await pg.evaluate("document.getElementById('gableRoof3DGiyCleanBtn').click()"); await pg.wait_for_timeout(4500)
     cl = await pg.evaluate("window.__mzGiyState('gable')")
-    check(cl['clean'] > 0.95 and cl['open'] < 0.05, 'وضع التنظيف بالمشهد ' + str(cl))
+    check(cl['clean'] > 0.95 and cl['open'] > 0.95, 'وضع التنظيف بالمشهد (الدرف نازلة والثابتة مقلوبة) ' + str(cl))
     if os.environ.get('GY_SHOT'): await pg.wait_for_timeout(1500); await pg.screenshot(path='/tmp/gy/room_giy.png')
     check(not errs, 'بلا أخطاء ' + str(errs[:3]))
     await ctx.close()
@@ -689,7 +689,15 @@ async def t_guillotine(p, b, port):
 
     await pg.click('#mzGiyViewer [data-a="clean"]'); await pg.wait_for_timeout(3500)
     rx = await pg.evaluate("[window.__gy.model.panels[0].g.rotation.x, window.__gy.model.panels[2].g.position.y]")
-    check(rx[0] > 0.3 and abs(rx[1] - y0) < 0.05, 'وضع التنظيف: الثابتة قلبت لجوّا والمتحركة رجعت مسكّرة ' + str(rx))
+    check(rx[0] > 0.3 and rx[1] < y0 - 0.8, 'وضع التنظيف: الدرف نازلة (درابزين) والثابتة قلبت لجوّا ' + str(rx))
+    # من مسكّر: التنظيف بينزّل الدرف أول وبعدين بيقلب
+    await pg.click('#mzGiyViewer [data-a="close"]'); await pg.wait_for_timeout(3500)
+    c0 = await pg.evaluate("[window.__gy.state.open, window.__gy.state.clean]")
+    await pg.click('#mzGiyViewer [data-a="clean"]'); await pg.wait_for_timeout(450)
+    c1 = await pg.evaluate("[window.__gy.state.open, window.__gy.state.clean]")
+    await pg.wait_for_timeout(3500)
+    c2 = await pg.evaluate("[window.__gy.state.open, window.__gy.state.clean]")
+    check(c0[0] < 0.03 and c0[1] < 0.03 and c1[0] > 0.1 and c1[1] < 0.01 and c2[0] > 0.97 and c2[1] > 0.9, 'التنظيف بالترتيب: الدرف بتنزل أول وبعدين الثابتة بتنقلب ' + str([c0, c1, c2]))
     if os.environ.get('GY_SHOT'): await pg.screenshot(path='/tmp/gy/clean.png')
 
     await pg.click('#mzGiyViewer [data-a="explode"]'); await pg.wait_for_timeout(1800)
