@@ -698,6 +698,12 @@ async def t_guillotine(p, b, port):
     await pg.click('#mzGiyViewer [data-a="clean"]'); await pg.wait_for_timeout(4000)
     c2 = await pg.evaluate("[window.__gy.state.open, window.__gy.state.clean, window.__gyBad, window.__gySeen]")
     await pg.evaluate("clearInterval(window.__gyMon)")
+    # السرعة: من مسكّر للتنظيف الكامل بأقل من 2.5 ثانية
+    await pg.click('#mzGiyViewer [data-a="close"]'); await pg.wait_for_timeout(2500)
+    await pg.evaluate("window.__gyT0 = performance.now(); window.__gyT1 = 0; window.__gyMon2 = setInterval(function(){ var s = window.__gy.state; if(!window.__gyT1 && s.open > 0.99 && s.clean > 0.99) window.__gyT1 = performance.now(); }, 20)")
+    await pg.click('#mzGiyViewer [data-a="clean"]'); await pg.wait_for_timeout(3000)
+    spd = await pg.evaluate("(window.__gyT1 - window.__gyT0) / 1000"); await pg.evaluate("clearInterval(window.__gyMon2)")
+    check(0 < spd < 2.5, 'الدرف بتنزل وبتنقلب بسرعة (' + str(round(spd, 2)) + ' ثانية)')
     check(c0[0] < 0.03 and c0[1] < 0.03 and c2[0] > 0.97 and c2[1] > 0.9 and c2[2] == 0 and c2[3] > 20, 'التنظيف بالترتيب: الدرف بتنزل أول وبعدين الثابتة بتنقلب ' + str([c0, c2]))
     if os.environ.get('GY_SHOT'): await pg.screenshot(path='/tmp/gy/clean.png')
 
