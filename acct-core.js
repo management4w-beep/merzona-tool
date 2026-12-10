@@ -160,6 +160,12 @@
     var u = String(user || '').trim().toLowerCase(); if (!u) return null;
     return partners(book).filter(function (p) { return (p.users || []).some(function (x) { return String(x).trim().toLowerCase() === u; }); })[0] || null;
   }
+  // 🚫 2026-12-10 (حمدي: "عبد الرحمن هو ليس مورد اطلاقاً"): الشريك ما بيكون طرف (مورد/زبون) أبداً
+  function normName(x) { return String(x || '').toLowerCase().replace(/[\u064B-\u0652\u0640]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/[^a-z0-9\u0621-\u064A]+/g, ''); }
+  function partnerByName(book, name) {
+    var n = normName(name); if (n.length < 3) return null;
+    return partners(book).filter(function (p) { return [p.name].concat(p.users || []).some(function (x) { var m = normName(x); return m.length >= 4 && m === n; }); })[0] || null;
+  }
   // مصروف من العهدة بلا فاتورة (رقم فاتورة/إيصال أو مرفق) = بيتحسب مسحوبات وقت تسوية العهدة
   function hasEvidence(d) { return !!(String(d.ref || '').trim() || (Array.isArray(d.files) && d.files.length)); }
   function custodyUnsupported(book, p) {
@@ -795,7 +801,7 @@
     VERSION: VERSION, BOOKS: BOOKS, CURRENCY_LABEL: CURRENCY_LABEL, TYPES: TYPES, TYPE_LABEL: TYPE_LABEL, DOC_TYPES: DOC_TYPES, SYS: SYS,
     r2: r2, num: num, isDate: isDate, debitNormal: debitNormal,
     defaultChart: defaultChart, newBook: newBook, acctMap: acctMap, sysAccts: sysAccts, isMoneyAcct: isMoneyAcct, isPartnerAcct: isPartnerAcct, isPayAcct: isPayAcct,
-    ensurePartners: ensurePartners, partners: partners, partnerOfUser: partnerOfUser, hasEvidence: hasEvidence, custodyUnsupported: custodyUnsupported, partnersReport: partnersReport,
+    ensurePartners: ensurePartners, partners: partners, partnerOfUser: partnerOfUser, partnerByName: partnerByName, hasEvidence: hasEvidence, custodyUnsupported: custodyUnsupported, partnersReport: partnersReport,
     docFx: docFx, docTotals: docTotals, itemKind: itemKind, itemTotal: itemTotal, APPLY_TYPES: APPLY_TYPES, appliedMap: appliedMap, applyIndex: applyIndex, docPostings: docPostings, validateDoc: validateDoc, openBalanceOf: openBalanceOf, dependents: dependents,
     ledger: ledger, balances: balances, trialBalance: trialBalance, profitLoss: profitLoss, balanceSheet: balanceSheet,
     accountLedger: accountLedger, partyStatement: partyStatement, openItems: openItems, aging: aging, projectProfit: projectProfit,
