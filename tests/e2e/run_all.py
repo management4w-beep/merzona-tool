@@ -4624,6 +4624,86 @@ async def t_acct_statement_wa(p, b, port):
         proc.kill()
 
 
+async def t_acct_partners(p, b, port):
+    """🤝 2026-12-10 (حمدي): عبد الرحمن شريك 40%: عهدة/من جيبو، فواتير مرفقة، تقرير الشركاء، تسوية العهدة، ومراجعة المساعد بموافقة المالك"""
+    print('• 🤝 الشركاء والعهدة ومراجعة المساعد')
+    import subprocess
+    sdir = os.environ.get('MZ_SERVER_DIR') or os.path.join(os.path.dirname(ROOT), 'merzona-server')
+    proc = subprocess.Popen(['node', os.path.join(ROOT, 'tests', 'e2e', 'fake_acct.js'), sdir], stdout=subprocess.PIPE, text=True)
+    aport = int(proc.stdout.readline().split()[1])
+    async def mkctx(dev, sess):
+        ctx = await b.new_context(viewport={"width": 1300, "height": 900})
+        await ctx.add_init_script("try{ localStorage.setItem('merzona-device-token','" + dev + "'); localStorage.setItem('merzona-session-token','" + sess + "'); localStorage.setItem('merzona-acct-book','syria'); }catch(e){}")
+        async def fwd(route, _req=None):
+            u = route.request.url
+            if '/access/status' in u: return await route.fulfill(status=200, content_type='application/json', body=json.dumps({'status': 'approved', 'isOwner': dev == 'OWNERDEV'}))
+            if '/acct/' in u:
+                resp = await route.fetch(url=u.replace(SRV, f'http://127.0.0.1:{aport}'))
+                return await route.fulfill(response=resp)
+            await route.fulfill(status=200, content_type='application/json', body='{}')
+        await ctx.route(SRV + '/**', fwd)
+        pg = await ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200])); pg.on('dialog', lambda d: asyncio.ensure_future(d.accept()))
+        await pg.goto(f'http://127.0.0.1:{port}/accounting.html'); await pg.wait_for_timeout(2500)
+        return ctx, pg, errs
+    try:
+        # عبد الرحمن (شريك): مصروف من العهدة بلا فاتورة + مصروف أجرة سيارة
+        ctx, pg, errs = await mkctx('STAFFDEV', 'S2')
+        B = await pg.evaluate("window.__acctT.S().book.settings.partners.map(p => [p.id, p.share, p.custody || ''])")
+        check(B == [['hamdi', 60, ''], ['abdulrahman', 40, '1020']], 'دفتر سوريا فيه الشركاء 60/40 وعهدة عبد الرحمن ' + str(B))
+        await pg.click("button[data-tab='purch']"); await pg.wait_for_timeout(400)
+        await pg.click("button[data-new='expense']"); await pg.wait_for_timeout(600)
+        opts = await pg.evaluate("Array.from(document.querySelectorAll('#fA option')).map(o => o.textContent)")
+        check(len(opts) > 2 and 'عهدة' in opts[1] and 'من جيب' in opts[2], 'الشريك: عهدتو وجيبو أول خيارات «دفعنا من» ' + str(opts[:4]))
+        check(await pg.is_visible('#fFiles'), 'خانة صورة الفاتورة بالنموذج')
+        await pg.evaluate("""() => { document.getElementById('fA').value = '1020'; document.getElementById('fPr').value = 'مشروع يعفور';
+          const tr = document.querySelector('.lines tbody tr'); const ins = tr.querySelectorAll('input'); ins[0].value = 'أجرة سيارة سوزوكي'; ins[0].dispatchEvent(new Event('input', {bubbles:true}));
+          const sel = tr.querySelector('select'); sel.value = '6900'; sel.dispatchEvent(new Event('change', {bubbles:true}));
+          const n = tr.querySelector('input.num'); n.value = '25'; n.dispatchEvent(new Event('input', {bubbles:true})); }""")
+        await pg.click('.mf .pri'); await pg.wait_for_timeout(1500)
+        d1 = await pg.evaluate("Object.values(window.__acctT.S().book.docs).find(d => d.type === 'expense' && d.acct === '1020')")
+        check(d1 and d1['lines'][0]['amount'] == 25 and d1['createdBy'] == 'Abdul rahman fawaz', 'مصروف من العهدة انحفظ ' + str(d1 and d1.get('no')))
+        warn = await pg.evaluate("document.querySelector('.modal') ? document.querySelector('.modal').innerText : ''")
+        check('بلا فاتورة' in warn, 'عرض الحركة بينبّه «من العهدة بلا فاتورة»')
+        # مرفق فاتورة على مصروف تاني
+        await pg.evaluate("document.querySelectorAll('.modal .x, .modal [data-close]').forEach(b => b.click())")
+        r2 = await asyncio.wait_for(pg.evaluate("""() => fetch('""" + SRV + """/acct/syria/op', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-device': 'STAFFDEV', 'x-session': 'S2' }, body: JSON.stringify({ op: 'saveDoc', data: { type: 'expense', date: '2026-12-09', acct: '1020', currency: 'USD', lines: [{ desc: 'سيليكون', acct: '5020', amount: 12 }] } }) }).then(r => r.json())"""), 20)
+        did = r2['doc']['id']
+        up = await asyncio.wait_for(pg.evaluate("""(id) => { const c = document.createElement('canvas'); c.width = 40; c.height = 30; c.getContext('2d').fillRect(0,0,40,30);
+          return new Promise(res => c.toBlob(bl => { const f = new File([bl], 'فاتورة.png', { type: 'image/png' }); window.__acctT.upload(id, [f]).then(() => res(window.__acctT.S().book.docs[id].files)); }, 'image/png')); }""", did), 30)
+        check(up and len(up) == 1 and up[0]['mime'] == 'image/jpeg', 'صورة الفاتورة انرفعت (مصغّرة JPEG) ' + str(up))
+        check(not errs, 'بلا أخطاء (الشريك) ' + str(errs[:3]))
+        await ctx.close()
+        # المالك: التقرير + التسوية + مراجعة المساعد
+        ctx, pg, errs = await mkctx('OWNERDEV', '')
+        await pg.click("button[data-tab='reports']"); await pg.wait_for_timeout(400)
+        await pg.select_option('#rr', 'partners'); await pg.wait_for_timeout(500)
+        txt = await pg.inner_text('#rout')
+        check('عبد الرحمن فواز' in txt and '40%' in txt and '60%' in txt and 'صافي الربح للتقسيم' in txt, 'تقرير الشركاء والأرباح')
+        un = await pg.evaluate("window.__acctT.S().book && window.AcctCore.partnersReport(window.__acctT.S().book, {}).partners.find(p => p.id === 'abdulrahman').unsupportedTotal")
+        check(un == 25, 'عهدة بلا فواتير = 25 (المصروف يلي إلو صورة مش محسوب) ' + str(un))
+        await pg.click('[data-settle="abdulrahman"]'); await pg.wait_for_timeout(1500)
+        st = await pg.evaluate("(function(){ const R = window.AcctCore.partnersReport(window.__acctT.S().book, {}).partners.find(p => p.id === 'abdulrahman'); return [R.drawings, R.unsupportedTotal]; })()")
+        check(st == [25, 0], 'التسوية: 25 صارت مسحوبات عبد الرحمن ' + str(st))
+        # مراجعة المساعد: أجرة السيارة (6900) ← 5300 نقل وتوصيل - بس بعد موافقة المالك
+        await pg.select_option('#rr', 'partners'); await pg.wait_for_timeout(400)
+        await pg.click('#rpAudit'); await pg.wait_for_timeout(3500)
+        card = await pg.evaluate("document.getElementById('rvList') ? document.getElementById('rvList').innerText : ''")
+        check('نقل وتوصيل' in card and 'مصاريف متنوعة' in card and d1['no'] in card, 'بطاقة التصحيح: قبل ← بعد ' + card[:300])
+        same = await pg.evaluate("(id) => window.__acctT.S().book.docs[id].lines[0].acct", d1['id'])
+        check(same == '6900', 'الدفتر ما تغيّر قبل الموافقة')
+        await pg.click('#rvList [data-rvok]'); await pg.wait_for_timeout(800)
+        sel = await pg.evaluate("document.querySelector('.lines tbody tr select').value")
+        check(sel == '5300', 'الاعتماد بيفتح نفس الحركة بالتعديل المقترح ' + sel)
+        await pg.click('.mf .pri'); await pg.wait_for_timeout(1800)
+        res = await pg.evaluate("(id) => [window.__acctT.S().book.docs[id].lines[0].acct, window.__acctT.S().book.docs[id].no]", d1['id'])
+        rv = await pg.evaluate("fetch('" + SRV + "/acct/syria/review', { headers: { 'x-device': 'OWNERDEV' } }).then(r => r.json()).then(j => j.items.filter(x => x.editOf).map(x => x.status))")
+        check(res == ['5300', d1['no']] and rv == ['approved'], 'بعد الحفظ: نفس الحركة (نفس الرقم) تصحّحت والمراجعة انعتمدت ' + str([res, rv]))
+        check(not errs, 'بلا أخطاء (المالك) ' + str(errs[:3]))
+        await ctx.close()
+    finally:
+        proc.kill()
+
+
 async def t_acct_syp_invoice(p, b, port):
     """💱 فاتورة سوريا بالليرة: سعر الصرف بيتعبّى لحاله من سعر السوق، والفاتورة بتنحفظ بالدفتر بالدولار (2026-12-04) مع الأصل بالليرة"""
     print('• 💱 فاتورة سوريا بالليرة (سعر الصرف التلقائي)')
@@ -4772,7 +4852,7 @@ async def main():
         b = await p.chromium.launch()
         only = sys.argv[sys.argv.index('--only') + 1].split(',') if '--only' in sys.argv else None
         for fn, args in [(t_types_and_roundtrip, ()), (t_old_misguessed, ()), (t_handrail_plan, ()), (t_handrail_template, ()), (t_note_pdf_import, ()), (t_supply_item_change, ()), (t_syria_wording, ()), (t_quote_options, ()), (t_glass_partition, ()), (t_dup_quote_new_client, ()), (t_glass_on_sketch, ()), (t_hr_print_total, ()), (t_row_insert_below, ()), (t_items_manager_audit, ()), (t_print_hides_toasts, ()), (t_plan_any_item, ()), (t_wd_header_toggle, ()), (t_shower_mount, ()), (t_design_partial_ref, ()), (t_handrail_draw, (False,)), (t_handrail_draw, (True,)), (t_edit_panel, (False,)), (t_edit_panel, (True,)), (t_catalog, ()), (t_drive_proxy, ()),
-                         (t_share_pdf, ()), (t_share_pick, ()), (t_cad_import, ()), (t_quotes_server, ()), (t_company, ()), (t_fx_bar, ()), (t_acct_ai, ()), (t_acct_en, ()), (t_acct_review, ()), (t_dash_en, ()), (t_auth_headers, ()), (t_payroll_auto, ()), (t_warranty_template, ()), (t_hr3d_toolbar, ()), (t_print_titles, ()), (t_dash_accountant, ()), (t_quote_status, ()), (t_tickets, ()), (t_sliding_ids, ()), (t_view_version, ()), (t_shower_wall, ()), (t_camera_quad, ()), (t_house3d, ()), (t_room3d_scenes, ()), (t_room_open_seg, ()), (t_room_giy3d, ()), (t_house3d_items, ()), (t_louver_roof, ()), (t_merge_rows, ()), (t_guillotine, ()), (t_real3d, ()), (t_real3d_pergola, ()), (t_pergola_posts, ()), (t_hr_sizes_steppers, ()), (t_survey, ()), (t_cutplan, ()), (t_install_checklist, ()), (t_techcat, ()), (t_catalog_manage, ()), (t_techcat_video_edit, ()), (t_back_button, ()), (t_design_new_item_confirm, ()), (t_mobile_delete_item, ()), (t_refresh_restore, ()), (t_items_sync, ()), (t_dash_items_mgr, ()), (t_activity_log, ()), (t_proc_products, ()), (t_collections, ()), (t_acct_statement_wa, ()), (t_acct_syp_invoice, ()), (t_owner_stale_session, ()), (t_dash_seed_load, ()), (t_users_columns, ()), (t_save_speed, ()), (t_fast_save, ()), (t_fast_save_real_pdf, ()), (t_wa_quote_draft, ()), (t_wa_pdf, ()), (t_price_sync, ()), (t_sufiya_site, (tmp,))]:
+                         (t_share_pdf, ()), (t_acct_partners, ()), (t_share_pick, ()), (t_cad_import, ()), (t_quotes_server, ()), (t_company, ()), (t_fx_bar, ()), (t_acct_ai, ()), (t_acct_en, ()), (t_acct_review, ()), (t_dash_en, ()), (t_auth_headers, ()), (t_payroll_auto, ()), (t_warranty_template, ()), (t_hr3d_toolbar, ()), (t_print_titles, ()), (t_dash_accountant, ()), (t_quote_status, ()), (t_tickets, ()), (t_sliding_ids, ()), (t_view_version, ()), (t_shower_wall, ()), (t_camera_quad, ()), (t_house3d, ()), (t_room3d_scenes, ()), (t_room_open_seg, ()), (t_room_giy3d, ()), (t_house3d_items, ()), (t_louver_roof, ()), (t_merge_rows, ()), (t_guillotine, ()), (t_real3d, ()), (t_real3d_pergola, ()), (t_pergola_posts, ()), (t_hr_sizes_steppers, ()), (t_survey, ()), (t_cutplan, ()), (t_install_checklist, ()), (t_techcat, ()), (t_catalog_manage, ()), (t_techcat_video_edit, ()), (t_back_button, ()), (t_design_new_item_confirm, ()), (t_mobile_delete_item, ()), (t_refresh_restore, ()), (t_items_sync, ()), (t_dash_items_mgr, ()), (t_activity_log, ()), (t_proc_products, ()), (t_collections, ()), (t_acct_statement_wa, ()), (t_acct_syp_invoice, ()), (t_owner_stale_session, ()), (t_dash_seed_load, ()), (t_users_columns, ()), (t_save_speed, ()), (t_fast_save, ()), (t_fast_save_real_pdf, ()), (t_wa_quote_draft, ()), (t_wa_pdf, ()), (t_price_sync, ()), (t_sufiya_site, (tmp,))]:
             if only and fn.__name__ not in only: continue
             await fn(p, b, port, *args)
         await b.close()

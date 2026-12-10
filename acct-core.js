@@ -111,6 +111,88 @@
     };
   }
 
+  /* ---------------------------------- الشركاء (2026-12-10) ----------------------------------
+     حمدي: "عبد الرحمن هو شريك بشركة ميرزونا سوريا... هو حياخد 40% من الأرباح، وأنا 60%، وباقي المصاريف كلها توزع
+     على الشركة" + "عهدة ولازم يكون مقابلها فواتير ما عدا ذلك يعتبر مسحوبات شخصية" + "بتنطرح من الربح وبعدين 60/40"
+     + "كل مشاريع سوريا المفتوحة والجديدة".
+     - جاري الشريك (حقوق ملكية، role: partner): بيندفع منو "من جيبي" (الشركة مدينة للشريك) وبينزلّو حصتو من الربح.
+     - عهدة الشريك (صندوق، custodyOf): المصاري يلي بياخدها من الصندوق ليصرف منها. يلي ما إلو فاتورة → مسحوبات.
+     - مسحوبات الشريك (حقوق ملكية). */
+  var DEFAULT_PARTNERS = {
+    syria: [
+      { id: 'hamdi', name: 'حمدي الخاني', share: 60, acct: ['3010', 'جاري الشريك حمدي الخاني'], drawAcct: ['3100', 'مسحوبات شخصية'], users: ['المالك', 'حمدي', 'Hamdi'] },
+      { id: 'abdulrahman', name: 'عبد الرحمن فواز', share: 40, acct: ['3020', 'جاري الشريك عبد الرحمن فواز'], drawAcct: ['3120', 'مسحوبات شخصية - عبد الرحمن فواز'], custody: ['1020', 'عهدة عبد الرحمن فواز'], users: ['Abdul rahman fawaz', 'عبد الرحمن', 'عبد الرحمن فواز', 'Abdulrahman'] },
+    ],
+  };
+  function freeCode(book, want) {
+    var A = acctMap(book), c = Number(want);
+    while (A[String(c)]) c++;
+    return String(c);
+  }
+  // بيضيف حسابات الشركاء وإعداداتهم للدفتر إذا مش موجودين (ما بيغيّر شي موجود). بيرجع true إذا تغيّر شي.
+  function ensurePartners(book) {
+    var defs = DEFAULT_PARTNERS[book.book]; if (!defs) return false;
+    book.settings = book.settings || {};
+    if (Array.isArray(book.settings.partners) && book.settings.partners.length) return false;
+    var A = acctMap(book), out = [];
+    function acc(spec, type, role, extra) {
+      var ex = (book.accounts || []).filter(function (a) { return a.name === spec[1]; })[0];
+      if (ex) return ex.code;
+      var code = A[spec[0]] ? (A[spec[0]].name === spec[1] ? spec[0] : freeCode(book, spec[0])) : spec[0];
+      if (A[code] && spec[0] === code && spec[0] === '3100') return code; // المسحوبات الشخصية الموجودة أصلاً = لحمدي
+      var a = { code: code, name: spec[1], type: type, role: role || '', archived: false };
+      if (extra) Object.keys(extra).forEach(function (k) { a[k] = extra[k]; });
+      book.accounts.push(a); A[code] = a; return code;
+    }
+    defs.forEach(function (p) {
+      var q = { id: p.id, name: p.name, share: p.share, users: p.users.slice() };
+      q.acct = acc(p.acct, 'equity', 'partner', { partnerId: p.id });
+      q.drawAcct = (p.drawAcct[0] === '3100' && A['3100']) ? '3100' : acc(p.drawAcct, 'equity', '', { partnerId: p.id });
+      if (p.custody) q.custody = acc(p.custody, 'asset', 'cash', { custodyOf: p.id });
+      out.push(q);
+    });
+    book.accounts.sort(function (a, b) { return a.code < b.code ? -1 : a.code > b.code ? 1 : 0; });
+    book.settings.partners = out;
+    return true;
+  }
+  function partners(book) { return (book.settings && Array.isArray(book.settings.partners)) ? book.settings.partners : []; }
+  function partnerOfUser(book, user) {
+    var u = String(user || '').trim().toLowerCase(); if (!u) return null;
+    return partners(book).filter(function (p) { return (p.users || []).some(function (x) { return String(x).trim().toLowerCase() === u; }); })[0] || null;
+  }
+  // مصروف من العهدة بلا فاتورة (رقم فاتورة/إيصال أو مرفق) = بيتحسب مسحوبات وقت تسوية العهدة
+  function hasEvidence(d) { return !!(String(d.ref || '').trim() || (Array.isArray(d.files) && d.files.length)); }
+  function custodyUnsupported(book, p) {
+    if (!p || !p.custody) return [];
+    return Object.keys(book.docs).map(function (k) { return book.docs[k]; }).filter(function (d) {
+      return d && !d.void && !d.custodySettled && d.type === 'expense' && d.acct === p.custody && !hasEvidence(d);
+    }).sort(function (a, b) { return a.date < b.date ? -1 : 1; }).map(function (d) { return { id: d.id, no: d.no, date: d.date, total: toBase(docTotals(d, book).total, docFx(d, book)), desc: (d.lines && d.lines[0] && d.lines[0].desc) || d.payee || '' }; });
+  }
+  // تقرير الشركاء: ربح المشاريع - المصاريف العامة = صافي الربح ← بيتقسم حسب الحصص (60/40)
+  function partnersReport(book, opts) {
+    opts = opts || {};
+    var pl = profitLoss(book, { from: opts.from, to: opts.to });
+    var pp = projectProfit(book, { from: opts.from, to: opts.to });
+    var allProj = r2(pp.reduce(function (s, r) { return s + r.profit; }, 0));
+    var general = r2(allProj - pl.netProfit); // كل يلي مش محمّل على مشروع (مصاريف عامة صافية)
+    // مشاريع مسكّرة قبل الشراكة: المالك بيستثنيها (settings.partnersExclude) - ما بتدخل بالتقسيم
+    var excl = (book.settings && Array.isArray(book.settings.partnersExclude)) ? book.settings.partnersExclude : [];
+    pp.forEach(function (r) { r.excluded = excl.indexOf(r.project) !== -1; });
+    var projTotal = r2(pp.reduce(function (s, r) { return s + (r.excluded ? 0 : r.profit); }, 0));
+    var net = r2(projTotal - general);
+    var bal = balances(book, { to: opts.to });
+    var ps = partners(book).map(function (p) {
+      var share = r2(net * num(p.share) / 100);
+      var cur = bal[p.acct] ? bal[p.acct].net : 0;           // موجب = الشركة مدينة للشريك
+      var draw = bal[p.drawAcct] ? r2(-bal[p.drawAcct].net) : 0; // مسحوبات (رصيدها مدين)
+      var cust = p.custody && bal[p.custody] ? bal[p.custody].net : 0;
+      var uns = custodyUnsupported(book, p);
+      return { id: p.id, name: p.name, sharePct: num(p.share), profitShare: share, current: cur, drawings: draw, custody: cust, unsupported: uns,
+        unsupportedTotal: r2(uns.reduce(function (s, x) { return s + x.total; }, 0)), position: r2(cur - draw + share) };
+    });
+    return { netProfit: net, bookNetProfit: pl.netProfit, projectsProfit: projTotal, general: general, projects: pp, partners: ps, sharesOk: partners(book).reduce(function (s, p) { return s + num(p.share); }, 0) === 100 };
+  }
+
   /* ---------------------------------- المستندات ---------------------------------- */
   var DOC_TYPES = {
     invoice: { label: 'فاتورة مبيعات', prefix: 'INV', party: 'customer' },
@@ -138,6 +220,10 @@
     };
   }
   function isMoneyAcct(a) { return !!a && (a.role === 'cash' || a.role === 'bank'); }
+  // 🤝 2026-12-10 (حمدي: عبد الرحمن شريك "سواء هو دفع من جيبته أو ... من الصندوق"): الدفع/القبض ممكن يكون من صندوق/بنك
+  // أو من جيب شريك (حساب جاري الشريك) - المصروف بينسجّل والشركة بتصير مدينة للشريك (أو العكس بالقبض).
+  function isPartnerAcct(a) { return !!a && a.role === 'partner'; }
+  function isPayAcct(a) { return isMoneyAcct(a) || isPartnerAcct(a); }
 
   function docFx(doc, book) {
     // fx = كم وحدة من عملة المستند بتساوي 1 من عملة الدفتر (مثلاً 1 USD = 13000 SYP → fx = 13000)
@@ -356,11 +442,11 @@
       if (!isNum(doc.taxRate) || num(doc.taxRate) < 0 || num(doc.taxRate) > 100) E.push('نسبة الضريبة غلط');
       if (num(doc.taxRate) > 0 && !num(book.settings.vatRate)) E.push('الضريبة مش مفعّلة بهالدفتر');
       if (docTotals(doc, book).total <= 0) E.push('مجموع المستند لازم يكون أكبر من صفر');
-      if (t === 'expense' || t === 'deposit') { var m = chkAcct(doc.acct, 'حساب الدفع', ['asset']); if (m && !isMoneyAcct(m)) E.push('حساب الدفع لازم يكون صندوق أو بنك'); }
+      if (t === 'expense' || t === 'deposit') { var m = chkAcct(doc.acct, 'حساب الدفع', ['asset', 'equity']); if (m && !isPayAcct(m)) E.push('حساب الدفع لازم يكون صندوق أو بنك أو جاري شريك'); }
     }
     if (t === 'receipt' || t === 'vpayment') {
-      var mm = chkAcct(doc.acct, 'الصندوق/البنك', ['asset']);
-      if (mm && !isMoneyAcct(mm)) E.push('لازم تختار صندوق أو بنك');
+      var mm = chkAcct(doc.acct, 'الصندوق/البنك', ['asset', 'equity']);
+      if (mm && !isPayAcct(mm)) E.push('لازم تختار صندوق أو بنك أو جاري شريك');
       if (!isNum(doc.amount) || num(doc.amount) <= 0) E.push('المبلغ لازم يكون أكبر من صفر');
     }
     if (t === 'receipt' || t === 'vpayment' || t === 'credit' || t === 'vcredit') {
@@ -708,7 +794,8 @@
   return {
     VERSION: VERSION, BOOKS: BOOKS, CURRENCY_LABEL: CURRENCY_LABEL, TYPES: TYPES, TYPE_LABEL: TYPE_LABEL, DOC_TYPES: DOC_TYPES, SYS: SYS,
     r2: r2, num: num, isDate: isDate, debitNormal: debitNormal,
-    defaultChart: defaultChart, newBook: newBook, acctMap: acctMap, sysAccts: sysAccts, isMoneyAcct: isMoneyAcct,
+    defaultChart: defaultChart, newBook: newBook, acctMap: acctMap, sysAccts: sysAccts, isMoneyAcct: isMoneyAcct, isPartnerAcct: isPartnerAcct, isPayAcct: isPayAcct,
+    ensurePartners: ensurePartners, partners: partners, partnerOfUser: partnerOfUser, hasEvidence: hasEvidence, custodyUnsupported: custodyUnsupported, partnersReport: partnersReport,
     docFx: docFx, docTotals: docTotals, itemKind: itemKind, itemTotal: itemTotal, APPLY_TYPES: APPLY_TYPES, appliedMap: appliedMap, applyIndex: applyIndex, docPostings: docPostings, validateDoc: validateDoc, openBalanceOf: openBalanceOf, dependents: dependents,
     ledger: ledger, balances: balances, trialBalance: trialBalance, profitLoss: profitLoss, balanceSheet: balanceSheet,
     accountLedger: accountLedger, partyStatement: partyStatement, openItems: openItems, aging: aging, projectProfit: projectProfit,

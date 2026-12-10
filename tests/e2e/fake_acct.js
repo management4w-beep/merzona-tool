@@ -10,7 +10,7 @@ const app = { get: reg('GET'), post: reg('POST') };
 const devices = { OWNERDEV: { status: 'approved', isOwner: true }, STAFFDEV: { status: 'approved' } };
 const store = {};
 const acct = require(path.join(SERVER_DIR, 'acct-routes.js'))(app, {
-  loadDevices: () => devices, loadSessions: () => ({ S1: { username: 'sami', createdAt: Date.now() } }), loadUsers: () => ({ sami: { username: 'sami', permissions: { accounting: true } } }),
+  loadDevices: () => devices, loadSessions: () => ({ S1: { username: 'sami', createdAt: Date.now() }, S2: { username: 'Abdul rahman fawaz', createdAt: Date.now() } }), loadUsers: () => ({ sami: { username: 'sami', permissions: { accounting: true } }, 'Abdul rahman fawaz': { username: 'Abdul rahman fawaz', permissions: { accounting: true } } }),
   sanitizePermissions: (p) => p || {}, readJsonStore: (f) => store[f] || null, writeJsonStore: (f, v) => { store[f] = JSON.parse(JSON.stringify(v)); }, dataDir: DATA, drive: null,
 });
 // الذكاء الاصطناعي الوهمي: بيرجّع حسب الرسالة
@@ -35,6 +35,20 @@ const sketch = createAiSketch({ keyFile: path.join(DATA, 'ai-key.json'), fetch: 
 mountAiRoutes(app, sketch, { who: (req) => { const w = acct.who(req); return w && !w.needLogin ? w : w; } });
 const ai = createAcctAi({ dataDir: DATA, getKey: () => sketch.key(), fetch: fakeFetch, log: { error() {} } });
 mountAcctAiRoutes(app, ai, { who: acct.who, books: acct.BOOK_IDS });
+// 🤝 2026-12-10: الشركاء + مراجعة المساعد (ذكاء وهمي: أي مصروف على 6900 "أجرة سيارة" ← 5300 نقل)
+try {
+  { const _l = console.log; console.log = () => {}; try { acct.setupPartners('syria'); } finally { console.log = _l; } }
+  const { createAcctAudit, mountAcctAuditRoutes } = require(path.join(SERVER_DIR, 'acct-audit.js'));
+  const auditFetch = async (u, o) => {
+    const b = JSON.parse(o.body); const ctx = JSON.parse(String(b.messages[0].content).replace(/^[^\n]*\n/, ''));
+    const results = ctx['الحركات للمراجعة'].map((d) => (d.lines || []).some((l) => l.acct === '6900' && /سيارة/.test(l.desc || ''))
+      ? { docId: d.docId, status: 'fix', problems: ['أجرة سيارة لمشروع = نقل وتوصيل'], fix: { lines: d.lines.map((l) => Object.assign({}, l, { acct: '5300' })) }, summary: 'أجرة السيارة ← نقل وتوصيل' }
+      : { docId: d.docId, status: 'ok' });
+    return { ok: true, status: 200, json: async () => ({ content: [{ type: 'text', text: JSON.stringify({ results }) }], usage: { input_tokens: 100, output_tokens: 50 } }) };
+  };
+  const aud = createAcctAudit({ dataDir: DATA, getKey: () => 'k', fetch: auditFetch, acct, quotes: { list: () => ({ items: [] }) }, fx: { get: () => ({ sell: 150 }) }, log: { error() {} } });
+  mountAcctAuditRoutes(app, aud, { who: acct.who, books: acct.BOOK_IDS });
+} catch (e) { console.error('partners/audit setup', e); }
 app.post('/__review', (req, res) => { try { res.json({ ok: true, item: acct.submitReview(req.body.book || 'syria', req.body) }); } catch (e) { res.status(400).json({ error: e.message }); } });
 app.get('/__asked', (req, res) => res.json({ n: asked.length, last: asked[asked.length - 1] ? { model: asked[asked.length - 1].model, types: (asked[asked.length - 1].messages.slice(-1)[0].content || []).map ? asked[asked.length - 1].messages.slice(-1)[0].content.map((c) => c.type) : [] } : null }));
 
