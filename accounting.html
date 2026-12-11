@@ -1866,10 +1866,22 @@ function rvMarkDone(id, doc){
   });
 }
 function rvReject(id){
-  var why = prompt(rvEn() ? 'Reason for rejecting (sent to whoever submitted it):' : 'سبب الرفض (بيوصل للي بعتها):', '');
+  var it = (RV.items || []).filter(function(x){ return x.id === id; })[0] || {};
+  var aiFix = it.ownerOnly && (it.editOf || it.replaceOf);
+  var why = prompt(aiFix ? (rvEn() ? 'What is wrong / what is right? The assistant redoes the correction from your words and sends a new card:' : 'شو الغلط أو شو الصح؟ المساعد بيعدّل التصحيح حسب كلامك وبيبعتلك بطاقة جديدة:') : (rvEn() ? 'Reason for rejecting (sent to whoever submitted it):' : 'سبب الرفض (بيوصل للي بعتها):'), '');
   if(why == null) return;
   api('POST', '/acct/' + S.bookId + '/review/' + encodeURIComponent(id), { action: 'reject', reason: why }).then(function(r){
-    if(r.__status === 200) toast(rvEn() ? 'Rejected' : 'انرفضت'); else toast('⚠️ ' + (r.error || r.__status));
+    if(r.__status !== 200){ toast('⚠️ ' + (r.error || r.__status)); rvPoll(); return; }
+    // 🔁 2026-12-11 حمدي: بعد الرفض المساعد بيعدّلها حسب السبب وبيرجع يعرضها للاعتماد
+    if(aiFix && String(why).trim()){
+      toast(rvEn() ? 'Rejected · the assistant is redoing it from your words…' : 'انرفضت · المساعد عم يعدّلها حسب كلامك…');
+      api('POST', '/acct/' + S.bookId + '/ai-audit', { docId: it.editOf || it.replaceOf, note: why, rejected: { id: it.id, problems: it.problems, doc: it.doc } }).then(function(x){
+        if(x && x.ok && x.proposals) toast(rvEn() ? '🔁 New correction ready for approval' : '🔁 في تصحيح جديد جاهز للاعتماد');
+        else if(x && x.ok) toast(rvEn() ? 'The assistant found the entry correct as is' : 'المساعد شاف الحركة صح متل ما هي');
+        else toast('⚠️ ' + ((x && (x.message || x.error)) || ''));
+        rvPoll(); if(document.getElementById('rvList')) setTimeout(rvOpen, 300);
+      });
+    } else toast(rvEn() ? 'Rejected' : 'انرفضت');
     rvPoll();
   });
 }

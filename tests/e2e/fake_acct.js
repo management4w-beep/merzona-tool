@@ -41,7 +41,7 @@ try {
   const { createAcctAudit, mountAcctAuditRoutes } = require(path.join(SERVER_DIR, 'acct-audit.js'));
   const auditFetch = async (u, o) => {
     const b = JSON.parse(o.body); const ctx = JSON.parse(String(b.messages[0].content).replace(/^[^\n]*\n/, ''));
-    const results = ctx['الحركات للمراجعة'].map((d) => (d.lines || []).some((l) => l.acct === '6900' && /سيارة/.test(l.desc || ''))
+    const results = ctx['الحركات للمراجعة'].map((d) => d['ملاحظة المالك'] ? { docId: d.docId, status: 'fix', problems: ['حسب كلام المالك'], fix: { payee: d['ملاحظة المالك'].replace(/^المستفيد\s*/, '') }, summary: 'المستفيد حسب المالك' } : (d.lines || []).some((l) => l.acct === '6900' && /سيارة/.test(l.desc || ''))
       ? { docId: d.docId, status: 'fix', problems: ['أجرة سيارة لمشروع = نقل وتوصيل'], fix: { lines: d.lines.map((l) => Object.assign({}, l, { acct: '5300' })) }, summary: 'أجرة السيارة ← نقل وتوصيل' }
       : { docId: d.docId, status: 'ok' });
     return { ok: true, status: 200, json: async () => ({ content: [{ type: 'text', text: JSON.stringify({ results }) }], usage: { input_tokens: 100, output_tokens: 50 } }) };

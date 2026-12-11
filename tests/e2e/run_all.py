@@ -4698,6 +4698,16 @@ async def t_acct_partners(p, b, port):
         res = await pg.evaluate("(id) => [window.__acctT.S().book.docs[id].lines[0].acct, window.__acctT.S().book.docs[id].no]", d1['id'])
         rv = await pg.evaluate("fetch('" + SRV + "/acct/syria/review', { headers: { 'x-device': 'OWNERDEV' } }).then(r => r.json()).then(j => j.items.filter(x => x.editOf).map(x => x.status))")
         check(res == ['5300', d1['no']] and rv == ['approved'], 'بعد الحفظ: نفس الحركة (نفس الرقم) تصحّحت والمراجعة انعتمدت ' + str([res, rv]))
+        # 🔁 رفض بسبب ← المساعد بيعدّل حسب كلام المالك وبيرجع يعرضها للاعتماد
+        await pg.evaluate("""() => fetch('""" + SRV + """/acct/syria/op', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-device': 'STAFFDEV', 'x-session': 'S2' }, body: JSON.stringify({ op: 'saveDoc', data: { type: 'expense', date: '2026-12-10', acct: '1020', currency: 'USD', project: 'مشروع يعفور', lines: [{ desc: 'أجرة سيارة بيك اب', acct: '6900', amount: 30 }] } }) }).then(r => r.json())""")
+        await pg.evaluate("document.querySelectorAll('.modal-bg').forEach(m => m.remove())")
+        await pg.select_option('#rr', 'partners'); await pg.wait_for_timeout(400)
+        await pg.click('#rpAudit'); await pg.wait_for_timeout(3500)
+        await pg.evaluate("window.prompt = () => 'المستفيد أبو أحمد'")
+        await pg.click('#rvList [data-rvno]'); await pg.wait_for_timeout(2500)
+        card2 = await pg.evaluate("document.getElementById('rvList') ? document.getElementById('rvList').innerText : ''")
+        rv2 = await pg.evaluate("fetch('" + SRV + "/acct/syria/review', { headers: { 'x-device': 'OWNERDEV' } }).then(r => r.json()).then(j => j.items.filter(x => x.editOf && x.status === 'pending').map(x => x.doc.payee))")
+        check(rv2 == ['أبو أحمد'] and 'أبو أحمد' in card2, 'الرفض بسبب: المساعد عدّلها حسب الكلام وبطاقة جديدة للاعتماد ' + str(rv2) + ' ' + card2[:200])
         check(not errs, 'بلا أخطاء (المالك) ' + str(errs[:3]))
         await ctx.close()
     finally:

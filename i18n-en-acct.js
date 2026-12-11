@@ -179,6 +179,8 @@
     'بانتظار موافقة المالك': 'Waiting for the owner\'s approval', 'ما في تعديل - بس سؤال/تنبيه': 'No change – just a question/notice', 'تصحيح': 'Correction', 'استبدال': 'Replace',
     'المساعد عم يراجع... (دقيقة أو اتنين)': 'The assistant is reviewing... (a minute or two)', 'ما زبطت المراجعة': 'Review failed', 'انعملت التسوية': 'Settlement done',
     'الحركة الأصلية ملغاة أو مش موجودة - ارفض التصحيح': 'The original entry is void or missing – reject the correction', 'انرفع': 'Uploaded', 'مرفق': 'attachment(s)',
+    'انرفضت · المساعد عم يعدّلها حسب كلامك…': 'Rejected · the assistant is redoing it from your words…', 'في تصحيح جديد جاهز للاعتماد': 'New correction ready for approval',
+    'المساعد شاف الحركة صح متل ما هي': 'The assistant found the entry correct as is',
     // ---- الدخول والصلاحيات ----
     'أداة ميرزونا محمية': 'Merzona tool is protected', 'اكتب اسمك واطلب الدخول': 'Enter your name and request access', 'اسمك': 'Your name', 'طلب الدخول': 'Request access',
     'وصل طلبك': 'Your request was received', 'بانتظار موافقة الإدارة': 'Waiting for management approval', 'رح توصل موافقة الإدارة على الواتس اب': 'Management approval will arrive on WhatsApp',
