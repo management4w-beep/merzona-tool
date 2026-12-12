@@ -1923,7 +1923,9 @@ function printDoc(d){
   if(d.ref) html += '<p>المرجع: ' + esc(d.ref) + '</p>';
   if(d.notes) html += '<p>' + esc(d.notes) + '</p>';
   if(st.invoiceNote && (d.type === 'invoice' || d.type === 'credit')) html += '<p style="margin-top:20px;font-size:11px;">' + esc(st.invoiceNote) + '</p>';
-  html += '<div style="display:flex;justify-content:space-between;margin-top:50px;"><div>التوقيع: ____________</div><div>الختم: ____________</div></div>';
+  // ✍️ 2026-12-12 حمدي: السندات (قبض/صرف/مصروف/مقبوضات) بلا توقيع ولا ختم، وتحتها ملاحظة الاعتماد الإلكتروني. الفواتير متل ما هي.
+  if(['receipt', 'deposit', 'vpayment', 'expense'].indexOf(d.type) !== -1) html += '<div class="mz-eapprove" style="margin-top:40px;padding-top:8px;border-top:1px solid #000;text-align:center;font-size:11.5px;">لا يحتاج إلى توقيع، معتمد إلكترونياً عند إصداره من الأرقام أو القنوات الرسمية الخاصة بنا.<div dir="ltr" style="font-size:10.5px;color:#444;">No signature required · electronically approved when issued from our official numbers or channels.</div></div>';
+  else html += '<div style="display:flex;justify-content:space-between;margin-top:50px;"><div>التوقيع: ____________</div><div>الختم: ____________</div></div>';
   printHtml(html);
 }
 
