@@ -2540,6 +2540,13 @@ async def t_drive_proxy(p, b, port):
         check(r['contract'] and f.get('عقد-تجربة.pdf', {}).get('len') == 120000, 'رفع ملف عقد PDF')
         byid = {x['id']: x for x in st['files']}; d1 = byid['DRAFT_FILE_000001']
         check(not d1['trashed'] and byid[d1['parents'][0]]['name'].endswith('حذف يدوي') and '_manifest.json' in f, 'نقل مسودة لسلة مسودات النظام (نقل بين مجلدين)')
+        # 🗑 2026-12-12: التفريغ الأسبوعي ما بيلمس مسودة عمرها أقل من أسبوع + بيرجّع يلي انتقلت بالغلط
+        tr = await pg.evaluate("""async () => { const t = await getDashGoogleAccessToken(false);
+          const p = await window.dtr.purge(t, { reason: 'تفريغ أسبوعي', noLocal: true }); const h = await window.dtr.healYoungDrafts(t); const h2 = await window.dtr.healYoungDrafts(t); return { p, h, h2 }; }""")
+        st = state(); byid = {x['id']: x for x in st['files']}
+        par = lambda fid: byid[byid[fid]['parents'][0]]['name']
+        check(par('SYR_DRAFT_NEW_001') == '_Drafts' and par('SYR_DRAFT_OLD_001') != '_Drafts', 'التفريغ الأسبوعي: المسودة الجديدة (مبارح) بتضل، القديمة (10 أيام) بتنتقل للسلة ' + str(tr['p']))
+        check(par('SYR_TRASHED_YOUNG1') == '_Drafts' and par('SYR_TRASHED_OLD01') != '_Drafts' and tr['h2'].get('skipped'), 'المسودة الجديدة يلي انتقلت بالغلط رجعت لمكانها (مرة وحدة) ' + str(tr['h']))
         await pg.evaluate("(function(){ var o = document.getElementById('catPhotosPane'); for(var e = o; e && e !== document.body; e = e.parentElement){ if(getComputedStyle(e).display === 'none') e.style.display = 'block'; } mzcShowCatalogPane('photos'); })()")
         await pg.wait_for_timeout(3000)
         home = await pg.evaluate("document.getElementById('mzc-overlay').innerText")

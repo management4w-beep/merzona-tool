@@ -26,6 +26,19 @@ add(nid(), rf, 'M-Q-260001.html', 'text/html', '<html>q</html>');
 const rf2 = add(nid(), y, 'M-Q-260003', FOLDER);
 add(nid(), rf2, 'M-Q-260003-data.json', 'application/json', '{"fields":{"m-ref":"M-Q-260003"}}');
 add(nid(), UAE, 'merzona-sync-data.json', 'application/json', JSON.stringify({ merzona_contracts: { 'M-Q-260001': { client: 'Test Client' } }, merzona_payroll_employees: { e1: { name: 'موظف', salary: 100 } }, merzona_payroll_employees__ts: { e1: 1 } }));
+// 🗑 2026-12-12: مسودات فرع سوريا - وحدة قديمة (10 أيام) ووحدة جديدة (مبارح) + دفعة سلة فيها مسودة جديدة انتقلت بالغلط
+{ const dr = add(nid(), SYR, '_Drafts', FOLDER);
+  const o = add('SYR_DRAFT_OLD_001', dr, 'old-draft.json', 'application/json', JSON.stringify({ ref: 'S-Q-260001', client: 'قديم', savedAt: Date.now() - 10 * 86400e3 })); files.get(o).modifiedTime = new Date(Date.now() - 10 * 86400e3).toISOString();
+  const nw = add('SYR_DRAFT_NEW_001', dr, 'new-draft.json', 'application/json', JSON.stringify({ ref: 'S-Q-260015', client: 'Eyad Al Kudry', savedAt: Date.now() - 86400e3 })); files.get(nw).modifiedTime = new Date(Date.now() - 86400e3).toISOString();
+  const tr = add(nid(), SYR, '_Drafts_Trash', FOLDER);
+  add(nid(), tr, '_state.json', 'application/json', JSON.stringify({ lastPurgeAt: Date.now() - 8 * 86400e3 }));
+  const bt = add(nid(), tr, 'old batch — تفريغ أسبوعي', FOLDER);
+  add('SYR_TRASHED_YOUNG1', bt, 'young.json', 'application/json', JSON.stringify({ ref: 'S-Q-260226', client: 'Eng. Walid' }));
+  add('SYR_TRASHED_OLD01', bt, 'oldone.json', 'application/json', JSON.stringify({ ref: 'S-Q-260013' }));
+  const mv = Date.now() - 3600e3;
+  add(nid(), bt, '_manifest.json', 'application/json', JSON.stringify({ schema: 'merzona-trash-manifest-v1', createdAt: mv, reason: 'تفريغ أسبوعي', branch: 'syria', items: [
+    { fileId: 'SYR_TRASHED_YOUNG1', name: 'young.json', kind: 'draft', orig: '_Drafts', label: 'S-Q-260226', ref: 'S-Q-260226', savedAt: mv - 20 * 3600e3, movedAt: mv },
+    { fileId: 'SYR_TRASHED_OLD01', name: 'oldone.json', kind: 'draft', orig: '_Drafts', label: 'S-Q-260013', ref: 'S-Q-260013', savedAt: mv - 9 * 86400e3, movedAt: mv }] })); }
 const sh = add(nid(), CAT, 'Showers', FOLDER);
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 add(nid(), sh, 'a.png', 'image/png', PNG); add(nid(), sh, 'b.png', 'image/png', PNG);
