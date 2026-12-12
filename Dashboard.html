@@ -10489,7 +10489,8 @@ async function purge(token, opts){
       var kids = await listDriveFolderChildren(token, draftsFolder.id);
       files = kids.filter(function(f){ return f.mimeType !== FOLDER_MIME && /\.json$/i.test(f.name); });
     }
-    var fresh = files.filter(function(f){ return f.modifiedTime && (now - Date.parse(f.modifiedTime)) < RECENT_MS; });
+    /* 2026-12-12 حمدي: عرضين انحفظوا مسودة مبارح وانتقلوا للسلة بالتفريغ ← المسودة ما بتنتقل إلا إذا ما حدا لمسها أسبوع كامل */
+    var fresh = files.filter(function(f){ var t = Date.parse(f.modifiedTime || f.createdTime || '') || 0; return !t || (now - t) < (opts.force ? RECENT_MS : WEEK); });
     files = files.filter(function(f){ return fresh.indexOf(f) === -1; });
     res.skipped += fresh.length;
     var items = [], batchId = null, batchName = stampT(new Date(now)) + ' — ' + (opts.reason || 'تفريغ أسبوعي');
@@ -10647,6 +10648,28 @@ async function purgeNow(){
   try{ refreshDraftsAndDesigns(true); }catch(e){}
   refreshTrash(true);
 }
+/* 2026-12-12: مرة وحدة - كل مسودة انتقلت بالتفريغ الأسبوعي وعمرها أقل من أسبوع ← بترجع لمكانها (متل S-Q-260015 و S-Q-260226) */
+var HEAL_KEY = 'merzona-trash-heal-20261212';
+async function healYoungDrafts(token){
+  try{ if(localStorage.getItem(HEAL_KEY)) return { skipped: true }; }catch(e){}
+  var all = await listTrash(token), restored = [];
+  for(var i = 0; i < all.length; i++){
+    var br = all[i];
+    for(var j = 0; j < br.batches.length; j++){
+      var bt = br.batches[j], man = bt.manifest || {};
+      if(!/تفريغ أسبوعي/.test(man.reason || '')) continue;
+      for(var k = 0; k < (man.items || []).length; k++){
+        var it = man.items[k];
+        if(it.kind !== 'draft' || it.restoredAt || !it.savedAt || !it.movedAt || (it.movedAt - it.savedAt) >= WEEK) continue;
+        try{ if(await restoreItem(token, br.branch, bt, k) === 'ok') restored.push(br.branch + ':' + (it.ref || it.label)); }catch(e){ console.warn('[سلة المسودات] استرجاع', it.label, e && e.message); }
+      }
+    }
+  }
+  try{ localStorage.setItem(HEAL_KEY, String(Date.now())); }catch(e){}
+  if(restored.length){ var msg = '↩️ رجّعنا ' + restored.length + ' مسودة جديدة كانت انتقلت للسلة بالغلط: ' + restored.join('، ');
+    try{ if(typeof showToast === 'function') showToast(msg); }catch(e){} }
+  return { restored: restored };
+}
 /* التفريغ التلقائي الأسبوعي: بيشتغل بصمت بعد ما تنفتح الصفحة (لو التوكن جاهز) */
 var weeklyRan = false;
 async function maybeWeeklyPurge(){
@@ -10656,13 +10679,14 @@ async function maybeWeeklyPurge(){
     if(!token) return;
     var r = await purge(token, { reason: 'تفريغ أسبوعي' });
     window.__mzLastWeeklyPurge = r;
+    try{ window.__mzHealTrash = await healYoungDrafts(token); }catch(e){ console.warn('[سلة المسودات] تعذّر استرجاع المسودات الجديدة:', e && e.message); }
     if(r.due && (r.moved || r.local)){
       var msg = '🧹 تفريغ المسودات الأسبوعي: نُقلت ' + r.moved + ' مسودة' + (r.local ? ' و' + r.local + ' نسخة متصفح' : '') + ' لسلة المحذوفات (بتقدر ترجعها من تبويب المسودات).';
       try{ if(typeof showToast === 'function') showToast(msg); else { var t = document.createElement('div'); t.textContent = msg; t.style.cssText = 'position:fixed;bottom:16px;left:16px;z-index:100001;background:#1d2b3a;color:#fff;padding:10px 14px;border-radius:10px;font-size:13px;max-width:420px;direction:rtl;'; document.body.appendChild(t); setTimeout(function(){ t.remove(); }, 10000); } }catch(e){}
     }
   }catch(e){ weeklyRan = false; console.warn('[سلة المسودات] تعذّر التفريغ الأسبوعي (بينعاد لاحقًا):', e && e.message); }
 }
-window.dtr = { purge: purge, listTrash: listTrash, restoreItem: restoreItem, trashOne: trashOne, maybeWeeklyPurge: maybeWeeklyPurge, refreshTrash: refreshTrash, collectLocalToArchive: collectLocalToArchive };
+window.dtr = { purge: purge, listTrash: listTrash, restoreItem: restoreItem, healYoungDrafts: healYoungDrafts, trashOne: trashOne, maybeWeeklyPurge: maybeWeeklyPurge, refreshTrash: refreshTrash, collectLocalToArchive: collectLocalToArchive };
 window.mzTrashOne = async function(fileId, branch, kind, label){ var token = await getDashGoogleAccessToken(false); await trashOne(token, branch, fileId, kind, label); };
 
 function init(){
