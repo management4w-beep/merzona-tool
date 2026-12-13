@@ -229,7 +229,18 @@
   function onReady() {
     get(); applyAll(); load(); fxStart();
   }
-  var api = { DEFAULT: DEFAULT, get: get, set: set, load: load, brand: brand, applyAll: applyAll, applyNode: applyNode, isDefault: function () { get(); return isDefault; }, _merge: merge, _replacements: replacements, _fxRender: fxRender };
+  // 🔗 2026-12-13 (حمدي: "بدي الكتالوجات كلها الفني او الصور ما يكون الرابط تبعه كمان طويل... يكون مكتوب الموقع الإلكتروني
+  // تبع ميرزونا متل يللي عملناه للموظفين"): روابط الكتالوجات للزبون ← merzona.ae/techcat و merzona.ae/catalog (متل merzona.ae/system).
+  // الصفحات هونيك بتنقل للكتالوج نفسو مع نفس الخيارات. نسخة صوفيه (MZ_TENANT) بتضل على رابطها هي.
+  function shortLink(u) {
+    try {
+      if (root.MZ_TENANT) return u;
+      var U = new URL(u, (root.location && root.location.href) || 'https://merzona.ae/');
+      var m = /\/(techcat|catalog)\.html$/.exec(U.pathname); if (!m) return u;
+      return 'https://merzona.ae/' + m[1] + '/' + (U.search || '') + (U.hash && U.hash !== '#manage' ? U.hash : '');
+    } catch (e) { return u; }
+  }
+  var api = { DEFAULT: DEFAULT, shortLink: shortLink, get: get, set: set, load: load, brand: brand, applyAll: applyAll, applyNode: applyNode, isDefault: function () { get(); return isDefault; }, _merge: merge, _replacements: replacements, _fxRender: fxRender };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else {
     root.MzCompany = api;
