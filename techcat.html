@@ -1136,7 +1136,7 @@ window.TC = {
   // 🔗 2026-12-13 (حمدي: "عم يحط لي اللينك صوفية وأنا فايت على ميرزونا"): الرابط دايماً رابط الكتالوج الرسمي لهالشركة
   //   (بنسخة صوفيه بيتبدّل لحالو لرابط صوفيه)، مهما كان العنوان يلي الصفحة مفتوحة منو
   canon(u){ try{ const U = new URL(u, location.href); if(!/^(localhost|127\.0\.0\.1)$/.test(U.hostname)){ const B = new URL('https://management4w-beep.github.io/merzona-tool/techcat.html'); U.protocol = B.protocol; U.host = B.host; U.pathname = B.pathname; } return U.toString(); }catch(e){ return u; } },
-  sendLink(t, u){ u = TC.canon(u); window.__tcLastShare = u; if(navigator.share) navigator.share({ title: t, text: t, url: u }).catch(() => {}); else window.open('https://wa.me/?text=' + encodeURIComponent(t + '\n' + u), '_blank'); },
+  sendLink(t, u){ u = TC.canon(u); try{ if(window.MzCompany && MzCompany.shortLink) u = MzCompany.shortLink(u); }catch(e){} window.__tcLastShare = u; if(navigator.share) navigator.share({ title: t, text: t, url: u }).catch(() => {}); else window.open('https://wa.me/?text=' + encodeURIComponent(t + '\n' + u), '_blank'); },
   CATS, SECTIONS, SECMAP, open3D(code){ open3D(code); pushModal(); }, close3D(){ if(history.state && history.state.tcModal) history.back(); else close3D(); }, v3Reset, v3Zoom, v3Shot, v3Explode(v){ if(V3 && V3.explode) V3.explode(v); }, v3Move(v){ if(V3 && V3.move) V3.move(v); },
   toggle(code, on){
     if(on) HIDDEN.delete(code); else HIDDEN.add(code);

@@ -288,6 +288,7 @@ button{font:inherit;color:inherit}
   function waLink(text){ return 'https://wa.me/' + WA_NUMBER + '?text=' + encodeURIComponent(text); }
   function pageUrl(extra){ var u = location.origin + location.pathname + (S.catId ? '?c=' + encodeURIComponent(S.catId) + bq(false) : bq(true)); return u + (extra || ''); }
   async function share(title, url){
+    try{ if(window.MzCompany && MzCompany.shortLink) url = MzCompany.shortLink(url); }catch(e){} window.__catLastShare = url;
     try{ if(navigator.share){ await navigator.share({ title: title, url: url }); return; } }catch(e){ if(e && e.name === 'AbortError') return; }
     try{ await navigator.clipboard.writeText(url); toast('انسخ الرابط ✓'); }catch(e){ prompt('انسخ الرابط:', url); }
   }
