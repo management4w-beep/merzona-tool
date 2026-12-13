@@ -271,7 +271,7 @@
     const total = seq.length, step = Math.min(0.09, 9 / Math.max(1, total)), dur = 0.55;
     seq.forEach((p, i) => {
       p.s = i * step; p.d = dur;
-      const spread = (p.row - (nR - 1) / 2) * 0.035;
+      const spread = (p.row - (nR - 1) / 2) * 0.02;
       p.off = p.kind === 'board' ? new THREE.Vector3(0, 0.42 + p.row * 0.004, spread) : new THREE.Vector3(0, 0.2, spread);
     });
     const T = total ? seq[total - 1].s + dur : 0;

@@ -575,8 +575,19 @@ async def t_deck3d(p, b, port):
     await pg.evaluate("document.getElementById('room3DDeckBtn').click()")
     rx = [await settle("window.__mzDeckState('room')"), await pg.evaluate("document.getElementById('room3DDeckBtn').textContent")]
     check(rx[0]['p'] < 0.01 and 'جمّع' in rx[1], 'تفكيك الأرضية بمشهد الغرفة ' + str(rx))
+    await pg.evaluate("document.getElementById('room3DDeckBtn').click()"); await settle("window.__mzDeckState('room')")
+    tour = await pg.evaluate("window.__mzTourSim('room', ['بتتفكك', 'بتتركّب قطعة قطعة'])")
+    tour['tgt'] = [x['deck']['target'] if x else None for x in tour['probes']]
+    check('الأرضية' in tour['labels'] and 'بتتفكك' in tour['labels'] and 'مقطع اللوح والملاقط' in tour['labels'] and tour['ok'] and tour['end'] and len(tour['tgt']) == 2 and tour['tgt'][0] == 0 and tour['tgt'][1] > 0, '🎬 جولة التسجيل: الأرضية بتتفكك وزوم عالمقطع وبتتركّب والكاميرا سليمة ' + str(tour))
     if os.environ.get('MZ_SHOT'):
         await pg.screenshot(path=os.environ['MZ_SHOT'] + '/deck_room.png')
+    if os.environ.get('TOUR_SHOT'):
+        await pg.evaluate("document.getElementById('room3DDeckBtn').click()"); await settle("window.__mzDeckState('room')")
+        tot = await pg.evaluate("window.__mzTourAt('room', 0)")
+        for k, tt in enumerate([9, 13, 17, 20, 26, 30, 34]):
+            await pg.evaluate("(t) => window.__mzTourAt('room', t)", tt); await pg.wait_for_timeout(1500)
+            await pg.screenshot(path='/tmp/gy/dtour_%02d.png' % k)
+        await pg.evaluate("window.__mzTourAt('room', null)")
     check(not errs, 'بلا أخطاء ' + str(errs[:3]))
     await ctx.close()
 
@@ -613,6 +624,9 @@ async def t_room_giy3d(p, b, port):
         return st
     await pg.evaluate("(id) => openRoom3DForItem(WD.__t.items().find(i => i.id === id))", rid)
     n1 = await count('room')
+    await pg.wait_for_timeout(600)
+    tr = await pg.evaluate("window.__mzTourSim('room', ['بينزل ويصير درابزين'])")
+    check('الجدار المتحرك' in tr['labels'] and 'السقف من فوق' in tr['labels'] and 'من تحت' in tr['labels'] and 'من جوّا' in tr['labels'] and 20 < tr['total'] < 150 and tr['ok'] and tr['end'] and tr['probes'][0]['giy']['n'] == 2, '🎬 جولة التسجيل: الجدار المتحرك (قدّام/جنب/جوّا) والسقف (فوق/جنب/تحت) ' + str(tr))
     await pg.evaluate("closeRoom3D()"); await pg.wait_for_timeout(200)
     await pg.evaluate("(id) => { addItem('gableRoof'); const g = WD.__t.items().slice(-1)[0]; g.gableLinkedRoomId = id; }", rid); await pg.wait_for_timeout(300)
     await pg.evaluate("(id) => openRoom3DForItem(WD.__t.items().find(i => i.id === id))", rid)
@@ -628,6 +642,15 @@ async def t_room_giy3d(p, b, port):
     cl = await pg.evaluate("window.__mzGiyState('gable')")
     check(cl['clean'] > 0.95 and cl['open'] > 0.95, 'وضع التنظيف بالمشهد (الدرف نازلة والثابتة مقلوبة) ' + str(cl))
     if os.environ.get('GY_SHOT'): await pg.wait_for_timeout(1500); await pg.screenshot(path='/tmp/gy/room_giy.png')
+    if os.environ.get('TOUR_SHOT'):
+        await pg.evaluate("closeGableRoof3D()"); await pg.wait_for_timeout(300)
+        await pg.evaluate("(id) => { WD.__t.items().filter(i => i.shapeType === 'gableRoof').forEach(g => g.gableLinkedRoomId = null); openRoom3DForItem(WD.__t.items().find(i => i.id === id)); }", rid); await pg.wait_for_timeout(2500)
+        tot = await pg.evaluate("window.__mzTourAt('room', 0)")
+        for k, tt in enumerate([3, 10, 13.5, 17, 21, 27, 33, 38, 45]):
+            if tt > tot: break
+            await pg.evaluate("(t) => window.__mzTourAt('room', t)", tt); await pg.wait_for_timeout(1200)
+            await pg.screenshot(path='/tmp/gy/tour_%02d.png' % k)
+        await pg.evaluate("window.__mzTourAt('room', null)")
     check(not errs, 'بلا أخطاء ' + str(errs[:3]))
     await ctx.close()
 
