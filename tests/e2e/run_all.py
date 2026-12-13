@@ -1340,7 +1340,13 @@ async def t_techcat(p, b, port):
     await ctx.route('**/three.min.js', lambda r: r.fulfill(status=200, content_type='application/javascript', body=open(os.path.join(fx, 'three.min.js'), 'rb').read()))
     await ctx.route('**/OrbitControls.js', lambda r: r.fulfill(status=200, content_type='application/javascript', body=open(os.path.join(fx, 'OrbitControls.js'), 'rb').read()))
     nb = await pg.evaluate("Array.from(document.querySelectorAll('section.sys')).filter(function(s){ return s.querySelector('.b3d'); }).length"); check(nb == n, 'كل نظام إلو مقطع ميرزونا مع زر 3D (' + str(nb) + '/' + str(n) + ')')
-    for code in ['MZ-SL-01', 'MZ-SL-05', 'MZ-HG-01', 'MZ-HG-03', 'MZ-FD-01', 'MZ-PV-01', 'MZ-CW-03', 'MZ-CW-05', 'MZ-BL-01', 'MZ-VS-01']:
+    # 🪵 2026-12-13: الأرضية الخارجية بالكتالوج: مواصفات + إكسسوارات + 3 مقاطع (تركيب/لوح/طرف) + صور العينة
+    dk = await pg.evaluate("""(() => { const s = document.getElementById('MZ-DK-01'); if(!s) return null; return { acc: s.innerText.includes('الإكسسوارات') && s.innerText.includes('ملقط ستانلس وسط') && s.innerText.includes('زاوية تشطيب L'),
+      secs: s.querySelectorAll('figure.sec2d').length, imgs: s.querySelectorAll('figure:not(.web) img:not(.snap3d)').length, legs: TC.SECMAP['MZ-DK-01~1'].parts[0].pts.length, parts: TC.SECMAP['MZ-DK-01'].parts.length }; })()""")
+    check(dk and dk['acc'] and dk['secs'] == 3 and dk['imgs'] == 4 and dk['legs'] > 40 and dk['parts'] == 8, '🪵 الأرضية الخارجية بالكتالوج الفني: مواصفات وإكسسوارات ومقاطع وصور ' + str(dk))
+    if os.environ.get('MZ_SHOT'):
+        await pg.evaluate("document.getElementById('MZ-DK-01').scrollIntoView()"); await pg.wait_for_timeout(800); await pg.set_viewport_size({'width': 1300, 'height': 1600}); await pg.wait_for_timeout(800); await pg.screenshot(path=os.environ['MZ_SHOT'] + '/techcat_deck.png'); await pg.set_viewport_size({'width': 1280, 'height': 900})
+    for code in ['MZ-DK-01', 'MZ-SL-01', 'MZ-SL-05', 'MZ-HG-01', 'MZ-HG-03', 'MZ-FD-01', 'MZ-PV-01', 'MZ-CW-03', 'MZ-CW-05', 'MZ-BL-01', 'MZ-VS-01']:
         await pg.click('#' + code + ' .b3d'); await pg.wait_for_timeout(1200)
         v = await pg.evaluate("[window.__v3, !!document.querySelector('#v3c canvas'), getComputedStyle(document.getElementById('v3')).display, TC.SECMAP['%s'].parts.length]" % code)
         check(v[1] and v[2] == 'flex' and v[0]['parts'] == v[3], code + ': المجسّم 3D من نفس أشكال الرسمة (' + str(v[3]) + ' قطعة)')
