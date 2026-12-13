@@ -27,21 +27,18 @@
   const DIRS = { auto: 'مع الضلع الأطول', len: 'مع الطول', wid: 'مع العرض' };
 
   /* ---------- مقطع اللوح (ملم) - x عرض اللوح 0..135، y الارتفاع 0..25 (تحت = 0) ---------- */
-  const LEG = { foot: 5, plate: 9, webHalf: 3.5, footHalf: 10 };
-  const GROOVES = [27, 54, 81, 108];
+  // 2026-12-13: من عينة حمدي (الفيديو): 4 أرجل I تحت، الأرجل الطرفية داخلة شوي فالصفيحة طالعة عنها (هاد الحزّ الجانبي للملقط)،
+  // وفوق 8 حزوز ناعمة بالطول
+  const LEG = { foot: 6, plate: 9, webHalf: 3.5, footHalf: 10, centers: [14, 49, 86, 121] };
+  const GROOVES = [1, 2, 3, 4, 5, 6, 7, 8].map((k) => DEF.boardW * k / 9);
   function profilePts(o) {
-    const W = (o && o.boardW) || DEF.boardW, T = (o && o.boardT) || DEF.boardT;
+    const W = (o && o.boardW) || DEF.boardW, T = (o && o.boardT) || DEF.boardT, k = W / DEF.boardW;
     const f = LEG.foot, pb = T - LEG.plate, wh = LEG.webHalf, fh = LEG.footHalf;
-    const c0 = fh, c1 = W / 2, c2 = W - fh;
-    const P = [];
-    const p = (x, y) => P.push([x, y]);
-    // تحت من الشمال لليمين (عكس عقارب الساعة)
-    p(0, 0); p(c0 + fh, 0); p(c0 + fh, f); p(c0 + wh, f); p(c0 + wh, pb);
-    p(c1 - wh, pb); p(c1 - wh, f); p(c1 - fh, f); p(c1 - fh, 0); p(c1 + fh, 0); p(c1 + fh, f); p(c1 + wh, f); p(c1 + wh, pb);
-    p(c2 - wh, pb); p(c2 - wh, f); p(c2 - fh, f); p(c2 - fh, 0); p(W, 0); p(W, f); p(c2 + wh, f); p(c2 + wh, pb); p(W, pb); p(W, T);
-    // فوق من اليمين للشمال مع الحزوز
-    GROOVES.slice().reverse().forEach((g) => { const gx = g * W / DEF.boardW; p(gx + 1.25, T); p(gx + 1.25, T - 1.5); p(gx - 1.25, T - 1.5); p(gx - 1.25, T); });
-    p(0, T); p(0, pb); p(c0 - wh, pb); p(c0 - wh, f); p(0, f);
+    const P = []; const p = (x, y) => P.push([x, y]);
+    p(0, T); p(0, pb);
+    LEG.centers.map((c) => c * k).forEach((c) => { p(c - wh, pb); p(c - wh, f); p(c - fh, f); p(c - fh, 0); p(c + fh, 0); p(c + fh, f); p(c + wh, f); p(c + wh, pb); });
+    p(W, pb); p(W, T);
+    GROOVES.slice().reverse().forEach((g) => { const gx = g * k; p(gx + 1, T); p(gx + 0.6, T - 1.2); p(gx - 0.6, T - 1.2); p(gx - 1, T); });
     return P;
   }
 

@@ -57,6 +57,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <script src="company.js?v=2026-11-13.1"></script>
+<script src="deck3d.js?v=2026-12-13.2"></script><!-- 🪵 مقطع لوح الأرضية (نفس شكل الثري دي بالمصمم) -->
 <title>Merzona — الكتالوج الفني | Technical Catalogue</title>
 <meta name="description" content="Merzona — الكتالوج الفني لأنظمة الألمنيوم والزجاج: السحّاب، المفصلي، الطي، المحوري، الكرتن وول، الدرابزين — مقاطع ومواصفات للمهندسين والاستشاريين.">
 <meta property="og:title" content="Merzona — الكتالوج الفني | Technical Catalogue">
@@ -214,6 +215,8 @@ const MAT = {
   pd:  { fill: '#c98a8a', stroke: '#7a3b3b', name: 'قطعة إحكام الالتقاء', color: 0xb97a7a, metal: 0, rough: 0.9 },
   br:  { fill: '#e7cf8a', stroke: '#8b7a45', name: 'حبل حشو (Backer rod)', color: 0xd9c27a, metal: 0, rough: 0.95 },
   tp:  { fill: '#e9e2c0', stroke: '#8b8172', name: 'شريط لاصق فاصل', color: 0xdcd3a8, metal: 0, rough: 0.9 },
+  wp:  { fill: '#7a6553', stroke: '#2b211a', name: 'لوح أرضية WPC', color: 0x5e4836, metal: 0, rough: 0.85 },
+  rb:  { fill: '#3b3b3b', stroke: '#111', name: 'قاعدة مطاط', color: 0x2a2a2a, metal: 0, rough: 0.95 },
 };
 // مستطيل أجوف (أنبوب): أشكال بالملم [x0,y0,x1,y1] وسماكة الجدار t
 const R = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
@@ -390,6 +393,38 @@ const GEN = {
   },
 };
 GEN.traced = (o) => TRACED[o.id];
+// 🪵 2026-12-13 (حمدي: "بدي ياها تنزل عالكتالوج الفني بتفاصيلها واكسسواراتها"): الأرضية الخارجية WPC
+// المقطع من deck3d.js نفسو (نفس شكل الثري دي بالمصمم وعينة حمدي): لوح 135 × 25، جسر ألمنيوم 40 × 30، ملقط ستانلس + برغي
+const deckPts = (dx, dy) => ((window.MzDeck && window.MzDeck.profilePts()) || [[0, 0], [135, 0], [135, 25], [0, 25]]).map(([x, y]) => [x + (dx || 0), y + (dy || 0)]);
+GEN.deckBoard = () => ({ parts: [{ mat: 'wp', pts: deckPts(0, 0), name: 'لوح أرضية WPC' }],
+  labels: [[150, 22, '8 حزوز ناعمة (مانعة للزحلقة)'], [150, 3, '4 أرجل I (تهوية + تصريف)'], [-4, 12, 'حزّ الملقط', 'end']], dims: [[0, 135, -14, '135 ملم · سماكة 25 · طول 5 م']] });
+GEN.deck = () => {
+  const J = 30, Z = (a) => [-a, a];
+  const P = [
+    { mat: 'al', pts: R(-25, 0, 300, J), holes: [R(-23, 2, 298, J - 2)], z: Z(0.05), name: 'جسر ألمنيوم 40 × 30' },
+    { mat: 'rb', pts: R(-25, -4, 300, 0), z: Z(0.05), name: 'قاعدة مطاط' },
+    { mat: 'wp', pts: deckPts(0, J), name: 'لوح أرضية WPC' }, { mat: 'wp', pts: deckPts(140, J), name: 'لوح أرضية WPC' },
+    // الملقط: رجل بالفراغ + جناحين فوق قدم اللوحين، وبرغي نازل عالجسر
+    { mat: 'sc', pts: [[125, J + 6], [150, J + 6], [150, J + 8], [125, J + 8]], z: Z(0.0375), name: 'ملقط ستانلس (جناحين)' },
+    { mat: 'sc', pts: R(136, J, 139, J + 6), z: Z(0.0375), name: 'ملقط ستانلس' },
+    { mat: 'sc', pts: R(134, J + 8, 141, J + 9.5), z: Z(0.01), name: 'برغي ستانلس' },
+    { mat: 'sc', pts: R(136.5, 4, 138.5, J + 8), z: Z(0.006), name: 'برغي ستانلس' },
+  ];
+  return { parts: P, labels: [[310, J + 20, 'لوح WPC 135 × 25'], [310, J + 7, 'ملقط ستانلس + برغي (فراغ 5 ملم)'], [310, 15, 'جسر ألمنيوم 40 × 30 كل ≤ 35 سم'], [310, -3, 'قاعدة مطاط / بلاطة']], dims: [[0, 275, -18, 'لوحين + ملقط']] };
+};
+GEN.deckEdge = () => {
+  const J = 30;
+  const P = [
+    { mat: 'al', pts: R(-10, 0, 150, J), holes: [R(-8, 2, 148, J - 2)], z: [-0.05, 0.05], name: 'جسر ألمنيوم 40 × 30' },
+    { mat: 'wp', pts: deckPts(0, J), name: 'لوح أرضية WPC' },
+    // ملقط البداية/النهاية: بيعلق بحزّ الطرف وبيتبرغى عالجسر
+    { mat: 'sc', pts: [[-12, J], [-2, J], [-2, J + 6], [8, J + 6], [8, J + 8], [-4, J + 8], [-4, J + 2], [-12, J + 2]], z: [-0.0375, 0.0375], name: 'ملقط بداية/نهاية' },
+    { mat: 'sc', pts: R(-10, 4, -8, J + 2), z: [-0.006, 0.006], name: 'برغي ستانلس' },
+    // زاوية تشطيب الطرف (L) بتغطّي حزوز الطرف ورجول اللوح
+    { mat: 'al', pts: [[-16, -2], [-13, -2], [-13, J + 25], [12, J + 25], [12, J + 28], [-16, J + 28]], name: 'زاوية تشطيب L' },
+  ];
+  return { parts: P, labels: [[170, J + 26, 'زاوية تشطيب L (ألمنيوم / WPC)'], [170, J + 6, 'ملقط بداية/نهاية'], [170, 12, 'جسر ألمنيوم']], dims: [] };
+};
 // 🆕 مقاطع متتبّعة من رسومات الكتالوج الأصلية (techcat-sec.js)
 GEN.cat = (o) => { let c = (window.TCSEC || {})[o.id]; if(!c) return null; if(c.motion && o.lift === 0) c = Object.assign({}, c, { motion: Object.assign({}, c.motion, { lift: 0 }) }); const named = {}; const labels = []; c.parts.forEach(p => { if(p.name && !named[p.name]){ named[p.name] = 1; const at = p.at || p.pts[0]; labels.push([at[0], at[1], p.name]); } }); return Object.assign({ cat: true, labels: o.labels === false ? [] : labels }, c); };
 const GEN_FIXED = { hinged: SECTIONS.hinged, hingedTB: SECTIONS.hingedTB, hidden: SECTIONS.hidden, guillotine: SECTIONS.guillotine, balustrade: SECTIONS.balustrade, dryglaze: SECTIONS.dryglaze, louver: SECTIONS.louver };
@@ -920,6 +955,20 @@ const CATS = [
       ['50', '80 / 106 / 125 / 150', 'عمود بكوابس ضغط وأغطية']],
     img: [['gc-cw-52mm.jpg', 'عائلة 52'], ['gc-cw-60mm-mullion.jpg', 'أعمدة 60'], ['nbbm-cw-80x50.jpg', '80 × 50'], ['nbbm-cw-106x50.jpg', '106 × 50'], ['nbbm-cw-125x50.jpg', '125 × 50'], ['nbbm-cw-150x50.jpg', '150 × 50'], ['gc-cw-100mm.jpg', 'عرض 100'], ['nbbm-cw-frames-accessories.jpg', 'ملحقات: فريم، شطر، كليبات، أغطية']] },
  ]},
+ { id: 'floor', ar: 'الأرضيات الخارجية', en: 'Outdoor Flooring', intro: 'أرضيات خارجية للتراسات والبلكونات وحوالين المسابح، بتركيب مخفي بلا براغي ظاهرة.', sys: [
+  { code: 'MZ-DK-01', ar: 'Outdoor Floor ~2.5 cm — أرضية WPC خارجية', en: 'Outdoor Floor ~2.5 cm — WPC composite decking', maker: 'ميرزونا (تركيب) — ألواح WPC',
+    desc: 'ألواح أرضية خارجية من مركّب الخشب والبلاستيك (WPC): ما بتتشقق ولا بتنسّس ولا بدها دهان، مقاومة للمي والشمس. اللوح بينركّب على جسور ألمنيوم ويتثبّت بملاقط ستانلس مخفية بين الألواح — ما في ولا برغي ظاهر عالوجه.',
+    spec: [['مقاس اللوح', 'Board', '135 × 25 ملم — طول 5 م (بينقص حسب المكان)'], ['المقطع', 'Profile', 'صفيحة علوية 9 ملم + 4 أرجل I — تهوية وتصريف مي وخفة وزن'], ['السطح', 'Surface', '8 حزوز ناعمة بالطول — مانعة للزحلقة'],
+      ['الجسور', 'Joists', 'ألمنيوم 40 × 30 ملم كل ≤ 35 سم، عمودية عالألواح'], ['الفراغ بين الألواح', 'Gap', '5 ملم (بيحددو الملقط) — 4 ملم عالوصلات'], ['الارتفاع الكلي', 'Build-up', '≈ 55 ملم (جسر 30 + لوح 25) فوق البلاطة'],
+      ['الوصلات', 'Butt joints', 'متداخلة (مش عخط واحد) وكل وصلة فوق جسر مزدوج — ما في قطعة أقصر من 40 سم'], ['الألوان', 'Colours', 'جوزي غامق · بني قهوة · تيك · رمادي']],
+    feat: ['تركيب مخفي: ملقط ستانلس بين كل لوحين فوق كل جسر، وبرغي واحد بالمسدس — الشد بيمسك اللوحين ببعض', 'الحساب أوتوماتيك من المصمم: عدد ألواح الـ5 م والهدر، أطوال القص، متر الجسور، عدد الملاقط والبراغي',
+      'ثري دي بالمصمم: تفكيك وتجميع قطعة قطعة، مقطع اللوح، وجولة فيديو', 'بيستحمل التمدد الحراري — الفراغات والوصلات محسوبة'],
+    acc: [['ملقط ستانلس وسط', 'Mid clip SS304', '≈ 20 – 26 / م² — بين كل لوحين فوق كل جسر'], ['ملقط بداية / نهاية', 'Start / end clip', 'عالطرفين، واحد فوق كل جسر'], ['براغي ستانلس', 'SS screws', 'برغي لكل ملقط (بالمسدس)'],
+      ['جسر ألمنيوم 40 × 30', 'Aluminium joist', 'قضبان 6 م — ≈ 3 م.ط / م²'], ['قاعدة مطاط تحت الجسر', 'Rubber pad', 'كل 50 – 60 سم — بتمنع الصوت والاهتزاز'], ['قواعد قابلة للتعديل', 'Adjustable pedestals', 'اختياري — للأرضيات المايلة أو المرتفعة'],
+      ['زاوية تشطيب L', 'L edge trim', 'ألمنيوم أو WPC — بتغطّي طرف الألواح'], ['براغي تثبيت الجسر', 'Anchors', 'بلاك + برغي (أو لاصق) عالبلاطة كل ≈ 60 سم']],
+    model: ['deck'], secT: 'مقطع التركيب: لوحين + ملقط على جسر', more: [{ t: 'مقطع اللوح لحالو', model: ['deckBoard'] }, { t: 'الطرف: ملقط بداية + زاوية تشطيب', model: ['deckEdge'] }],
+    img: [['deck-wpc-top.jpg', 'السطح — حزوز ناعمة'], ['deck-wpc-section.jpg', 'المقطع — 4 أرجل I'], ['deck-wpc-end.jpg', 'طرف اللوح'], ['deck-wpc-underside.jpg', 'من تحت']] },
+ ]},
  { id: 'other', ar: 'الدرابزين والتزجيج والتظليل', en: 'Balustrades, Glazing & Shading', intro: 'أنظمة مكمّلة للمشاريع السكنية والتجارية.', sys: [
   { code: 'MZ-BL-01', ar: 'درابزين زجاج بقناة أرضية وقنوات درج', en: 'Glass balustrade — base channel & stair rails', maker: 'Gulf Extrusions وغيرها',
     desc: 'درابزين زجاج مقسّى أو لامينيت مثبّت بقناة ألمنيوم أرضية مخفية أو ظاهرة، مع هاندريل علوي دائري أو مقطعي، وقنوات درج.',
@@ -958,6 +1007,7 @@ function sysHTML(s){
   if(s.spec) h += '<table class="spec">' + s.spec.map(r => '<tr><th>' + esc(r[0]) + '<small>' + esc(r[1]) + '</small></th><td>' + esc(r[2]) + '</td></tr>').join('') + '</table>';
   if(s.depthTable) h += '<table class="depth-t"><tr><th>العرض الظاهر (ملم)</th><th>عمق العمود (ملم)</th><th>ملاحظة</th></tr>' + s.depthTable.map(r => '<tr><td>' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td><td>' + esc(r[2]) + '</td></tr>').join('') + '</table>';
   if(s.feat) h += '<ul class="feat">' + s.feat.map(f => '<li>' + esc(f) + '</li>').join('') + '</ul>';
+  if(s.acc) h += '<div style="font-weight:700;margin:10px 0 4px">🔩 الإكسسوارات والملحقات</div><table class="spec">' + s.acc.map(r => '<tr><th>' + esc(r[0]) + '<small>' + esc(r[1]) + '</small></th><td>' + esc(r[2]) + '</td></tr>').join('') + '</table>';
   h += '</div><div>';
   if(s.web){ h += '<div class="figs' + (s.web.length === 1 ? ' one' : '') + '" style="margin-bottom:10px">' + s.web.map(x => '<figure class="web"><img loading="lazy" referrerpolicy="no-referrer" src="' + esc(x[0]) + '" alt="' + esc(x[1]) + '" onclick="TC.zoom(this.src)" onerror="this.closest(\'figure\').remove()"><figcaption>' + esc(x[1]) + ' <span style="opacity:.7">— المصدر: ' + esc(new URL(x[0]).hostname.replace(/^www\./, '')) + '</span></figcaption></figure>').join('') + '</div>'; }
   const secFig = (key, sec, ttl) => '<div class="figs one" style="margin-bottom:10px"><figure class="sec2d" data-snap="' + esc(key) + '">' + (ttl ? '<div style="font-weight:700;margin:2px 0 6px">' + esc(ttl) + '</div>' : '') +
