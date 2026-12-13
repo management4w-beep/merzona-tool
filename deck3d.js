@@ -17,11 +17,13 @@
   'use strict';
 
   const DEF = { boardW: 135, boardT: 25, maxLen: 5000, gap: 5, endGap: 4, joistSp: 350, joistW: 40, joistH: 30, inset: 25, minPiece: 400, kerf: 3, joistBar: 6000 };
+  // 2026-12-13: ألوان عينات حمدي (الصورة - مصحّحة اللون): 3 بحزوز ناعمة و2 بعروق خشب محفورة
   const COLORS = {
-    walnut: { ar: 'جوزي غامق', hex: 0x4b3b2f },
-    coffee: { ar: 'بني قهوة', hex: 0x5e4836 },
-    teak:   { ar: 'تيك', hex: 0x8b5d3b },
-    grey:   { ar: 'رمادي', hex: 0x77716a },
+    teak:     { ar: 'تيك فاتح', en: 'Light teak', hex: 0xa8876f, img: 'deck-color-teak.jpg' },
+    walnut:   { ar: 'جوزي بعروق خشب', en: 'Walnut wood-grain', hex: 0x75604f, emboss: true, img: 'deck-color-walnut.jpg' },
+    charcoal: { ar: 'فحمي بعروق خشب', en: 'Charcoal wood-grain', hex: 0x45454a, emboss: true, img: 'deck-color-charcoal.jpg' },
+    grey:     { ar: 'رمادي', en: 'Grey', hex: 0x6e6560, img: 'deck-color-grey.jpg' },
+    coffee:   { ar: 'بني قهوة غامق', en: 'Dark coffee', hex: 0x4d4340, img: 'deck-color-coffee.jpg' },
   };
   const PATTERNS = { stagger: 'متداخل (3 أطوال)', half: 'نص ونص', straight: 'وصلة عخط واحد' };
   const DIRS = { auto: 'مع الضلع الأطول', len: 'مع الطول', wid: 'مع العرض' };
@@ -175,7 +177,7 @@
     const du = lay.U1 - lay.U0 || 1, dv = lay.V1 - lay.V0 || 1;
     const s = Math.min((W - 2 * pad) / du, (H - 2 * pad - 22) / dv);
     const X = (u) => pad + (u - lay.U0) * s, Y = (v) => pad + (v - lay.V0) * s;
-    const col = o.color ? '#' + (COLORS[o.color] || COLORS.walnut).hex.toString(16).padStart(6, '0') : '#6b5442';
+    const col = '#' + (COLORS[o.color] || COLORS.coffee).hex.toString(16).padStart(6, '0');
     let g = '';
     g += `<path d="M${lay.poly.map((p) => X(p.u).toFixed(1) + ',' + Y(p.v).toFixed(1)).join('L')}Z" fill="#efe9e1" stroke="#9a8f84" stroke-width="1"/>`;
     lay.joists.forEach((j) => { g += `<line x1="${X(j.u).toFixed(1)}" y1="${Y(j.v0).toFixed(1)}" x2="${X(j.u).toFixed(1)}" y2="${Y(j.v1).toFixed(1)}" stroke="#8aa0b4" stroke-width="${j.dbl ? 1.6 : 0.8}" stroke-dasharray="3 2"/>`; });
@@ -201,11 +203,16 @@
   }
 
   /* ---------- الثري دي ---------- */
-  function grainTex(THREE, hex) {
+  function grainTex(THREE, hex, emboss) {
     const c = document.createElement('canvas'); c.width = 256; c.height = 64;
     const x = c.getContext('2d');
     const base = new THREE.Color(hex);
     x.fillStyle = '#' + base.getHexString(); x.fillRect(0, 0, 256, 64);
+    if (emboss) { // عروق خشب محفورة: خطوط متموّجة
+      for (let i = 0; i < 70; i++) { const x0 = Math.random() * 256, a = 3 + Math.random() * 9, f = 0.02 + Math.random() * 0.05, ph = Math.random() * 6;
+        x.strokeStyle = Math.random() < 0.6 ? `rgba(0,0,0,${0.15 + Math.random() * 0.25})` : `rgba(255,255,255,${0.08 + Math.random() * 0.12})`; x.lineWidth = 0.6 + Math.random() * 1.6; x.beginPath();
+        for (let y = 0; y <= 64; y += 2) { const xx = x0 + a * Math.sin(y * f * 6 + ph); if (y) x.lineTo(xx, y); else x.moveTo(xx, y); } x.stroke(); }
+    }
     for (let i = 0; i < 900; i++) {
       const px = Math.random() * 256, a = Math.random() * 0.18;
       x.fillStyle = Math.random() < 0.5 ? `rgba(0,0,0,${a})` : `rgba(255,255,255,${a * 0.6})`;
@@ -222,8 +229,8 @@
     const grp = new THREE.Group(); grp.name = 'mzDeck';
     const inner = new THREE.Group(); grp.add(inner);
     if (lay.swap) inner.rotation.y = -Math.PI / 2; // محلي (u,v) ← عالم X=-v، Z=u
-    const hex = (COLORS[o.color] || COLORS.walnut).hex;
-    const boardMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: grainTex(THREE, hex), roughness: 0.85, metalness: 0, envMapIntensity: 0.35 });
+    const hex = (COLORS[o.color] || COLORS.coffee).hex;
+    const boardMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: grainTex(THREE, hex, (COLORS[o.color] || {}).emboss), roughness: 0.85, metalness: 0, envMapIntensity: 0.35 });
     const capMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(hex).multiplyScalar(1.35), roughness: 0.95, metalness: 0, envMapIntensity: 0.4 });
     const joistMat = new THREE.MeshStandardMaterial({ color: 0x4a4f55, roughness: 0.55, metalness: 0.35, envMapIntensity: 0.5 });
     const steel = new THREE.MeshStandardMaterial({ color: 0xc9cdd1, roughness: 0.28, metalness: 0.95 });
