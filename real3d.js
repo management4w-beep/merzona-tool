@@ -705,8 +705,36 @@ function buildPergolaScene(it, opts, H){
   const W = Math.max(L, D * 0.9) + 0.6, HH = Hh + 0.4;
   return { scene, focus: new THREE.Vector3(L/2, Hh * 0.5, -D/2), W, H: HH, mats: M, pergola: true };
 }
-function sceneFor(it, opts, H){ return isPergolaSupported(it, H) ? buildPergolaScene(it, opts, H) : buildScene(it, opts, H); }
-function canRender(it, H){ return isPergolaSupported(it, H) || isOpeningSupported(it, H); }
+/* ---------- 🪵 الأرضية الخارجية (2026-12-13) - من deck3d.js (MzDeck) ---------- */
+function isDeckSupported(it, H){ return !!(it && H.isDeck && H.isDeck(it) && window.MzDeck && it.width > 0 && it.height > 0); }
+function buildDeckScene(it, opts, H){
+  const THREE = T();
+  const st = getState();
+  const M = makeMats(opts);
+  const lay = H.deckLayoutOf ? H.deckLayoutOf(it) : window.MzDeck.layout({ L: it.width, W: it.height }, { dir: it.deckDir, pattern: it.deckPattern });
+  const d = window.MzDeck.build(THREE, lay, { color: it.deckColor || 'walnut' });
+  const scene = new THREE.Scene();
+  scene.environment = opts.bg === 'studio' ? st.env : st.skyEnv;
+  scene.background = skyTex(opts.bg);
+  const bb = new THREE.Box3().setFromObject(d.group); const cx = (bb.min.x + bb.max.x) / 2, cz = (bb.min.z + bb.max.z) / 2;
+  const sx = bb.max.x - bb.min.x, sz = bb.max.z - bb.min.z;
+  // أرض بلاط حوالين + بلاطة باطون تحت الجسور
+  const fl = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), M.floor); fl.rotation.x = -Math.PI/2; fl.position.set(cx, -0.001, cz); fl.receiveShadow = true;
+  M.floor.map.repeat.set(80/0.6, 80/0.6); scene.add(fl);
+  const slab = new THREE.Mesh(new THREE.BoxGeometry(sx + 0.3, 0.08, sz + 0.3), new THREE.MeshStandardMaterial({ color: 0xb9b4ac, roughness: 0.95 }));
+  slab.position.set(cx, -0.04 + 0.0005, cz); slab.receiveShadow = true; scene.add(slab);
+  d.group.position.y = 0.001; scene.add(d.group);
+  const span = Math.max(sx, sz) + 3;
+  const sun = new THREE.DirectionalLight(0xfff1dc, 1.8);
+  sun.position.set(cx - span*0.6, span*0.9, cz + span*0.5); sun.target.position.set(cx, 0, cz);
+  sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.radius = 3;
+  const sc = sun.shadow.camera; sc.left = -span; sc.right = span; sc.top = span; sc.bottom = -span; sc.near = 0.5; sc.far = span * 4;
+  scene.add(sun); scene.add(sun.target);
+  scene.add(new THREE.HemisphereLight(0xdfeaf5, 0x7a6f60, 0.4));
+  return { scene, focus: new THREE.Vector3(cx, 0.1, cz), W: Math.max(sx, sz * 0.9) + 0.4, H: Math.max(0.9, Math.min(sx, sz) * 0.5), mats: M, pergola: true, deck: d.ctl, deckLay: lay };
+}
+function sceneFor(it, opts, H){ return isDeckSupported(it, H) ? buildDeckScene(it, opts, H) : isPergolaSupported(it, H) ? buildPergolaScene(it, opts, H) : buildScene(it, opts, H); }
+function canRender(it, H){ return isDeckSupported(it, H) || isPergolaSupported(it, H) || isOpeningSupported(it, H); }
 
 function placeCamera(cam, info, aspect, yawDeg, pitchDeg){
   const THREE = T();
@@ -753,7 +781,8 @@ function renderImage(it, H, o){
 let VW = null;
 function openViewer(it, H, onSave){
   if(!supported() || !canRender(it, H)) return false;
-  const isPg = isPergolaSupported(it, H);
+  const isDk = isDeckSupported(it, H);
+  const isPg = isPergolaSupported(it, H) || isDk;
   const THREE = T();
   closeViewer();
   const ov = document.createElement('div'); ov.id = 'mzR3dOverlay';
@@ -772,9 +801,16 @@ function openViewer(it, H, onSave){
     </div>
     <div id="mzR3dStage" style="flex:1;position:relative;min-height:0;"></div>
     <div id="mzR3dBar" style="display:flex;flex-wrap:wrap;gap:6px 8px;padding:10px 14px;background:#1b1f24;color:#cfd8dc;font-size:13px;align-items:center;">
+      ${isDk ? `<span>لون الأرضية:</span>${Object.keys(window.MzDeck.COLORS).map(k=> chip('dcolor', k, window.MzDeck.COLORS[k].ar, (it.deckColor || 'walnut') === k, sw(window.MzDeck.COLORS[k].hex))).join('')}
+        <span style="margin-inline-start:10px">الاتجاه:</span>${Object.keys(window.MzDeck.DIRS).map(k=> chip('ddir', k, window.MzDeck.DIRS[k], (it.deckDir || 'auto') === k)).join('')}
+        <span style="margin-inline-start:10px">الوصلات:</span>${Object.keys(window.MzDeck.PATTERNS).map(k=> chip('dpat', k, window.MzDeck.PATTERNS[k], (it.deckPattern || 'stagger') === k)).join('')}
+        <span style="flex-basis:100%;height:0"></span>
+        <button id="mzR3dDeckX" style="font:inherit;font-size:14px;padding:7px 12px;border-radius:8px;border:0;background:#8d6e63;color:#fff;cursor:pointer;">🧩 تفكيك وتجميع</button>
+        <button id="mzR3dDeckSec" style="font:inherit;font-size:14px;padding:7px 12px;border-radius:8px;border:1px solid #556;background:transparent;color:#fff;cursor:pointer;">🔍 مقطع اللوح</button>
+        <button id="mzR3dDeckBom" style="font:inherit;font-size:14px;padding:7px 12px;border-radius:8px;border:1px solid #556;background:transparent;color:#fff;cursor:pointer;">📋 قائمة القطع</button>` : `
       <span>لون الألمنيوم:</span>${Object.keys(COLORS).map(k=> chip('color', k, COLORS[k].ar, opts.color === k, sw(COLORS[k].hex))).join('')}
       ${isPg ? `<span style="margin-inline-start:10px">السقف:</span>${Object.keys(PG_ROOFS).map(k=> chip('roof', k, PG_ROOFS[k], (it.pgRoof || 'slats') === k)).join('')}` : ''}
-      <span style="margin-inline-start:10px">الزجاج:</span>${Object.keys(GLASS).map(k=> chip('glass', k, GLASS[k].ar, opts.glass === k)).join('')}
+      <span style="margin-inline-start:10px">الزجاج:</span>${Object.keys(GLASS).map(k=> chip('glass', k, GLASS[k].ar, opts.glass === k)).join('')}`}
       <span style="margin-inline-start:10px">الخلفية:</span>${chip('bg', 'facade', 'واجهة', opts.bg === 'facade')}${chip('bg', 'studio', 'استوديو', opts.bg === 'studio')}
       ${slim ? `<span style="flex-basis:100%;height:0"></span><span>طريقة الفتح:</span>${chip('omode', 'left', slim.kind === 'tele' ? '⟵ الدرف ورا بعض لليسار' : '⟵ طي لليسار', slim.mode === 'left')}${chip('omode', 'right', slim.kind === 'tele' ? 'الدرف ورا بعض لليمين ⟶' : 'طي لليمين ⟶', slim.mode === 'right')}${chip('omode', 'center', '⟷ فتح من النص', slim.mode === 'center')}
         <label style="display:flex;align-items:center;gap:6px;margin-inline-start:10px">🚪 فتح <input id="mzR3dOpen" type="range" min="0" max="100" value="0" style="width:160px"></label>` : ''}
@@ -809,26 +845,38 @@ function openViewer(it, H, onSave){
     controls.addEventListener('change', ()=>{ dirty = true; });
   }
   rebuild(false);
-  function loop(){ raf = requestAnimationFrame(loop); if(controls && controls.update()) dirty = true; if(dirty && info){ r.render(info.scene, cam); dirty = false; } }
+  let lastT = performance.now();
+  function loop(){ raf = requestAnimationFrame(loop); const now = performance.now(), dt = Math.min(0.1, (now - lastT) / 1000); lastT = now; if(info && info.deck && info.deck.tick(dt)) dirty = true; if(controls && controls.update()) dirty = true; if(dirty && info){ r.render(info.scene, cam); dirty = false; } }
   loop();
   const onResize = ()=> size();
   window.addEventListener('resize', onResize);
   ov.querySelector('#mzR3dBar').addEventListener('click', (e)=>{
     const b = e.target.closest('button[data-k]'); if(!b) return;
-    if(b.dataset.k === 'roof'){ it.pgRoof = b.dataset.v; } else if(b.dataset.k === 'omode'){ it.r3dOpenMode = b.dataset.v; if(!(+it.__r3dOpen > 0)){ it.__r3dOpen = 0.7; const rg = ov.querySelector('#mzR3dOpen'); if(rg) rg.value = 70; } } else opts[b.dataset.k] = b.dataset.v;
+    if(b.dataset.k === 'dcolor'){ it.deckColor = b.dataset.v; } else if(b.dataset.k === 'ddir'){ it.deckDir = b.dataset.v; } else if(b.dataset.k === 'dpat'){ it.deckPattern = b.dataset.v; } else if(b.dataset.k === 'roof'){ it.pgRoof = b.dataset.v; } else if(b.dataset.k === 'omode'){ it.r3dOpenMode = b.dataset.v; if(!(+it.__r3dOpen > 0)){ it.__r3dOpen = 0.7; const rg = ov.querySelector('#mzR3dOpen'); if(rg) rg.value = 70; } } else opts[b.dataset.k] = b.dataset.v;
     ov.querySelectorAll(`button[data-k="${b.dataset.k}"]`).forEach(x=>{ const on = x.dataset.v === b.dataset.v; x.style.background = on ? '#00B8D4' : 'rgba(255,255,255,0.06)'; x.style.borderColor = on ? '#00B8D4' : '#556'; });
     it.r3dColor = opts.color; it.r3dGlass = opts.glass; it.r3dBg = opts.bg;
     try{ if(onSave) onSave(it); }catch(err){}
     rebuild(true);
   });
   { const rg = ov.querySelector('#mzR3dOpen'); if(rg) rg.addEventListener('input', ()=>{ it.__r3dOpen = (+rg.value || 0) / 100; rebuild(true); }); }
+  if(isDk){
+    const xb = ov.querySelector('#mzR3dDeckX');
+    xb.addEventListener('click', ()=>{ if(!info || !info.deck) return; const m = info.deck.toggle(); xb.textContent = m === 'explode' ? '🧩 جمّع (قطعة قطعة)' : '🧩 تفكيك وتجميع'; });
+    const panel = (kind)=>{ let p = ov.querySelector('#mzR3dDeckPanel'); if(p) p.remove(); p = document.createElement('div'); p.id = 'mzR3dDeckPanel';
+      p.style.cssText = 'position:absolute;top:10px;left:10px;z-index:5;max-width:min(540px,92vw);max-height:70%;overflow:auto;background:#fff;color:#222;border-radius:10px;padding:12px 14px;box-shadow:0 6px 24px rgba(0,0,0,.4);direction:rtl;';
+      p.innerHTML = '<button type="button" style="float:left;border:0;background:#eee;border-radius:6px;padding:2px 8px;cursor:pointer">✕</button>' + window.MzDeck.infoHtml(info.deckLay, kind);
+      p.querySelector('button').onclick = ()=> p.remove(); stage.appendChild(p);
+      if(kind === 'section' && info.deck && !info.deck.exploded()){ info.deck.toggle(); xb.textContent = '🧩 جمّع (قطعة قطعة)'; } };
+    ov.querySelector('#mzR3dDeckSec').addEventListener('click', ()=> panel('section'));
+    ov.querySelector('#mzR3dDeckBom').addEventListener('click', ()=> panel('bom'));
+  }
   ov.querySelector('#mzR3dShot').addEventListener('click', ()=>{
     r.render(info.scene, cam);
     const a = document.createElement('a'); a.href = r.domElement.toDataURL('image/png');
     a.download = (String(it.label || 'design').replace(/[\\/:*?"<>|]+/g, '_')) + ' - 3D.png'; document.body.appendChild(a); a.click(); a.remove();
   });
   ov.querySelector('#mzR3dClose').addEventListener('click', closeViewer);
-  VW = { ov, stop(){ try{ delete it.__r3dOpen; }catch(e){} cancelAnimationFrame(raf); window.removeEventListener('resize', onResize); if(controls) controls.dispose(); if(info) disposeScene(info.scene); } };
+  VW = { ov, info: ()=> info, cam: ()=> ({ cam, controls, render(){ dirty = true; } }), stop(){ try{ delete it.__r3dOpen; }catch(e){} cancelAnimationFrame(raf); window.removeEventListener('resize', onResize); if(controls) controls.dispose(); if(info) disposeScene(info.scene); } };
   return true;
 }
 function closeViewer(){
@@ -838,5 +886,5 @@ function closeViewer(){
   VW = null;
 }
 
-window.MzReal3D = { _slimSystemOf: slimSystemOf, _state: ()=> getState(), supported, canRender, isPergolaSupported, PG_ROOFS, isOpeningSupported, renderImage, openViewer, closeViewer, COLORS, GLASS, _buildOpening: buildOpening };
+window.MzReal3D = { _slimSystemOf: slimSystemOf, _state: ()=> getState(), supported, canRender, isPergolaSupported, isDeckSupported, _viewerInfo: ()=> VW && VW.info ? VW.info() : null, _viewerCam: ()=> VW && VW.cam ? VW.cam() : null, PG_ROOFS, isOpeningSupported, renderImage, openViewer, closeViewer, COLORS, GLASS, _buildOpening: buildOpening };
 })();
