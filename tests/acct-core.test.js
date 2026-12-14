@@ -247,5 +247,31 @@ for (const bid of ['uae','syria']) {
   eq(C.integrity(B), [], 'vat fuzz integrity');
 }
 
+/* ========== 🆕 2026-12-14 علامة «خارج الشراكة» (partnersOut) ========== */
+{
+  const P = C.newBook('syria');
+  P.settings.partners = [{ id: 'hamdi', name: 'حمدي', share: 60 }, { id: 'ab', name: 'عبد الرحمن', share: 40 }];
+  P.parties.c = { id: 'c', kind: 'customer', name: 'زبون' };
+  eq(add(P, { type: 'invoice', date: '2026-11-10', partyId: 'c', project: 'PX', currency: 'USD', lines: [{ desc: 'x', qty: 1, price: 1000, acct: '4000' }] }), [], 'po invoice');
+  eq(add(P, { type: 'expense', date: '2026-11-11', acct: '1000', currency: 'USD', project: 'PX', lines: [{ desc: 'y', acct: '5010', amount: 200 }] }), [], 'po proj exp');
+  eq(add(P, { type: 'expense', date: '2026-11-12', acct: '1000', currency: 'USD', lines: [{ desc: 'z', acct: '6900', amount: 50 }] }), [], 'po general exp');
+  const r0 = C.partnersReport(P, {});
+  eq([r0.projectsProfit, r0.general, r0.netProfit, r0.outside, r0.generalAll], [800, 50, 750, 0, 50], 'po baseline unchanged shape');
+  eq(add(P, { id: 'out1', type: 'expense', date: '2026-11-30', acct: '1000', currency: 'USD', partnersOut: true, lines: [{ desc: 'إيجار سيارة', acct: '6300', amount: 950 }] }), [], 'po marked general');
+  const r1 = C.partnersReport(P, {});
+  eq([r1.netProfit, r1.general, r1.generalAll, r1.outside, r1.outsideGeneral, r1.bookNetProfit], [750, 50, 1000, 950, 950, -200], 'po marked general: split same, book -950');
+  eq(r1.partners.map((p) => p.profitShare), r0.partners.map((p) => p.profitShare), 'po shares same');
+  eq(add(P, { id: 'out2', type: 'expense', date: '2026-11-30', acct: '1000', currency: 'USD', project: 'PX', partnersOut: true, lines: [{ desc: 'w', acct: '5010', amount: 100 }] }), [], 'po marked project');
+  const r2 = C.partnersReport(P, {}); const px = r2.projects.find((r) => r.project === 'PX');
+  eq([r2.netProfit, r2.projectsProfit, px.profit, px.outside, r2.outsideProjects, r2.outside], [750, 800, 700, 100, 100, 1050], 'po marked project not in split');
+  P.settings.partnersExclude = ['PX'];
+  const r3 = C.partnersReport(P, {}); eq([r3.projectsProfit, r3.netProfit, r3.outsideProjects], [0, -50, 0], 'po marked on excluded project ignored');
+  P.settings.partnersExclude = [];
+  P.docs.out1.partnersOut = 'true'; eq(C.partnersReport(P, {}).netProfit, -200, 'po only boolean true counts');
+  P.docs.out1.partnersOut = true; P.docs.out1.void = true; eq(C.partnersReport(P, {}).outside, 100, 'po void doc ignored');
+  eq(C.partnersReport(P, { to: '2026-11-29' }).outside, 0, 'po period filter');
+  sane(P, 'partnersOut');
+}
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

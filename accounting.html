@@ -82,7 +82,7 @@
   // ===== فحص تلقائي لآخر نسخة منشورة (يحل مشكلة "المتصفح عم يعرض نسخة قديمة مخزنة") =====
   // 🔔 لازم تتحدث CURRENT_VERSION هون كل مرة يصير فيها تعديل جديد على هاد الملف، بنفس الوقت يلي
   // بينحدث فيه رقم النسخة تبع "procurement" جوا ملف version.json (لازم يترفع مع كل تحديث كمان).
-  var CURRENT_VERSION = '2026-12-14.1';
+  var CURRENT_VERSION = '2026-12-14.2';
   window.__mzVersion = CURRENT_VERSION;
   var TOOL_KEY = 'accounting';
   var VERSION_URL = 'version.json';
@@ -476,7 +476,7 @@
 </script>
 <!-- ===== MERZONA ACCESS GATE - END ===== -->
 <title>المحاسبة - ميرزونا</title>
-<script src="acct-core.js?v=2026-11-08.4"></script>
+<script src="acct-core.js?v=2026-12-14.2"></script>
 <style>
   :root{
     --bg:#f4f6f9; --panel:#fff; --line:#d9dee7; --text:#0f172a; --muted:#5b6475;
@@ -987,16 +987,18 @@ function partnersData(B, from, to){
   var rows = Object.create(null), nonProjIncome = Object.create(null);
   C.ledger(B, { from: from || undefined, to: to || undefined }).forEach(function(p){
     var a = A[p.acct]; if(!a || ['income','cogs','expense'].indexOf(a.type) === -1) return;
-    if(a.type === 'income'){ if(!p.project){ var ni = nonProjIncome[p.acct] || (nonProjIncome[p.acct] = { code: a.code, name: a.name, amount: 0 }); ni.amount = C.r2(ni.amount + p.cr - p.dr); } return; }
-    var r = rows[p.acct] || (rows[p.acct] = { code: a.code, name: a.name, type: a.type, proj: 0, excl: 0, general: 0, total: 0 });
+    var outD = C.isPartnersOut ? C.isPartnersOut(B.docs[p.docId]) : false; // 🆕 2026-12-14 حركة «خارج الشراكة»
+    if(a.type === 'income'){ if(!p.project && !outD){ var ni = nonProjIncome[p.acct] || (nonProjIncome[p.acct] = { code: a.code, name: a.name, amount: 0 }); ni.amount = C.r2(ni.amount + p.cr - p.dr); } return; }
+    var r = rows[p.acct] || (rows[p.acct] = { code: a.code, name: a.name, type: a.type, proj: 0, excl: 0, out: 0, general: 0, total: 0 });
     var amt = C.r2(p.dr - p.cr);
-    if(!p.project) r.general = C.r2(r.general + amt); else if(excl.indexOf(p.project) !== -1) r.excl = C.r2(r.excl + amt); else r.proj = C.r2(r.proj + amt);
+    if(outD && (!p.project || excl.indexOf(p.project) === -1)) r.out = C.r2(r.out + amt);
+    else if(!p.project) r.general = C.r2(r.general + amt); else if(excl.indexOf(p.project) !== -1) r.excl = C.r2(r.excl + amt); else r.proj = C.r2(r.proj + amt);
     r.total = C.r2(r.total + amt);
   });
-  var exp = Object.keys(rows).map(function(k){ return rows[k]; }).filter(function(r){ return r.total || r.proj || r.excl || r.general; }).sort(function(a, b){ return b.total - a.total; });
+  var exp = Object.keys(rows).map(function(k){ return rows[k]; }).filter(function(r){ return r.total || r.proj || r.excl || r.out || r.general; }).sort(function(a, b){ return b.total - a.total; });
   var inc = Object.keys(nonProjIncome).map(function(k){ return nonProjIncome[k]; }).filter(function(r){ return r.amount; });
   var sum = function(arr, k){ return C.r2(arr.reduce(function(s, r){ return s + r[k]; }, 0)); };
-  var T = { proj: sum(exp, 'proj'), excl: sum(exp, 'excl'), general: sum(exp, 'general'), total: sum(exp, 'total'), otherIncome: sum(inc, 'amount') };
+  var T = { proj: sum(exp, 'proj'), excl: sum(exp, 'excl'), out: sum(exp, 'out'), general: sum(exp, 'general'), total: sum(exp, 'total'), otherIncome: sum(inc, 'amount') };
   var pl = C.profitLoss(B, { from: from || undefined, to: to || undefined });
   // فحص المطابقة (بالقرش): المصاريف = تكاليف + مصاريف الأرباح والخسائر، والعامة الصافية = نفس رقم التقسيم، والحصص = صافي الربح
   var checks = [];
@@ -1007,6 +1009,13 @@ function partnersData(B, from, to){
   if(PR.sharesOk && Math.abs(C.r2(shares - PR.netProfit)) > 0.011) checks.push('مجموع حصص الشركاء ما طابق صافي الربح');
   if(!PR.sharesOk) checks.push('مجموع نسب الشركاء مش 100%');
   return { PR: PR, pl: pl, exp: exp, inc: inc, T: T, checks: checks };
+}
+// شرح الفرق بين ربح الدفتر وربح التقسيم: مشاريع مستثناة + حركات «خارج الشراكة»
+function partnersDiffText(PR){
+  var exProfit = C.r2(PR.projects.reduce(function(s, r){ return s + (r.excluded ? r.profit : 0); }, 0)), parts = [];
+  if(exProfit) parts.push('ربح مشاريع مستثناة من التقسيم (مسكّرة قبل الشراكة) ' + money(exProfit));
+  if(PR.outside) parts.push('ناقص مصاريف «خارج الشراكة» ' + money(PR.outside) + ' (عالشركة بس ما بتدخل بالتقسيم)');
+  return parts.join('، ') || 'فرق';
 }
 function vPartners(){
   var B = S.book, cur = base();
@@ -1035,19 +1044,20 @@ function vPartners(){
     '<tr><td>ناقص: مصاريف عامة صافية</td><td class="n">' + money(-PR.general) + '</td><td class="n"></td></tr>' +
     '<tr class="tot"><td><b>صافي الربح للتقسيم</b></td><td class="n">' + money(PR.netProfit, cur) + '</td><td class="n">100%</td></tr>' +
     PR.partners.map(function(p){ return '<tr><td>حصة ' + esc(p.name) + '</td><td class="n ok">' + money(p.profitShare) + '</td><td class="n">' + p.sharePct + '%</td></tr>'; }).join('') + '</table>' +
-    (C.r2(PR.bookNetProfit - PR.netProfit) ? '<p class="muted">صافي ربح الدفتر كامل ' + money(PR.bookNetProfit, cur) + '؛ الفرق ' + money(C.r2(PR.bookNetProfit - PR.netProfit), cur) + ' = ربح مشاريع مستثناة من التقسيم (مسكّرة قبل الشراكة).</p>' : '');
+    (C.r2(PR.bookNetProfit - PR.netProfit) ? '<p class="muted">صافي ربح الدفتر كامل ' + money(PR.bookNetProfit, cur) + '؛ الفرق ' + money(C.r2(PR.bookNetProfit - PR.netProfit), cur) + ' = ' + partnersDiffText(PR) + '.</p>' : '');
   // وضع كل شريك
   html += '<h3 style="margin:16px 0 6px">👥 وضع كل شريك</h3><table><tr><th>الشريك</th><th class="n">النسبة</th><th class="n">نصيبو من الربح</th><th class="n">جاري الشريك<br><small>(موجب = الشركة مدينة إلو)</small></th><th class="n">المسحوبات</th><th class="n">العهدة معو</th><th class="n">عهدة بلا فواتير</th><th class="n">صافي وضعو</th></tr>' +
     PR.partners.map(function(p){ return '<tr><td><b>' + esc(p.name) + '</b></td><td class="n">' + p.sharePct + '%</td><td class="n ok">' + money(p.profitShare) + '</td><td class="n">' + money(p.current) + '</td><td class="n">' + money(p.drawings) + '</td><td class="n">' + money(p.custody) + '</td><td class="n ' + (p.unsupportedTotal ? 'dng' : '') + '">' + money(p.unsupportedTotal) + '</td><td class="n"><b>' + money(p.position, cur) + '</b></td></tr>'; }).join('') + '</table>' +
     '<p class="muted">صافي وضع الشريك = جاري الشريك + نصيبو من الربح − المسحوبات (لغاية ' + esc(f.to || today()) + '). العهدة = مصاري الشركة يلي معو لسا ما صرفها.</p>';
   // المصاريف
-  html += '<h3 style="margin:16px 0 6px">🧾 المصاريف والتكاليف حسب الحساب</h3><table><tr><th>الحساب</th><th class="n">على المشاريع المشمولة</th><th class="n">مشاريع مستثناة</th><th class="n">عامة (على الشراكة)</th><th class="n">المجموع</th><th class="n">من المصاريف</th></tr>' +
-    (D.exp.length ? D.exp.map(function(r){ return '<tr class="click" data-gl="' + esc(r.code) + '"><td>' + esc(r.code + ' ' + r.name) + '</td><td class="n">' + money(r.proj) + '</td><td class="n">' + money(r.excl) + '</td><td class="n">' + money(r.general) + '</td><td class="n"><b>' + money(r.total) + '</b></td><td class="n">' + pct(r.total, T.total) + '</td></tr>'; }).join('') : '<tr><td colspan="6" class="muted">ما في مصاريف بهالفترة</td></tr>') +
-    '<tr class="tot"><td>المجموع</td><td class="n">' + money(T.proj) + '</td><td class="n">' + money(T.excl) + '</td><td class="n">' + money(T.general) + '</td><td class="n">' + money(T.total, cur) + '</td><td class="n">' + (T.total ? '100%' : '') + '</td></tr></table>' +
+  html += '<h3 style="margin:16px 0 6px">🧾 المصاريف والتكاليف حسب الحساب</h3><table><tr><th>الحساب</th><th class="n">على المشاريع المشمولة</th><th class="n">مشاريع مستثناة</th>' + (T.out ? '<th class="n">خارج الشراكة</th>' : '') + '<th class="n">عامة (على الشراكة)</th><th class="n">المجموع</th><th class="n">من المصاريف</th></tr>' +
+    (D.exp.length ? D.exp.map(function(r){ return '<tr class="click" data-gl="' + esc(r.code) + '"><td>' + esc(r.code + ' ' + r.name) + '</td><td class="n">' + money(r.proj) + '</td><td class="n">' + money(r.excl) + '</td>' + (T.out ? '<td class="n">' + money(r.out) + '</td>' : '') + '<td class="n">' + money(r.general) + '</td><td class="n"><b>' + money(r.total) + '</b></td><td class="n">' + pct(r.total, T.total) + '</td></tr>'; }).join('') : '<tr><td colspan="' + (T.out ? 7 : 6) + '" class="muted">ما في مصاريف بهالفترة</td></tr>') +
+    '<tr class="tot"><td>المجموع</td><td class="n">' + money(T.proj) + '</td><td class="n">' + money(T.excl) + '</td>' + (T.out ? '<td class="n">' + money(T.out) + '</td>' : '') + '<td class="n">' + money(T.general) + '</td><td class="n">' + money(T.total, cur) + '</td><td class="n">' + (T.total ? '100%' : '') + '</td></tr></table>' +
+    (T.out ? '<p class="muted">«خارج الشراكة» = مصاريف عالشركة معلّمة إنها ما بتدخل بتقسيم أرباح الشركاء (متل مصاريف قبل بداية الشراكة).</p>' : '') +
     (D.inc.length ? '<p class="muted">إيرادات مش على مشروع (بتنزّل المصاريف العامة): ' + D.inc.map(function(r){ return esc(r.code + ' ' + r.name) + ' ' + money(r.amount); }).join(' · ') + ' — المصاريف العامة الصافية = ' + money(T.general) + ' − ' + money(T.otherIncome) + ' = ' + money(PR.general, cur) + '</p>' : '');
   // المشاريع
   html += '<h3 style="margin:16px 0 6px">🏗️ المشاريع</h3><table><tr><th>المشروع</th><th class="n">الإيرادات</th><th class="n">التكاليف والمصاريف</th><th class="n">الربح</th><th class="n">الهامش</th><th class="n">من ربح المشاريع</th><th>بالتقسيم؟</th></tr>' +
-    (PR.projects.length ? PR.projects.map(function(r){ var cost = C.r2(r.cogs + r.expense); return '<tr' + (r.excluded ? ' style="opacity:.55"' : '') + '><td>' + esc(r.project) + '</td><td class="n">' + money(r.income) + '</td><td class="n">' + money(cost) + '</td><td class="n ' + (r.profit < 0 ? 'dng' : 'ok') + '">' + money(r.profit) + '</td><td class="n">' + (r.income ? r.margin + '%' : '—') + '</td><td class="n">' + (r.excluded ? '' : pct(r.profit, PR.projectsProfit)) + '</td><td>' + (r.excluded ? 'مستثنى' : 'مشمول') + '</td></tr>'; }).join('') : '<tr><td colspan="7" class="muted">ما في حركات محمّلة على مشاريع</td></tr>') +
+    (PR.projects.length ? PR.projects.map(function(r){ var cost = C.r2(r.cogs + r.expense); return '<tr' + (r.excluded ? ' style="opacity:.55"' : '') + '><td>' + esc(r.project) + '</td><td class="n">' + money(r.income) + '</td><td class="n">' + money(cost) + '</td><td class="n ' + (r.profit < 0 ? 'dng' : 'ok') + '">' + money(r.profit) + '</td><td class="n">' + (r.income ? r.margin + '%' : '—') + '</td><td class="n">' + (r.excluded ? '' : pct(C.r2(r.profit + (r.outside || 0)), PR.projectsProfit)) + '</td><td>' + (r.excluded ? 'مستثنى' : 'مشمول' + (r.outside ? ' (بدون ' + money(r.outside) + ' خارج الشراكة)' : '')) + '</td></tr>'; }).join('') : '<tr><td colspan="7" class="muted">ما في حركات محمّلة على مشاريع</td></tr>') +
     '</table><p class="muted">«من ربح المشاريع» = ربح المشروع ÷ ربح المشاريع المشمولة (مشروع خسران بيطلع بالسالب). تعديل المشمول/المستثنى من 📊 التقارير ← الشركاء والأرباح.</p>';
   out.innerHTML = html;
   out.querySelectorAll('[data-gl]').forEach(function(tr){ tr.onclick = function(){ S.tab = 'journal'; S.filters.glAcct = tr.dataset.gl; S.filters.glFrom = f.from || ''; S.filters.glTo = f.to || ''; render(); }; });
@@ -1118,7 +1128,7 @@ function vReports(){
   } else if(f.r === 'partners'){
     // 🤝 2026-12-10 (حمدي): ربح المشاريع - المصاريف العامة = صافي الربح ← 60% حمدي / 40% عبد الرحمن
     var PR = C.partnersReport(B, { from: f.from || undefined, to: f.to || undefined });
-    html = (isAdmin() ? '<div style="margin-bottom:8px"><button class="sm pri" id="rpAudit">🔍 خلّي المساعد يراجع حركات الشركاء والموظفين</button> <span class="muted" style="font-size:12px">التصحيحات بتوصلك عالواتس اب وبـ 📥 المراجعة - ما بيتغيّر شي إلا بموافقتك</span></div>' : '') + '<table>' + line('ربح المشاريع (المشمولة)', PR.projectsProfit) + line('ناقص: مصاريف عامة (مش على مشروع)', -PR.general) + line('<b>صافي الربح للتقسيم</b>', PR.netProfit, 'tot') + '</table>' +
+    html = (isAdmin() ? '<div style="margin-bottom:8px"><button class="sm pri" id="rpAudit">🔍 خلّي المساعد يراجع حركات الشركاء والموظفين</button> <span class="muted" style="font-size:12px">التصحيحات بتوصلك عالواتس اب وبـ 📥 المراجعة - ما بيتغيّر شي إلا بموافقتك</span></div>' : '') + '<table>' + line('ربح المشاريع (المشمولة)', PR.projectsProfit) + line('ناقص: مصاريف عامة (مش على مشروع)', -PR.general) + line('<b>صافي الربح للتقسيم</b>', PR.netProfit, 'tot') + '</table>' + (PR.outside ? '<p class="muted">' + partnersDiffText(PR) + '.</p>' : '') +
       '<h3 style="margin:14px 0 6px">الشركاء</h3><table><tr><th>الشريك</th><th class="n">الحصة</th><th class="n">نصيبو من الربح</th><th class="n">جاري الشريك<br><small>(موجب = الشركة مدينة إلو)</small></th><th class="n">المسحوبات</th><th class="n">العهدة معو</th><th class="n">عهدة بلا فواتير</th><th class="n">صافي وضعو</th></tr>' +
       PR.partners.map(function(p){ return '<tr><td><b>' + esc(p.name) + '</b></td><td class="n">' + p.sharePct + '%</td><td class="n ok">' + money(p.profitShare) + '</td><td class="n">' + money(p.current) + '</td><td class="n">' + money(p.drawings) + '</td><td class="n">' + money(p.custody) + '</td><td class="n ' + (p.unsupportedTotal ? 'dng' : '') + '">' + money(p.unsupportedTotal) + (p.unsupportedTotal && isAdmin() ? ' <button class="sm" data-settle="' + esc(p.id) + '">تسوية ← مسحوبات</button>' : '') + '</td><td class="n"><b>' + money(p.position) + '</b></td></tr>'; }).join('') + '</table>' +
       '<p class="muted">صافي وضع الشريك = جاري الشريك + نصيبو من الربح − المسحوبات. العهدة = مصاري الشركة يلي معو لسا ما صرفها. «عهدة بلا فواتير» بتنحسب مسحوبات بالتسوية.</p>' +
@@ -1263,6 +1273,7 @@ function viewDoc(id){
   if(d.applies && d.applies.length) lines += '<h3 style="margin:10px 0 6px;">مطبّق على</h3><table><tr><th>المستند</th><th class="n">المبلغ</th></tr>' + d.applies.map(function(a){ var x = B.docs[a.docId] || {}; return '<tr class="click" data-doc="' + esc(a.docId) + '"><td>' + esc(x.no || a.docId) + '</td><td class="n">' + money(a.amount, cur) + '</td></tr>'; }).join('') + '</table>';
   var deps = C.dependents(B, d.id);
   if(deps.length) lines += '<h3 style="margin:10px 0 6px;">دفعات/إشعارات مطبّقة عليه</h3><table>' + deps.map(function(x){ var a = (x.applies || []).find(function(y){ return y.docId === d.id; }); return '<tr class="click" data-doc="' + esc(x.id) + '"><td>' + esc(x.no) + '</td><td>' + esc(x.date) + '</td><td class="n">' + money(a ? a.amount : 0, cur) + '</td></tr>'; }).join('') + '</table>';
+  if(d.partnersOut === true) lines += '<p style="font-size:13px">🚫🤝 <b>خارج الشراكة</b> - عالشركة بس ما بيدخل بتقسيم أرباح الشركاء</p>';
   if(d.memo || d.notes) lines += '<p class="muted">' + esc(d.memo || '') + ' ' + esc(d.notes || '') + '</p>';
   // 📎 2026-12-10: مرفقات الحركة (فاتورة/إيصال) + تنبيه العهدة بلا فاتورة
   if((d.files || []).length) lines += '<div style="margin-top:8px">' + d.files.map(function(f){ return '<button class="sm" data-docf="' + esc(d.id) + ':' + f.n + '">📎 ' + esc(f.name) + '</button> '; }).join('') + '</div>';
@@ -1351,6 +1362,8 @@ function openDoc(d){
   if(['expense','bill','vpayment','deposit','receipt','invoice'].indexOf(t) !== -1) h += '<label>📎 صورة الفاتورة / الإيصال' + ((d.files || []).length ? ' <span class="muted">(في ' + d.files.length + ')</span>' : '') + '<input type="file" id="fFiles" accept="image/*,application/pdf" multiple></label>';
   if(t === 'receipt' || t === 'vpayment' || t === 'transfer') h += '<label>المبلغ *<input id="fAm" class="num" value="' + esc(d.amount == null ? '' : d.amount) + '"></label>';
   h += '<label>رقم مرجعي (شيك/حوالة/فاتورة المورد)<input id="fRef" value="' + esc(d.ref || '') + '"></label>';
+  // 🆕 2026-12-14 (حمدي: إيجار سيارة قبل الشراكة «سجلها مصاريف على الشركة» بس ما تأثر على الشراكة): للمدير بس، بدفتر فيه شركاء
+  if(isAdmin() && C.partners(B).length && t !== 'transfer') h += '<label style="display:flex;gap:6px;align-items:center;"><input type="checkbox" id="fOut"' + (d.partnersOut === true ? ' checked' : '') + '> 🚫🤝 خارج الشراكة (عالشركة بس ما بيدخل بتقسيم أرباح الشركاء)</label>';
   h += '</div>';
   if(lineDocs.indexOf(t) !== -1){
     h += '<div class="tw" style="margin-top:12px;"><table class="lines"><thead><tr><th style="min-width:170px">البيان</th><th style="min-width:190px">الحساب</th>' + (qtyDocs.indexOf(t) !== -1 ? '<th style="width:80px" class="n">الكمية</th><th style="width:110px" class="n">السعر</th>' : '<th style="width:120px" class="n">المبلغ</th>') + (hasVat ? '<th style="width:60px">ضريبة</th>' : '') + '<th class="n" style="width:110px">الإجمالي</th><th></th></tr></thead><tbody id="fL"></tbody></table></div><div class="row" style="margin-top:6px;"><button class="sm" id="fAddL" type="button">+ سطر</button>' + (t === 'invoice' ? '<button class="sm" id="fFromC" type="button">⤵ من دفعة عقد</button>' : '') + '<span class="grow"></span><div id="fTot" class="n"></div></div>';
@@ -1496,6 +1509,7 @@ function openDoc(d){
     if(q('#fA')) o.acct = q('#fA').value;
     if(q('#fFrom')){ o.from = q('#fFrom').value; o.to = q('#fTo').value; }
     if(q('#fPay')) o.payee = q('#fPay').value;
+    if(q('#fOut')) o.partnersOut = q('#fOut').checked; else if(d.partnersOut === true) o.partnersOut = true;
     if(q('#fC')){ o.currency = q('#fC').value; if(o.currency !== base()) o.fx = (d.fx && o.currency === curShown && q('#fX').value === fxShown) ? d.fx : fxFromNatural(q('#fX').value, o.currency); }
     else o.currency = base();
     if(q('#fPr')) o.project = q('#fPr').value.trim();
