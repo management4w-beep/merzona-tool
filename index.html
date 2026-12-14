@@ -166,7 +166,7 @@
   // ===== فحص تلقائي لآخر نسخة منشورة (يحل مشكلة "المتصفح عم يعرض نسخة قديمة مخزنة") =====
   // 🔔 لازم تتحدث CURRENT_VERSION هون كل مرة يصير فيها تعديل جديد على هاد الملف، بنفس الوقت يلي
   // بينحدث فيه رقم النسخة تبع "index" جوا ملف version.json (لازم يترفع مع كل تحديث كمان).
-  var CURRENT_VERSION = '2026-11-26.1';
+  var CURRENT_VERSION = '2026-12-14.1';
   window.__mzVersion = CURRENT_VERSION;
   // 🆕 2026-09-25: باغ خطير لقيناه بطلب حمدي "لما بفتح تصميم من الداشبورد بيفتحلي عرض السعر، ولا تغيير
   // بيضبط الموضوع" - السبب الحقيقي: فحص "آخر نسخة منشورة" تحت (checkForUpdate) بيصير أحيانًا (خصوصًا
@@ -299,6 +299,12 @@
   }
 
   function proceedIfPermitted(permissions){
+    // 🔒 2026-12-14: حساب «سوريا بس» (صلاحية branchUae مسكّرة) - العروض بتنعمل على فرع سوريا بس
+    try{
+      if(permissions && permissions.branchUae === false){ localStorage.setItem('merzona-syria-only', '1'); window.__mzSyriaOnly = true; }
+      else if(permissions){ localStorage.removeItem('merzona-syria-only'); window.__mzSyriaOnly = false; }
+      if(window.mzApplySyriaOnlyBranch) window.mzApplySyriaOnlyBranch();
+    }catch(e){}
     if(permissions && permissions[TOOL_PERMISSION_KEY]){
       reveal();
     } else {
@@ -403,6 +409,7 @@
     apiUsers('/users/status?deviceToken=' + encodeURIComponent(deviceToken)).then(function(r){
       if(r && r.isOwnerDevice){
         // جهاز المالك المعتمد أصلاً (دخل قبل هيك عن طريق #owner=) - فوري وبدون أي حساب.
+        try{ localStorage.removeItem('merzona-syria-only'); window.__mzSyriaOnly = false; if(window.mzApplySyriaOnlyBranch) window.mzApplySyriaOnlyBranch(); }catch(e){}
         reveal();
       } else if(r && r.hasAccount){
         var token = getSessionToken();
@@ -6100,6 +6107,28 @@ window.applyBranchSystemStatement = applyBranchSystemStatement;
 // سطره كليًا (بالتحرير والطباعة والـPDF سوا، لأنو style.display مش كلاس @media print) ومنصفّر قيمته
 // فعليًا (شوف recalcSummary) حتى ما يترتب أي ضريبة خفية على المجموع.
 // 🏢 قائمة الفروع حسب إعدادات الشركة (اسم الفرع، وإخفاء الفرع التاني إذا مش مفعّل)
+// 🔒 2026-12-14 (حمدي: عبد الرحمن ما لازم يشوف شي الو علاقة بالإمارات): حساب «سوريا بس» - منخفي فرع الإمارات
+// من القائمة ومنثبّت الفرع على سوريا. السيرفر أصلاً ما بيقبل منو يحفظ أو يبعت عرض إماراتي.
+function mzSyriaOnlyNow(){ try{ return window.__mzSyriaOnly === true || (window.__mzSyriaOnly !== false && localStorage.getItem('merzona-syria-only') === '1'); }catch(e){ return false; } }
+window.mzApplySyriaOnlyBranch = function(){
+  const sel = document.getElementById('m-branch'); if(!sel) return;
+  const uae = sel.querySelector('option[value="uae"]'); if(!uae) return;
+  const row = sel.closest('.meta-row');
+  if(mzSyriaOnlyNow()){
+    uae.hidden = true; uae.disabled = true; uae.dataset.mzSyriaOnly = '1';
+    if(row) row.style.display = 'none';
+    if(sel.value !== 'syria'){
+      sel.value = 'syria';
+      try{ __mzLastBranchValue = null; }catch(e){} // تثبيت إجباري - بلا سؤال تأكيد تبديل العملة
+      if(typeof onBranchChange === 'function') onBranchChange();
+    }
+  } else if(uae.dataset.mzSyriaOnly){
+    delete uae.dataset.mzSyriaOnly; uae.disabled = false; uae.hidden = false;
+    if(row) row.style.display = '';
+    mzApplyCompanyBranches();
+  }
+};
+document.addEventListener('DOMContentLoaded', function(){ try{ window.mzApplySyriaOnlyBranch(); }catch(e){} });
 function mzApplyCompanyBranches(){
   try{
     const sel = document.getElementById('m-branch'); if(!sel || !window.MzCompany || MzCompany.isDefault()) return;
@@ -6215,7 +6244,8 @@ function applyBranchDependentUI(branch){
 function applyBranchFromRef(){
   const refEl = document.getElementById('m-ref');
   const branchEl = document.getElementById('m-branch');
-  const branch = getBranchFromRef(refEl ? refEl.value : '');
+  let branch = getBranchFromRef(refEl ? refEl.value : '');
+  if(branch !== 'syria' && typeof mzSyriaOnlyNow === 'function' && mzSyriaOnlyNow()) branch = 'syria'; // 🔒 2026-12-14: «سوريا بس»
   if(branchEl && branchEl.value !== branch) branchEl.value = branch;
   applyBranchDependentUI(branch);
 }

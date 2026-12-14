@@ -82,7 +82,7 @@
   // ===== فحص تلقائي لآخر نسخة منشورة (يحل مشكلة "المتصفح عم يعرض نسخة قديمة مخزنة") =====
   // 🔔 لازم تتحدث CURRENT_VERSION هون كل مرة يصير فيها تعديل جديد على هاد الملف، بنفس الوقت يلي
   // بينحدث فيه رقم النسخة تبع "procurement" جوا ملف version.json (لازم يترفع مع كل تحديث كمان).
-  var CURRENT_VERSION = '2026-11-19.1';
+  var CURRENT_VERSION = '2026-12-14.1';
   window.__mzVersion = CURRENT_VERSION;
   var TOOL_KEY = 'accounting';
   var VERSION_URL = 'version.json';
@@ -575,8 +575,12 @@
 'use strict';
 var C = window.AcctCore;
 var SERVER = 'https://merzona-server-production.up.railway.app';
-var LS_BOOK = 'merzona-acct-book', LS_TAB = 'merzona-acct-tab';
+var LS_BOOK = 'merzona-acct-book', LS_TAB = 'merzona-acct-tab', LS_BOOKS = 'merzona-acct-books';
 var S = { bookId: lsGet(LS_BOOK) || 'uae', book: null, me: null, tab: lsGet(LS_TAB) || 'home', busy: false, filters: {} };
+// 🔒 2026-12-14: الدفاتر المسموحة لهالحساب (السيرفر بيبعتها بـme.books، ومنحفظها حتى ما يطلع اسم دفتر ممنوع ولا لحظة)
+function cachedBooks(){ try{ var b = JSON.parse(lsGet(LS_BOOKS) || 'null'); return Array.isArray(b) && b.length ? b.filter(function(x){ return C.BOOKS[x]; }) : null; }catch(e){ return null; } }
+function allowedBooks(){ return (S.me && Array.isArray(S.me.books) && S.me.books.length) ? S.me.books : cachedBooks(); }
+(function(){ var cb = cachedBooks(); if(cb && cb.length && cb.indexOf(S.bookId) === -1) S.bookId = cb[0]; })();
 var app = document.getElementById('app');
 
 function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
@@ -649,8 +653,10 @@ function api(method, path, body){
           function(e){ clearTimeout(tm); if(e && e.name === 'AbortError') return { __status: 0, error: 'timeout' }; throw e; });
 }
 function load(keepTab){
-  app.innerHTML = '<div class="state">⏳ جاري تحميل ' + esc(C.BOOKS[S.bookId].name) + '...</div>';
+  app.innerHTML = '<div class="state">⏳ جاري تحميل ' + esc(allowedBooks() ? C.BOOKS[S.bookId].name : 'الدفتر') + '...</div>';
   return api('GET', '/acct/' + S.bookId).then(function(r){
+    // 🔒 الدفتر ممنوع لهالحساب (فرع الإمارات مسكّر) ← منفتح دفتر سوريا لحالو
+    if(r.__status === 403 && r.error === 'no-branch-permission' && S.bookId !== 'syria'){ S.bookId = 'syria'; lsSet(LS_BOOK, S.bookId); lsSet(LS_BOOKS, '["syria"]'); S.filters = {}; return load(keepTab); }
     if(r.__status !== 200){
       var msg = r.error === 'login-required' ? 'لازم تسجّل دخول بحسابك أول (من الداشبورد).' :
                 r.error === 'no-accounting-permission' ? 'ما عندك صلاحية المحاسبة. الأدمن بيفتحها من صفحة المستخدمين.' :
@@ -659,6 +665,8 @@ function load(keepTab){
       return;
     }
     S.book = r.book; S.me = r.me;
+    if(S.me && !Array.isArray(S.me.books)) S.me.books = Object.keys(C.BOOKS);
+    lsSet(LS_BOOKS, JSON.stringify(S.me.books));
     setTimeout(rvPoll, 50);
     // فحص سلامة محلي كمان (نفس الكود يلي بالسيرفر)
     var probs = C.integrity(S.book);
@@ -687,21 +695,27 @@ var TABS = [
   ['home','🏠 الرئيسية'],['sales','🧾 المبيعات'],['purch','🛒 المشتريات والمصاريف'],['bank','🏦 البنوك والصناديق'],
   ['parties','👥 الزبائن والموردين'],['journal','📒 القيود والأستاذ'],['reports','📊 التقارير'],['settings','⚙️ الإعدادات']
 ];
+function tabsFor(){
+  // 🤝 2026-12-14: صفحة الشركاء بس لدفتر فيه شركاء (سوريا)
+  if(!(S.book && C.partners(S.book).length)) return TABS;
+  return TABS.slice(0, 1).concat([['partners','🤝 الشركاء']], TABS.slice(1));
+}
 function renderChrome(){
-  document.getElementById('bookChips').innerHTML = Object.keys(C.BOOKS).map(function(id){
+  document.getElementById('bookChips').innerHTML = (allowedBooks() || []).map(function(id){
     var b = C.BOOKS[id];
     return '<button class="chip' + (id === S.bookId ? ' on' : '') + '" data-book="' + id + '">' + (id === 'uae' ? '🇦🇪' : '🇸🇾') + ' ' + esc(b.name) + ' · ' + b.base + '</button> ';
   }).join('');
   document.querySelectorAll('[data-book]').forEach(function(b){ b.onclick = function(){ S.bookId = b.dataset.book; lsSet(LS_BOOK, S.bookId); S.filters = {}; renderChrome(); load(); }; });
-  document.getElementById('tabs').innerHTML = TABS.map(function(t){ return '<button data-tab="' + t[0] + '" class="' + (t[0] === S.tab ? 'on' : '') + '">' + t[1] + '</button>'; }).join('');
+  document.getElementById('tabs').innerHTML = tabsFor().map(function(t){ return '<button data-tab="' + t[0] + '" class="' + (t[0] === S.tab ? 'on' : '') + '">' + t[1] + '</button>'; }).join('');
   document.querySelectorAll('[data-tab]').forEach(function(b){ b.onclick = function(){ S.tab = b.dataset.tab; lsSet(LS_TAB, S.tab); renderChrome(); render(); }; });
 }
 document.getElementById('reloadBtn').onclick = function(){ load(true); };
 
 function render(){
+  if(S.book && !tabsFor().some(function(t){ return t[0] === S.tab; })) S.tab = 'home';
   renderChrome();
   if(!S.book) return;
-  var fn = { home: vHome, sales: vSales, purch: vPurch, bank: vBank, parties: vParties, journal: vJournal, reports: vReports, settings: vSettings }[S.tab] || vHome;
+  var fn = { home: vHome, partners: vPartners, sales: vSales, purch: vPurch, bank: vBank, parties: vParties, journal: vJournal, reports: vReports, settings: vSettings }[S.tab] || vHome;
   try{ app.innerHTML = ''; fn(); }
   catch(e){ console.error(e); app.innerHTML = '<div class="state dng">صار خطأ بالعرض: ' + esc(e.message) + '</div>'; }
 }
@@ -961,6 +975,88 @@ function acctOptions(sel, filter){
   var groups = Object.create(null);
   (S.book.accounts || []).forEach(function(a){ if(a.archived && a.code !== sel) return; if(filter && !filter(a)) return; (groups[a.type] = groups[a.type] || []).push(a); });
   return C.TYPES.filter(function(t){ return groups[t]; }).map(function(t){ return '<optgroup label="' + C.TYPE_LABEL[t] + '">' + groups[t].map(function(a){ return '<option value="' + esc(a.code) + '"' + (a.code === sel ? ' selected' : '') + '>' + esc(a.code + ' · ' + a.name) + '</option>'; }).join('') + '</optgroup>'; }).join('');
+}
+
+/* ---------------------------- 🤝 صفحة الشركاء ---------------------------- */
+// 🆕 2026-12-14 (حمدي: «صفحة خاصة بالشركاء بالمصاريف والارباح والنسب»): كل الأرقام من C.partnersReport نفسه
+// (نفس تقرير "الشركاء والأرباح")، وتفصيل المصاريف من نفس الحركات - والصفحة بتفحص حالها: لو مجموع التفصيل
+// ما طابق صافي الربح أو المصاريف العامة بالقرش بتطلع تنبيه أحمر بدل ما تعرض رقم غلط.
+function partnersData(B, from, to){
+  var PR = C.partnersReport(B, { from: from || undefined, to: to || undefined });
+  var A = C.acctMap(B), excl = PR.projects.filter(function(r){ return r.excluded; }).map(function(r){ return r.project; });
+  var rows = Object.create(null), nonProjIncome = Object.create(null);
+  C.ledger(B, { from: from || undefined, to: to || undefined }).forEach(function(p){
+    var a = A[p.acct]; if(!a || ['income','cogs','expense'].indexOf(a.type) === -1) return;
+    if(a.type === 'income'){ if(!p.project){ var ni = nonProjIncome[p.acct] || (nonProjIncome[p.acct] = { code: a.code, name: a.name, amount: 0 }); ni.amount = C.r2(ni.amount + p.cr - p.dr); } return; }
+    var r = rows[p.acct] || (rows[p.acct] = { code: a.code, name: a.name, type: a.type, proj: 0, excl: 0, general: 0, total: 0 });
+    var amt = C.r2(p.dr - p.cr);
+    if(!p.project) r.general = C.r2(r.general + amt); else if(excl.indexOf(p.project) !== -1) r.excl = C.r2(r.excl + amt); else r.proj = C.r2(r.proj + amt);
+    r.total = C.r2(r.total + amt);
+  });
+  var exp = Object.keys(rows).map(function(k){ return rows[k]; }).filter(function(r){ return r.total || r.proj || r.excl || r.general; }).sort(function(a, b){ return b.total - a.total; });
+  var inc = Object.keys(nonProjIncome).map(function(k){ return nonProjIncome[k]; }).filter(function(r){ return r.amount; });
+  var sum = function(arr, k){ return C.r2(arr.reduce(function(s, r){ return s + r[k]; }, 0)); };
+  var T = { proj: sum(exp, 'proj'), excl: sum(exp, 'excl'), general: sum(exp, 'general'), total: sum(exp, 'total'), otherIncome: sum(inc, 'amount') };
+  var pl = C.profitLoss(B, { from: from || undefined, to: to || undefined });
+  // فحص المطابقة (بالقرش): المصاريف = تكاليف + مصاريف الأرباح والخسائر، والعامة الصافية = نفس رقم التقسيم، والحصص = صافي الربح
+  var checks = [];
+  if(Math.abs(C.r2(T.total - C.r2(pl.totalCogs + pl.totalExpense))) > 0.005) checks.push('مجموع المصاريف ما طابق تقرير الأرباح والخسائر');
+  if(Math.abs(C.r2(T.general - T.otherIncome - PR.general)) > 0.005) checks.push('المصاريف العامة ما طابقت تقرير الشركاء');
+  if(Math.abs(C.r2(PR.projectsProfit - PR.general - PR.netProfit)) > 0.005) checks.push('صافي الربح ما طابق ربح المشاريع ناقص العامة');
+  var shares = C.r2(PR.partners.reduce(function(s, p){ return s + p.profitShare; }, 0));
+  if(PR.sharesOk && Math.abs(C.r2(shares - PR.netProfit)) > 0.011) checks.push('مجموع حصص الشركاء ما طابق صافي الربح');
+  if(!PR.sharesOk) checks.push('مجموع نسب الشركاء مش 100%');
+  return { PR: PR, pl: pl, exp: exp, inc: inc, T: T, checks: checks };
+}
+function vPartners(){
+  var B = S.book, cur = base();
+  if(!C.partners(B).length){ panel('🤝 الشركاء', '<div class="empty">هالدفتر ما فيه شركاء.</div>'); return; }
+  var f = S.filters.ptn || (S.filters.ptn = { from: '', to: today() });
+  var D = partnersData(B, f.from, f.to), PR = D.PR, T = D.T;
+  var pct = function(a, b){ return b ? (Math.round(a / b * 1000) / 10) + '%' : '—'; };
+  var k = function(l, v, s, color){ return '<div class="kpi" style="' + (color ? 'border-inline-start-color:' + color : '') + '"><div class="l">' + l + '</div><div class="v">' + v + '</div>' + (s ? '<div class="s">' + s + '</div>' : '') + '</div>'; };
+  var period = (f.from ? 'من ' + f.from + ' ' : 'من البداية ') + 'لغاية ' + (f.to || today());
+  var box = panel('🤝 الشركاء — المصاريف والأرباح والنسب',
+    '<div class="row" style="margin-bottom:10px;"><label>من <input type="date" id="pf" value="' + esc(f.from) + '"></label><label>لـ <input type="date" id="pt" value="' + esc(f.to) + '"></label>' +
+    '<button class="sm" id="pall">كل الفترة</button><button class="sm" id="pyear">هالسنة</button><span class="grow"></span><button class="sm" id="pprint">🖨 طباعة</button></div><div id="pout"></div>');
+  var out = box.querySelector('#pout');
+  var html = '';
+  if(D.checks.length) html += '<p class="dng">⚠️ ' + D.checks.map(esc).join(' · ') + ' — بلّغ حمدي قبل ما تعتمد على هالأرقام</p>';
+  html += '<div class="kpis">' +
+    k('صافي الربح للتقسيم', money(PR.netProfit, cur), esc(period), PR.netProfit < 0 ? '#c0392b' : '#1e8449') +
+    PR.partners.map(function(p){ return k(esc(p.name) + ' · ' + p.sharePct + '%', money(p.profitShare, cur), 'نصيبو من الربح', '#2e86c1'); }).join('') +
+    k('ربح المشاريع المشمولة', money(PR.projectsProfit, cur), PR.projects.filter(function(r){ return !r.excluded; }).length + ' مشروع') +
+    k('مصاريف عامة (على الشراكة)', money(PR.general, cur), 'مش محمّلة على مشروع', '#ca6f1e') +
+    k('مجموع المصاريف والتكاليف', money(T.total, cur), 'كل المشاريع والعامة') +
+  '</div>';
+  // تقسيم الربح
+  html += '<h3 style="margin:16px 0 6px">💰 تقسيم الربح</h3><table><tr><th>البند</th><th class="n">المبلغ</th><th class="n">النسبة</th></tr>' +
+    '<tr><td>ربح المشاريع المشمولة</td><td class="n">' + money(PR.projectsProfit) + '</td><td class="n"></td></tr>' +
+    '<tr><td>ناقص: مصاريف عامة صافية</td><td class="n">' + money(-PR.general) + '</td><td class="n"></td></tr>' +
+    '<tr class="tot"><td><b>صافي الربح للتقسيم</b></td><td class="n">' + money(PR.netProfit, cur) + '</td><td class="n">100%</td></tr>' +
+    PR.partners.map(function(p){ return '<tr><td>حصة ' + esc(p.name) + '</td><td class="n ok">' + money(p.profitShare) + '</td><td class="n">' + p.sharePct + '%</td></tr>'; }).join('') + '</table>' +
+    (C.r2(PR.bookNetProfit - PR.netProfit) ? '<p class="muted">صافي ربح الدفتر كامل ' + money(PR.bookNetProfit, cur) + '؛ الفرق ' + money(C.r2(PR.bookNetProfit - PR.netProfit), cur) + ' = ربح مشاريع مستثناة من التقسيم (مسكّرة قبل الشراكة).</p>' : '');
+  // وضع كل شريك
+  html += '<h3 style="margin:16px 0 6px">👥 وضع كل شريك</h3><table><tr><th>الشريك</th><th class="n">النسبة</th><th class="n">نصيبو من الربح</th><th class="n">جاري الشريك<br><small>(موجب = الشركة مدينة إلو)</small></th><th class="n">المسحوبات</th><th class="n">العهدة معو</th><th class="n">عهدة بلا فواتير</th><th class="n">صافي وضعو</th></tr>' +
+    PR.partners.map(function(p){ return '<tr><td><b>' + esc(p.name) + '</b></td><td class="n">' + p.sharePct + '%</td><td class="n ok">' + money(p.profitShare) + '</td><td class="n">' + money(p.current) + '</td><td class="n">' + money(p.drawings) + '</td><td class="n">' + money(p.custody) + '</td><td class="n ' + (p.unsupportedTotal ? 'dng' : '') + '">' + money(p.unsupportedTotal) + '</td><td class="n"><b>' + money(p.position, cur) + '</b></td></tr>'; }).join('') + '</table>' +
+    '<p class="muted">صافي وضع الشريك = جاري الشريك + نصيبو من الربح − المسحوبات (لغاية ' + esc(f.to || today()) + '). العهدة = مصاري الشركة يلي معو لسا ما صرفها.</p>';
+  // المصاريف
+  html += '<h3 style="margin:16px 0 6px">🧾 المصاريف والتكاليف حسب الحساب</h3><table><tr><th>الحساب</th><th class="n">على المشاريع المشمولة</th><th class="n">مشاريع مستثناة</th><th class="n">عامة (على الشراكة)</th><th class="n">المجموع</th><th class="n">من المصاريف</th></tr>' +
+    (D.exp.length ? D.exp.map(function(r){ return '<tr class="click" data-gl="' + esc(r.code) + '"><td>' + esc(r.code + ' ' + r.name) + '</td><td class="n">' + money(r.proj) + '</td><td class="n">' + money(r.excl) + '</td><td class="n">' + money(r.general) + '</td><td class="n"><b>' + money(r.total) + '</b></td><td class="n">' + pct(r.total, T.total) + '</td></tr>'; }).join('') : '<tr><td colspan="6" class="muted">ما في مصاريف بهالفترة</td></tr>') +
+    '<tr class="tot"><td>المجموع</td><td class="n">' + money(T.proj) + '</td><td class="n">' + money(T.excl) + '</td><td class="n">' + money(T.general) + '</td><td class="n">' + money(T.total, cur) + '</td><td class="n">' + (T.total ? '100%' : '') + '</td></tr></table>' +
+    (D.inc.length ? '<p class="muted">إيرادات مش على مشروع (بتنزّل المصاريف العامة): ' + D.inc.map(function(r){ return esc(r.code + ' ' + r.name) + ' ' + money(r.amount); }).join(' · ') + ' — المصاريف العامة الصافية = ' + money(T.general) + ' − ' + money(T.otherIncome) + ' = ' + money(PR.general, cur) + '</p>' : '');
+  // المشاريع
+  html += '<h3 style="margin:16px 0 6px">🏗️ المشاريع</h3><table><tr><th>المشروع</th><th class="n">الإيرادات</th><th class="n">التكاليف والمصاريف</th><th class="n">الربح</th><th class="n">الهامش</th><th class="n">من ربح المشاريع</th><th>بالتقسيم؟</th></tr>' +
+    (PR.projects.length ? PR.projects.map(function(r){ var cost = C.r2(r.cogs + r.expense); return '<tr' + (r.excluded ? ' style="opacity:.55"' : '') + '><td>' + esc(r.project) + '</td><td class="n">' + money(r.income) + '</td><td class="n">' + money(cost) + '</td><td class="n ' + (r.profit < 0 ? 'dng' : 'ok') + '">' + money(r.profit) + '</td><td class="n">' + (r.income ? r.margin + '%' : '—') + '</td><td class="n">' + (r.excluded ? '' : pct(r.profit, PR.projectsProfit)) + '</td><td>' + (r.excluded ? 'مستثنى' : 'مشمول') + '</td></tr>'; }).join('') : '<tr><td colspan="7" class="muted">ما في حركات محمّلة على مشاريع</td></tr>') +
+    '</table><p class="muted">«من ربح المشاريع» = ربح المشروع ÷ ربح المشاريع المشمولة (مشروع خسران بيطلع بالسالب). تعديل المشمول/المستثنى من 📊 التقارير ← الشركاء والأرباح.</p>';
+  out.innerHTML = html;
+  out.querySelectorAll('[data-gl]').forEach(function(tr){ tr.onclick = function(){ S.tab = 'journal'; S.filters.glAcct = tr.dataset.gl; S.filters.glFrom = f.from || ''; S.filters.glTo = f.to || ''; render(); }; });
+  var set = function(from, to){ f.from = from; f.to = to; render(); };
+  box.querySelector('#pf').onchange = function(){ set(this.value, f.to); };
+  box.querySelector('#pt').onchange = function(){ set(f.from, this.value); };
+  box.querySelector('#pall').onclick = function(){ set('', today()); };
+  box.querySelector('#pyear').onclick = function(){ set(today().slice(0, 4) + '-01-01', today()); };
+  box.querySelector('#pprint').onclick = function(){ printHtml('<div class="hd"><div><h1>الشركاء — المصاريف والأرباح والنسب</h1><div>' + esc(coName()) + ' — ' + esc(C.BOOKS[S.bookId].name) + '</div></div><div>' + esc(period) + '<br>العملة: ' + esc(cur) + '</div></div>' + out.innerHTML); };
 }
 
 /* ---------------------------- التقارير ---------------------------- */
