@@ -174,6 +174,19 @@
       return d && !d.void && !d.custodySettled && d.type === 'expense' && d.acct === p.custody && !hasEvidence(d);
     }).sort(function (a, b) { return a.date < b.date ? -1 : 1; }).map(function (d) { return { id: d.id, no: d.no, date: d.date, total: toBase(docTotals(d, book).total, docFx(d, book)), desc: (d.lines && d.lines[0] && d.lines[0].desc) || d.payee || '' }; });
   }
+  // 🚫🤝 حركة «خارج الشراكة»: كلفتها (مصاريف - إيرادات) على الأرباح والخسائر، عامة ولكل مشروع
+  function isPartnersOut(d) { return !!(d && d.partnersOut === true); }
+  function partnersOutCost(book, opts) {
+    var A = acctMap(book), out = { general: 0, projects: Object.create(null) };
+    ledger(book, opts || {}).forEach(function (p) {
+      if (!isPartnersOut(book.docs[p.docId])) return;
+      var a = A[p.acct]; if (!a || ['income', 'cogs', 'expense'].indexOf(a.type) === -1) return;
+      var cost = r2((p.dr || 0) - (p.cr || 0)); // أثرها على الربح بالسالب (مصروف موجب، إيراد سالب)
+      if (!p.project) out.general = r2(out.general + cost);
+      else out.projects[p.project] = r2((out.projects[p.project] || 0) + cost);
+    });
+    return out;
+  }
   // تقرير الشركاء: ربح المشاريع - المصاريف العامة = صافي الربح ← بيتقسم حسب الحصص (60/40)
   function partnersReport(book, opts) {
     opts = opts || {};
@@ -184,7 +197,15 @@
     // مشاريع مسكّرة قبل الشراكة: المالك بيستثنيها (settings.partnersExclude) - ما بتدخل بالتقسيم
     var excl = (book.settings && Array.isArray(book.settings.partnersExclude)) ? book.settings.partnersExclude : [];
     pp.forEach(function (r) { r.excluded = excl.indexOf(r.project) !== -1; });
-    var projTotal = r2(pp.reduce(function (s, r) { return s + (r.excluded ? 0 : r.profit); }, 0));
+    // 🆕 2026-12-14 (حمدي عن إيجار سيارة تشرين التاني: «ما تعتبر مسحوبات شخصية تؤثر على الشراكة لانها كانت قبل فسجلها مصاريف على الشركة»):
+    // حركة معلّمة «خارج الشراكة» (doc.partnersOut) بتضل بالدفتر والأرباح والخسائر متل ما هي، بس أثرها ما بيدخل بتقسيم ربح الشركاء
+    var outCost = partnersOutCost(book, { from: opts.from, to: opts.to });
+    pp.forEach(function (r) { r.outside = r2(outCost.projects[r.project] || 0); });
+    var outGeneral = outCost.general;
+    var outProjects = r2(pp.reduce(function (s, r) { return s + (r.excluded ? 0 : r.outside); }, 0));
+    var generalAll = general;
+    general = r2(generalAll - outGeneral);
+    var projTotal = r2(pp.reduce(function (s, r) { return s + (r.excluded ? 0 : r2(r.profit + r.outside)); }, 0));
     var net = r2(projTotal - general);
     var bal = balances(book, { to: opts.to });
     var ps = partners(book).map(function (p) {
@@ -196,7 +217,8 @@
       return { id: p.id, name: p.name, sharePct: num(p.share), profitShare: share, current: cur, drawings: draw, custody: cust, unsupported: uns,
         unsupportedTotal: r2(uns.reduce(function (s, x) { return s + x.total; }, 0)), position: r2(cur - draw + share) };
     });
-    return { netProfit: net, bookNetProfit: pl.netProfit, projectsProfit: projTotal, general: general, projects: pp, partners: ps, sharesOk: partners(book).reduce(function (s, p) { return s + num(p.share); }, 0) === 100 };
+    return { netProfit: net, bookNetProfit: pl.netProfit, projectsProfit: projTotal, general: general, generalAll: generalAll,
+      outside: r2(outGeneral + outProjects), outsideGeneral: outGeneral, outsideProjects: outProjects, projects: pp, partners: ps, sharesOk: partners(book).reduce(function (s, p) { return s + num(p.share); }, 0) === 100 };
   }
 
   /* ---------------------------------- المستندات ---------------------------------- */
@@ -801,7 +823,7 @@
     VERSION: VERSION, BOOKS: BOOKS, CURRENCY_LABEL: CURRENCY_LABEL, TYPES: TYPES, TYPE_LABEL: TYPE_LABEL, DOC_TYPES: DOC_TYPES, SYS: SYS,
     r2: r2, num: num, isDate: isDate, debitNormal: debitNormal,
     defaultChart: defaultChart, newBook: newBook, acctMap: acctMap, sysAccts: sysAccts, isMoneyAcct: isMoneyAcct, isPartnerAcct: isPartnerAcct, isPayAcct: isPayAcct,
-    ensurePartners: ensurePartners, partners: partners, partnerOfUser: partnerOfUser, partnerByName: partnerByName, hasEvidence: hasEvidence, custodyUnsupported: custodyUnsupported, partnersReport: partnersReport,
+    ensurePartners: ensurePartners, partners: partners, partnerOfUser: partnerOfUser, partnerByName: partnerByName, hasEvidence: hasEvidence, custodyUnsupported: custodyUnsupported, partnersReport: partnersReport, isPartnersOut: isPartnersOut, partnersOutCost: partnersOutCost,
     docFx: docFx, docTotals: docTotals, itemKind: itemKind, itemTotal: itemTotal, APPLY_TYPES: APPLY_TYPES, appliedMap: appliedMap, applyIndex: applyIndex, docPostings: docPostings, validateDoc: validateDoc, openBalanceOf: openBalanceOf, dependents: dependents,
     ledger: ledger, balances: balances, trialBalance: trialBalance, profitLoss: profitLoss, balanceSheet: balanceSheet,
     accountLedger: accountLedger, partyStatement: partyStatement, openItems: openItems, aging: aging, projectProfit: projectProfit,

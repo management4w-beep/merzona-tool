@@ -4786,6 +4786,7 @@ async def t_acct_partners(p, b, port):
         opts = await pg.evaluate("Array.from(document.querySelectorAll('#fA option')).map(o => o.textContent)")
         check(len(opts) > 2 and 'عهدة' in opts[1] and 'من جيب' in opts[2], 'الشريك: عهدتو وجيبو أول خيارات «دفعنا من» ' + str(opts[:4]))
         check(await pg.is_visible('#fFiles'), 'خانة صورة الفاتورة بالنموذج')
+        check(await pg.query_selector('#fOut') is None, 'الشريك ما بيشوف علامة «خارج الشراكة»')
         await pg.evaluate("""() => { document.getElementById('fA').value = '1020'; document.getElementById('fPr').value = 'مشروع يعفور';
           const tr = document.querySelector('.lines tbody tr'); const ins = tr.querySelectorAll('input'); ins[0].value = 'أجرة سيارة سوزوكي'; ins[0].dispatchEvent(new Event('input', {bubbles:true}));
           const sel = tr.querySelector('select'); sel.value = '6900'; sel.dispatchEvent(new Event('change', {bubbles:true}));
@@ -4839,6 +4840,32 @@ async def t_acct_partners(p, b, port):
         card2 = await pg.evaluate("document.getElementById('rvList') ? document.getElementById('rvList').innerText : ''")
         rv2 = await pg.evaluate("fetch('" + SRV + "/acct/syria/review', { headers: { 'x-device': 'OWNERDEV' } }).then(r => r.json()).then(j => j.items.filter(x => x.editOf && x.status === 'pending').map(x => x.doc.payee))")
         check(rv2 == ['أبو أحمد'] and 'أبو أحمد' in card2, 'الرفض بسبب: المساعد عدّلها حسب الكلام وبطاقة جديدة للاعتماد ' + str(rv2) + ' ' + card2[:200])
+        # 🆕 2026-12-14 علامة «خارج الشراكة»: المالك بيعلّم مصروف ← بيضل بالدفتر بس ما بيدخل بالتقسيم
+        await pg.evaluate("document.querySelectorAll('.modal-bg').forEach(m => m.remove())")
+        n0 = await pg.evaluate("[window.AcctCore.partnersReport(window.__acctT.S().book, {}).netProfit, window.AcctCore.profitLoss(window.__acctT.S().book, {}).netProfit]")
+        await pg.click("button[data-tab='purch']"); await pg.wait_for_timeout(400)
+        await pg.click("button[data-new='expense']"); await pg.wait_for_timeout(600)
+        check(await pg.is_visible('#fOut'), 'المالك بيشوف علامة «خارج الشراكة» بالمصروف')
+        await pg.evaluate("""() => { document.getElementById('fA').value = '1000'; document.getElementById('fD').value = '2026-11-30'; document.getElementById('fOut').checked = true;
+          const tr = document.querySelector('.lines tbody tr'); const ins = tr.querySelectorAll('input'); ins[0].value = 'إيجار سيارة تشرين التاني'; ins[0].dispatchEvent(new Event('input', {bubbles:true}));
+          const sel = tr.querySelector('select'); sel.value = '6300'; sel.dispatchEvent(new Event('change', {bubbles:true}));
+          const n = tr.querySelector('input.num'); n.value = '950'; n.dispatchEvent(new Event('input', {bubbles:true})); }""")
+        await pg.click('.mf .pri'); await pg.wait_for_timeout(1500)
+        dz = await pg.evaluate("Object.values(window.__acctT.S().book.docs).find(d => d.type === 'expense' && d.partnersOut === true)")
+        check(dz and dz['lines'][0]['amount'] == 950 and dz['lines'][0]['acct'] == '6300' and dz['date'] == '2026-11-30', 'مصروف «خارج الشراكة» انحفظ ' + str(dz and dz.get('no')))
+        vtxt = await pg.evaluate("document.querySelector('.modal') ? document.querySelector('.modal').innerText : ''")
+        check('خارج الشراكة' in vtxt, 'عرض الحركة بيبيّن «خارج الشراكة»')
+        n1 = await pg.evaluate("[window.AcctCore.partnersReport(window.__acctT.S().book, {}).netProfit, window.AcctCore.profitLoss(window.__acctT.S().book, {}).netProfit]")
+        check(n1[0] == n0[0] and round(n1[1] - n0[1], 2) == -950, 'التقسيم ما تغيّر وربح الدفتر نزل 950 ' + str([n0, n1]))
+        await pg.evaluate("document.querySelectorAll('.modal-bg').forEach(m => m.remove())")
+        await pg.click("button[data-tab='reports']"); await pg.wait_for_timeout(400)
+        await pg.select_option('#rr', 'partners'); await pg.wait_for_timeout(500)
+        txt2 = await pg.inner_text('#rout')
+        check('خارج الشراكة' in txt2, 'تقرير الشركاء بيشرح فرق «خارج الشراكة»')
+        if await pg.query_selector("button[data-tab='partners']"):
+            await pg.click("button[data-tab='partners']"); await pg.wait_for_timeout(600)
+            ptxt = await pg.inner_text('#pout')
+            check('خارج الشراكة' in ptxt and 'ما طابق' not in ptxt, 'صفحة الشركاء: عمود «خارج الشراكة» والفحوص مطابقة')
         check(not errs, 'بلا أخطاء (المالك) ' + str(errs[:3]))
         await ctx.close()
     finally:
