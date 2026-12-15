@@ -2784,7 +2784,7 @@ async def t_share_pdf(p, b, port):
       const b = mzQuoteSig(); const ta = document.querySelector('.page textarea'); const old = ta.value; ta.value = old + ' x'; const c = mzQuoteSig(); ta.value = old;
       return [a === b, a !== c, a === mzQuoteSig()]; }""")
     check(r2 == [True, True, True], 'بصمة العرض: ما بتتغيّر من ارتفاع الخانات، بتتغيّر لما يتغيّر النص ' + str(r2))
-    check(r['opened'] and r['opened'].startswith('https://wa.me/971500000099?text=') and 'M-Q-260221' in __import__('urllib.parse').parse.unquote(r['opened']) and 'sign.html' in __import__('urllib.parse').parse.unquote(r['opened']), 'بيفتح محادثة الزبون نفسه مع رابط العرض')
+    check(r['opened'] and r['opened'].startswith('https://wa.me/971500000099?text=') and 'M-Q-260221' in __import__('urllib.parse').parse.unquote(r['opened']) and 'https://merzona.ae/sign/?ref=M-Q-260221' in __import__('urllib.parse').parse.unquote(r['opened']) and 'github' not in __import__('urllib.parse').parse.unquote(r['opened']), 'بيفتح محادثة الزبون نفسه مع رابط التوقيع القصير على merzona.ae ' + __import__('urllib.parse').parse.unquote(r['opened'] or '')[-160:])
     check(r['gone'] and any('انسخ' in x for x in r['bt']), 'نافذة الإرسال (فتح المحادثة / نسخ الرسالة)')
     r = await pg.evaluate("""() => { document.body.classList.add('pdf-capturing');
       const f1 = getComputedStyle(document.querySelector('.section-title')).fontFamily;
@@ -2850,13 +2850,13 @@ async def t_share_pick(p, b, port):
     # بس السكتش + بلا رابط ← الرسالة بلا رابط، والإرسال (كمبيوتر) بينزّل ملف السكتش بس وبيفتح المحادثة
     await pg.evaluate("document.getElementById('mzShQ').click(); document.getElementById('mzShL').click();"); await pg.wait_for_timeout(300)
     txt = await pg.inner_text('#mzShareModal')
-    check('sign.html' not in txt and 'تفضل عرض السعر' in txt, 'بلا رابط: الرسالة بلا رابط التوقيع')
+    check('sign.html' not in txt and '/sign/' not in txt and 'تفضل عرض السعر' in txt, 'بلا رابط: الرسالة بلا رابط التوقيع')
     async with pg.expect_download() as dl:
         await pg.evaluate("window.__op = null; window.open = (u) => { window.__op = u; return null; }; [...document.querySelectorAll('#mzShareModal button')].find(b => /نزّل الملفات|أرسل المختار/.test(b.textContent)).click()")
     d = await dl.value
     await pg.wait_for_timeout(1200)
     op = await pg.evaluate("window.__op")
-    check(d.suggested_filename == 'M-Q-260777 - Sketch.pdf' and op and op.startswith('https://wa.me/971500000099') and 'sign.html' not in urllib.parse.unquote(op), 'بينزل السكتش بس وبيفتح المحادثة ' + d.suggested_filename + ' ' + str(op)[:60])
+    check(d.suggested_filename == 'M-Q-260777 - Sketch.pdf' and op and op.startswith('https://wa.me/971500000099') and 'sign.html' not in urllib.parse.unquote(op) and '/sign/' not in urllib.parse.unquote(op), 'بينزل السكتش بس وبيفتح المحادثة ' + d.suggested_filename + ' ' + str(op)[:60])
     # 🛠️ 2026-12-05 أندرويد (المشاركة متاحة): ملف واحد = الملف + الرسالة؛ ملفين = الملفات بس + الرسالة منسوخة
     await pg.evaluate("document.getElementById('mzShareModal') && document.getElementById('mzShareModal').remove()")
     await pg.evaluate("""() => { window.__sh = []; window.__clip = null; navigator.canShare = () => true; navigator.share = async (d) => { window.__sh.push({ n: (d.files || []).length, text: d.text || '' }); };

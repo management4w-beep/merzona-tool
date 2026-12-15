@@ -15,7 +15,7 @@
   try{ var io = indexedDB.open.bind(indexedDB); indexedDB.open = function(){ throw new Error('view-only'); }; }catch(e){}
 })();
 </script>
-<script src="company.js?v=2026-11-13.1"></script><script src="guillotine.js?v=2026-12-06.3"></script><script src="deck3d.js?v=2026-12-13.1"></script><!-- 🪵 أرضية خارجية (WPC Decking) --><!-- 🪟 غيوتن (شباك المقصلة) --><!-- 🏢 إعدادات الشركة (اسم، لوغو، عنوان، بنك...) -->
+<script src="company.js?v=2026-12-15.1"></script><script src="guillotine.js?v=2026-12-06.3"></script><script src="deck3d.js?v=2026-12-13.1"></script><!-- 🪵 أرضية خارجية (WPC Decking) --><!-- 🪟 غيوتن (شباك المقصلة) --><!-- 🏢 إعدادات الشركة (اسم، لوغو، عنوان، بنك...) -->
 <!-- ===== MERZONA ACCESS GATE - START (لا تحذف هاد القسم إلا إذا بديت تستخدم حماية أقوى متل Cloudflare Access) ===== -->
 <style id="mz-gate-style">body{display:none!important;}</style>
 <script id="mz-error-reporter">
@@ -6488,7 +6488,9 @@ function buildSignUrl(ref, token){
   const clientRaw = (document.getElementById('m-client')?.value || '').trim();
   const clientSafe = clientRaw ? clientRaw.replace(/\s+/g, '_').replace(/[\/#?%]+/g, '').slice(0, 60) : '';
   const clientPart = clientSafe || 'الزبون';
-  return SIGN_BASE_URL + '?ref=' + encodeURIComponent(refSafe) + '&client=' + encodeURIComponent(clientPart) + '&t=' + encodeURIComponent(token);
+  // ✍️ 2026-12-15 (حمدي: "التوقيع الإلكتروني الرابط تبعه... بدي ياه يكون مربوط بالموقع الالكتروني تبعي"): merzona.ae/sign/… (صوفيه بتضل على رابطها)
+  const u = SIGN_BASE_URL + '?ref=' + encodeURIComponent(refSafe) + '&client=' + encodeURIComponent(clientPart) + '&t=' + encodeURIComponent(token);
+  return (window.MzCompany && MzCompany.shortLink) ? MzCompany.shortLink(u) : u;
 }
 // بيرسم صندوق QR/الرابط تحت "توقيع الزبون" - بيتنادى عند أي تغيير على الرقم المرجعي، وقبل
 // الطباعة/تصدير PDF، حتى تنضمن ظاهرة صح بكل الحالات (شاشة، طباعة، ملف PDF المحفوظ/المبعوت).
