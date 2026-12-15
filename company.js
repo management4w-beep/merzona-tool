@@ -236,7 +236,8 @@
     try {
       if (root.MZ_TENANT) return u;
       var U = new URL(u, (root.location && root.location.href) || 'https://merzona.ae/');
-      var m = /\/(techcat|catalog)\.html$/.exec(U.pathname); if (!m) return u;
+      // ✍️ 2026-12-15: ورابط التوقيع الإلكتروني كمان ← merzona.ae/sign/?ref=…&t=…
+      var m = /\/(techcat|catalog|sign)\.html$/.exec(U.pathname); if (!m) return u;
       return 'https://merzona.ae/' + m[1] + '/' + (U.search || '') + (U.hash && U.hash !== '#manage' ? U.hash : '');
     } catch (e) { return u; }
   }

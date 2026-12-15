@@ -2784,7 +2784,7 @@ async def t_share_pdf(p, b, port):
       const b = mzQuoteSig(); const ta = document.querySelector('.page textarea'); const old = ta.value; ta.value = old + ' x'; const c = mzQuoteSig(); ta.value = old;
       return [a === b, a !== c, a === mzQuoteSig()]; }""")
     check(r2 == [True, True, True], 'بصمة العرض: ما بتتغيّر من ارتفاع الخانات، بتتغيّر لما يتغيّر النص ' + str(r2))
-    check(r['opened'] and r['opened'].startswith('https://wa.me/971500000099?text=') and 'M-Q-260221' in __import__('urllib.parse').parse.unquote(r['opened']) and 'sign.html' in __import__('urllib.parse').parse.unquote(r['opened']), 'بيفتح محادثة الزبون نفسه مع رابط العرض')
+    check(r['opened'] and r['opened'].startswith('https://wa.me/971500000099?text=') and 'M-Q-260221' in __import__('urllib.parse').parse.unquote(r['opened']) and 'https://merzona.ae/sign/?ref=M-Q-260221' in __import__('urllib.parse').parse.unquote(r['opened']) and 'github' not in __import__('urllib.parse').parse.unquote(r['opened']), 'بيفتح محادثة الزبون نفسه مع رابط التوقيع القصير على merzona.ae ' + __import__('urllib.parse').parse.unquote(r['opened'] or '')[-160:])
     check(r['gone'] and any('انسخ' in x for x in r['bt']), 'نافذة الإرسال (فتح المحادثة / نسخ الرسالة)')
     r = await pg.evaluate("""() => { document.body.classList.add('pdf-capturing');
       const f1 = getComputedStyle(document.querySelector('.section-title')).fontFamily;
@@ -2850,13 +2850,13 @@ async def t_share_pick(p, b, port):
     # بس السكتش + بلا رابط ← الرسالة بلا رابط، والإرسال (كمبيوتر) بينزّل ملف السكتش بس وبيفتح المحادثة
     await pg.evaluate("document.getElementById('mzShQ').click(); document.getElementById('mzShL').click();"); await pg.wait_for_timeout(300)
     txt = await pg.inner_text('#mzShareModal')
-    check('sign.html' not in txt and 'تفضل عرض السعر' in txt, 'بلا رابط: الرسالة بلا رابط التوقيع')
+    check('sign.html' not in txt and '/sign/' not in txt and 'تفضل عرض السعر' in txt, 'بلا رابط: الرسالة بلا رابط التوقيع')
     async with pg.expect_download() as dl:
         await pg.evaluate("window.__op = null; window.open = (u) => { window.__op = u; return null; }; [...document.querySelectorAll('#mzShareModal button')].find(b => /نزّل الملفات|أرسل المختار/.test(b.textContent)).click()")
     d = await dl.value
     await pg.wait_for_timeout(1200)
     op = await pg.evaluate("window.__op")
-    check(d.suggested_filename == 'M-Q-260777 - Sketch.pdf' and op and op.startswith('https://wa.me/971500000099') and 'sign.html' not in urllib.parse.unquote(op), 'بينزل السكتش بس وبيفتح المحادثة ' + d.suggested_filename + ' ' + str(op)[:60])
+    check(d.suggested_filename == 'M-Q-260777 - Sketch.pdf' and op and op.startswith('https://wa.me/971500000099') and 'sign.html' not in urllib.parse.unquote(op) and '/sign/' not in urllib.parse.unquote(op), 'بينزل السكتش بس وبيفتح المحادثة ' + d.suggested_filename + ' ' + str(op)[:60])
     # 🛠️ 2026-12-05 أندرويد (المشاركة متاحة): ملف واحد = الملف + الرسالة؛ ملفين = الملفات بس + الرسالة منسوخة
     await pg.evaluate("document.getElementById('mzShareModal') && document.getElementById('mzShareModal').remove()")
     await pg.evaluate("""() => { window.__sh = []; window.__clip = null; navigator.canShare = () => true; navigator.share = async (d) => { window.__sh.push({ n: (d.files || []).length, text: d.text || '' }); };
@@ -4855,8 +4855,10 @@ async def t_acct_partners(p, b, port):
         check(dz and dz['lines'][0]['amount'] == 950 and dz['lines'][0]['acct'] == '6300' and dz['date'] == '2026-11-30', 'مصروف «خارج الشراكة» انحفظ ' + str(dz and dz.get('no')))
         vtxt = await pg.evaluate("document.querySelector('.modal') ? document.querySelector('.modal').innerText : ''")
         check('خارج الشراكة' in vtxt, 'عرض الحركة بيبيّن «خارج الشراكة»')
-        n1 = await pg.evaluate("[window.AcctCore.partnersReport(window.__acctT.S().book, {}).netProfit, window.AcctCore.profitLoss(window.__acctT.S().book, {}).netProfit]")
-        check(n1[0] == n0[0] and round(n1[1] - n0[1], 2) == -950, 'التقسيم ما تغيّر وربح الدفتر نزل 950 ' + str([n0, n1]))
+        # (2026-12-15) المقارنة على نفس الدفتر مع وبلا مصروف «خارج الشراكة» - الدفتر المحلي ممكن ينزلو فيه حركات من السيرفر بين اللقطتين (مصروف الموظف 30)
+        n1 = await pg.evaluate("""() => { const B = window.__acctT.S().book; const B0 = JSON.parse(JSON.stringify(B)); Object.keys(B0.docs).forEach(k => { if (B0.docs[k].partnersOut) delete B0.docs[k]; });
+          return [[window.AcctCore.partnersReport(B0, {}).netProfit, window.AcctCore.profitLoss(B0, {}).netProfit], [window.AcctCore.partnersReport(B, {}).netProfit, window.AcctCore.profitLoss(B, {}).netProfit]]; }""")
+        check(n1[1][0] == n1[0][0] and round(n1[1][1] - n1[0][1], 2) == -950, 'التقسيم ما تغيّر وربح الدفتر نزل 950 ' + str(n1))
         await pg.evaluate("document.querySelectorAll('.modal-bg').forEach(m => m.remove())")
         await pg.click("button[data-tab='reports']"); await pg.wait_for_timeout(400)
         await pg.select_option('#rr', 'partners'); await pg.wait_for_timeout(500)
