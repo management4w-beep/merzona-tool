@@ -4855,8 +4855,10 @@ async def t_acct_partners(p, b, port):
         check(dz and dz['lines'][0]['amount'] == 950 and dz['lines'][0]['acct'] == '6300' and dz['date'] == '2026-11-30', 'مصروف «خارج الشراكة» انحفظ ' + str(dz and dz.get('no')))
         vtxt = await pg.evaluate("document.querySelector('.modal') ? document.querySelector('.modal').innerText : ''")
         check('خارج الشراكة' in vtxt, 'عرض الحركة بيبيّن «خارج الشراكة»')
-        n1 = await pg.evaluate("[window.AcctCore.partnersReport(window.__acctT.S().book, {}).netProfit, window.AcctCore.profitLoss(window.__acctT.S().book, {}).netProfit]")
-        check(n1[0] == n0[0] and round(n1[1] - n0[1], 2) == -950, 'التقسيم ما تغيّر وربح الدفتر نزل 950 ' + str([n0, n1]))
+        # (2026-12-15) المقارنة على نفس الدفتر مع وبلا مصروف «خارج الشراكة» - الدفتر المحلي ممكن ينزلو فيه حركات من السيرفر بين اللقطتين (مصروف الموظف 30)
+        n1 = await pg.evaluate("""() => { const B = window.__acctT.S().book; const B0 = JSON.parse(JSON.stringify(B)); Object.keys(B0.docs).forEach(k => { if (B0.docs[k].partnersOut) delete B0.docs[k]; });
+          return [[window.AcctCore.partnersReport(B0, {}).netProfit, window.AcctCore.profitLoss(B0, {}).netProfit], [window.AcctCore.partnersReport(B, {}).netProfit, window.AcctCore.profitLoss(B, {}).netProfit]]; }""")
+        check(n1[1][0] == n1[0][0] and round(n1[1][1] - n1[0][1], 2) == -950, 'التقسيم ما تغيّر وربح الدفتر نزل 950 ' + str(n1))
         await pg.evaluate("document.querySelectorAll('.modal-bg').forEach(m => m.remove())")
         await pg.click("button[data-tab='reports']"); await pg.wait_for_timeout(400)
         await pg.select_option('#rr', 'partners'); await pg.wait_for_timeout(500)
