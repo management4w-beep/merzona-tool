@@ -15,6 +15,8 @@ main{display:grid;grid-template-columns:1fr 390px;height:calc(100vh - 49px)}
 #side{overflow:auto;padding:10px;background:#f4f5f7}
 .card{background:#fff;border:1px solid #e3e5e9;border-radius:12px;padding:10px;margin-bottom:10px} .card h2{font-size:15px;margin:0 0 8px}
 button,select,input{font:inherit;font-size:14px} button{border:1px solid #cfd3d9;background:#fff;border-radius:9px;padding:7px 11px;cursor:pointer}
+#picks{display:flex;flex-wrap:wrap;gap:5px;max-height:190px;overflow:auto;margin-bottom:8px} #picks button{font-size:12.5px;padding:5px 8px}
+#picks button.used{border:2px solid #1b7f3a;color:#1b7f3a} #picks button.on,.chips button.on{background:#ff7a00;border-color:#ff7a00;color:#fff;font-weight:700} tr.hit td{background:#ffe3c7;font-weight:700}
 button.p{background:#16181c;color:#fff;border-color:#16181c} button.on{background:#0a84ff;color:#fff;border-color:#0a84ff}
 select,input[type=number]{border:1px solid #cfd3d9;border-radius:8px;padding:6px;background:#fff;width:100%}
 label{font-size:12px;color:#5b616b;display:block} .g{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:8px} .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
@@ -40,6 +42,7 @@ table{width:100%;border-collapse:collapse;font-size:13px} td,th{border-bottom:1p
     <div class="muted">تقسيمة مقترحة:</div>
     <div class="row chips" id="styles"></div>
   </div>
+  <div class="card"><h2>المسقط</h2><div id="plan"></div></div>
   <div class="card">
     <h2>الشكل</h2>
     <div class="g">
@@ -67,6 +70,7 @@ table{width:100%;border-collapse:collapse;font-size:13px} td,th{border-bottom:1p
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script src="kitchen-core.js"></script>
 <script src="kitchen3d.js"></script>
+<script src="kitchen-plan.js"></script>
 <script>
 (function(){
 'use strict';
@@ -81,7 +85,8 @@ function set(k,v){ try{localStorage.setItem(k,v);}catch(e){} }
 function pack(){ return btoa(unescape(encodeURIComponent(JSON.stringify({d:design,l:look})))); }
 /* أي تصميم جاي من رابط بيتفحص: بنود معروفة وأرقام بس */
 function clean(o){
-  var d=o.d, out={shape:['I','L','U'].indexOf(d.shape)>=0?d.shape:'I', A:num(d.A,120,900), B:num(d.B,90,700), C:num(d.C,90,700), rail:!!d.rail, base:{}, up:{}};
+  var d=o.d, out={shape:['I','L','U'].indexOf(d.shape)>=0?d.shape:'I', A:num(d.A,120,900), B:num(d.B,90,700), C:num(d.C,90,700), rail:!!d.rail, style:K.STYLES[d.style]?d.style:'full', depth:d.depth?num(d.depth,150,900):0, room:{open:[]}, base:{}, up:{}};
+  ((d.room&&d.room.open)||[]).slice(0,20).forEach(function(x){ if(['door','window','water','gas'].indexOf(x.t)>=0&&['A','B','C','D'].indexOf(x.wall)>=0) out.room.open.push({t:x.t,wall:x.wall,at:num(x.at,0,900),w:num(x.w,10,300)}); });
   ['base','up'].forEach(function(k){ ['A','B','C'].forEach(function(r){ out[k][r]=(d[k][r]||[]).slice(0,30).filter(function(m){return Object.prototype.hasOwnProperty.call(K.BY,m.a);})
     .map(function(m){ return {a:m.a, w:num(m.w,5,120), x:(m.x||[]).filter(function(c){return Object.prototype.hasOwnProperty.call(K.ADDONS,c)||Object.prototype.hasOwnProperty.call(K.TOP,c);})}; }); }); });
   var l=o.l||{}, lk={}; LOOKS.forEach(function(k){ var v=Array.prototype.map.call($(k).options,function(x){return x.value;}); lk[k]=v.indexOf(l[k])>=0?l[k]:look[k]; }); return {d:out, l:lk};
@@ -93,7 +98,8 @@ function load(){
   make('full');
 }
 function cfg(){ return {shape:$('shape').value, a:num($('a').value,120,900), b:num($('b').value,90,700), c:num($('c').value,90,700)}; }
-function make(st){ var rail=!!(design&&design.rail); design=K.generate(cfg(),st); design.rail=rail; design.style=st; sel=null; }
+function make(st){ var rail=!!(design&&design.rail), room=(design&&design.room)||{open:[]}, dep=design&&design.depth, full=cfg(), fit=K.fitCfg(full,room);
+  design=K.generate(fit,st); design.A=full.a; design.B=fit.b; design.C=fit.c; design.room=room; design.depth=dep; design.rail=rail; design.style=st; K.applyRoom(design); sel=null; }
 function mod(id){ var p=id.split(':'); return design[p[1]][p[0]][+p[2]]; }
 var RN={A:'الحيط الأساسي',B:'الضلع التاني',C:'الضلع التالت'}, LV={base:'تحت',up:'فوق'};
 function options(level,cur){
@@ -106,13 +112,14 @@ function update(refit){
   LOOKS.forEach(function(k){ $(k).value=look[k]; }); $('rail').value=design.rail?'1':'';
   $('cl').hidden=design.shape!=='U'; $('b').parentNode.hidden=design.shape==='I';
   V.select(sel); V.rebuild(design,look); if(refit) V.frame(design,null);
-  renderSel(); renderChk(); renderRuns(); renderList(); if(!CLIENT) set(KEY,pack());
+  renderSel(); window.MZKPlan.draw(); renderChk(); renderRuns(); renderList(); if(!CLIENT) set(KEY,pack());
 }
 function renderSel(){
   var box=$('sel'); if(!sel){ box.hidden=true; return; }
   var p=sel.split(':'), m=mod(sel); if(!m){ sel=null; box.hidden=true; return; }
   var a=K.BY[m.a], level=p[1];
-  var opts=options(level,m).map(function(o){ var w=o.ws.indexOf(m.w)>=0?m.w:o.ws[0]; return '<option value="'+o.id+'"'+(o.id===m.a?' selected':'')+'>'+esc(label(o))+(o.ws.indexOf(m.w)>=0?'':' (بدها عرض '+w+')')+'</option>'; }).join('');
+  var usedIds={}; K.runs(design).forEach(function(r){ design[level][r].forEach(function(x){ usedIds[x.a]=1; }); });
+  var opts=options(level,m).map(function(o){ var on=o.id===m.a, fits=o.ws.indexOf(m.w)>=0; return '<button data-acc="'+o.id+'" class="'+(on?'on':usedIds[o.id]?'used':'')+'">'+(on?'● ':usedIds[o.id]?'✓ ':'')+esc(label(o))+(fits?'':' (عرض '+o.ws[0]+')')+'</button>'; }).join('');
   var ws=a.ws.map(function(w){ return '<option'+(w===m.w?' selected':'')+'>'+w+'</option>'; }).join(''); if(a.ws.indexOf(m.w)<0) ws+='<option selected>'+m.w+'</option>';
   var info = m.a==='gap'||m.a==='fridge' ? '' : 'عرض الكبينة '+m.w+' سم، <b>الداخلي '+K.inner(m.w)+' سم</b> (خشب 18 مم)';
   var warn=[]; if(!a.sure) warn.push('مقاس التركيب لازم يتأكد من المورد قبل القص'); if(a.note) warn.push(a.note);
@@ -121,12 +128,13 @@ function renderSel(){
   var addons=K.addonsFor(m).map(function(c){ return '<button data-x="'+c+'" class="'+(m.x.indexOf(c)>=0?'on':'')+'">'+esc(K.ADDONS[c][1])+'</button>'; }).join('');
   var tops=K.topFor(m).map(function(c){ return '<button data-x="'+c+'" class="'+(m.x.indexOf(c)>=0?'on':'')+'">'+esc(K.TOP[c])+'</button>'; }).join('');
   box.hidden=false;
-  box.innerHTML='<h2>'+RN[p[0]]+'، '+LV[level]+': '+esc(a.name)+'</h2><div class="g" style="grid-template-columns:2fr 1fr"><label>شو بدك هون<select id="sAcc">'+opts+'</select></label><label>العرض<select id="sW">'+ws+'</select></label></div>'
+  box.innerHTML='<h2>'+RN[p[0]]+'، '+LV[level]+': '+esc(a.name)+'</h2><div class="muted" style="margin-bottom:4px">شو بدك هون: <b style="color:#ff7a00">● البرتقالي هو المختار</b> · <span style="color:#1b7f3a">✓ الأخضر مستعمل بمطرح تاني</span></div><div id="picks">'+opts+'</div><div class="g"><label>العرض<select id="sW">'+ws+'</select></label></div>'
     +'<div class="row"><button class="p" id="sOpen">'+(V.isOpen(sel)?'سكّر':'افتح')+'</button><button id="sFocus">قرّب</button><button id="sPrev">قدّم</button><button id="sNext">أخّر</button><button id="sDel">شيل</button><button id="sX">✕</button></div>'
     +(addons?'<div class="muted" style="margin-top:8px">تقطيعات جوا الدرج:</div><div class="row chips">'+addons+'</div>':'')
     +(tops?'<div class="muted" style="margin-top:8px">أجهزة وأغراض هون:</div><div class="row chips">'+tops+'</div>':'')
     +'<div class="muted" style="margin-top:8px">'+info+'</div>'+(warn.length?'<div class="warn">⚠️ '+warn.map(esc).join('<br>⚠️ ')+'</div>':'');
-  $('sAcc').onchange=function(){ var o=K.BY[this.value]; m.a=o.id; if(o.ws.indexOf(m.w)<0) m.w=o.ws[0]; m.x=[]; V.toggle(sel,0); update(); };
+  Array.prototype.forEach.call(box.querySelectorAll('[data-acc]'),function(btn){ btn.onclick=function(){ var o=K.BY[btn.getAttribute('data-acc')]; m.a=o.id; if(o.ws.indexOf(m.w)<0) m.w=o.ws[0]; m.x=[]; V.toggle(sel,0); update(); }; });
+  var cur=box.querySelector('#picks .on'); if(cur) $('picks').scrollTop=Math.max(0,cur.offsetTop-$('picks').offsetTop-40);
   $('sW').onchange=function(){ m.w=+this.value; m.x=[]; update(); };
   $('sOpen').onclick=function(){ V.toggle(sel); renderSel(); };
   $('sFocus').onclick=function(){ V.frame(design,sel); };
@@ -158,7 +166,7 @@ function opt(){ return {}; }
 function accessories(){ var b=K.bom(design,opt()); return Object.keys(b).filter(function(c){ return K.BY[c]||K.ADDONS[c]||c==='403194'; }).map(function(c){ return [c, c==='403194'?'ستاند تعليق جداري':names(c), b[c]]; }); }
 function renderList(){
   var rows=accessories();
-  $('list').innerHTML=rows.length?'<table><tr><th>الكود</th><th>القطعة</th><th>عدد</th></tr>'+rows.map(function(r){ return '<tr><td dir="ltr">'+r[0]+'</td><td>'+esc(r[1])+'</td><td>'+r[2]+'</td></tr>'; }).join('')+'</table>':'<div class="muted">ما في إكسسوارات مختارة.</div>';
+  $('list').innerHTML=rows.length?'<table><tr><th>الكود</th><th>القطعة</th><th>عدد</th></tr>'+rows.map(function(r){ var m=sel&&mod(sel); return '<tr'+(m&&(m.a===r[0]||m.x.indexOf(r[0])>=0)?' class="hit"':'')+'><td dir="ltr">'+r[0]+'</td><td>'+esc(r[1])+'</td><td>'+r[2]+'</td></tr>'; }).join('')+'</table>':'<div class="muted">ما في إكسسوارات مختارة.</div>';
   var ap=K.appliances(design), names2=Object.keys(ap);
   if(names2.length) $('list').innerHTML+='<div class="muted" style="margin-top:8px">الأجهزة:</div><table>'+names2.map(function(n){ return '<tr><td>'+esc(n)+'</td><td>'+ap[n]+'</td></tr>'; }).join('')+'</table>';
   renderCost();
@@ -178,9 +186,13 @@ function renderCost(){
 }
 function clientUrl(){ return location.origin+location.pathname+'?c=1&b='+BRANCH+'#d='+encodeURIComponent(pack()); }
 function copy(u){ var done=function(){ alert('انتسخ رابط الزبون'); }; if(navigator.clipboard) navigator.clipboard.writeText(u).then(done,function(){ prompt('الرابط:',u); }); else prompt('الرابط:',u); }
-function pick(id,focus){ sel=id; V.select(sel); renderSel(); renderRuns(); if(focus) V.frame(design,id); }
+function pick(id,focus){ sel=id; V.select(sel); renderSel(); window.MZKPlan.draw(); renderRuns(); renderList(); if(focus) V.frame(design,id); }
 V.init($('view'), function(id){ if(sel===id){ V.toggle(id); renderSel(); } else pick(id,false); });
+MZKPlan.init($('plan'),{ design:function(){ return design; }, selected:function(){ return sel; }, pick:function(id){ pick(id,true); },
+  /* true = تغيّرت الفتحات، 'size' = تغيّرت المقاسات (منعيد التوزيع)، false = رسم بس */
+  commit:function(what){ if(what){ V.openAll(0); $('a').value=design.A; $('b').value=design.B; $('c').value=design.C; make(design.style||'full'); update(true); } else update(); } });
 load();
+if(!design.room) design.room={open:[]};
 Object.keys(K.STYLES).forEach(function(k){ var b=document.createElement('button'); b.textContent=K.STYLES[k].name; b.onclick=function(){ V.openAll(0); make(k); update(true); }; $('styles').appendChild(b); });
 ['shape','a','b','c'].forEach(function(i){ $(i).onchange=function(){ V.openAll(0); make(design.style||'full'); update(true); }; });
 LOOKS.forEach(function(k){ $(k).onchange=function(){ look[k]=this.value; update(); }; }); $('rail').onchange=function(){ design.rail=!!this.value; update(); };

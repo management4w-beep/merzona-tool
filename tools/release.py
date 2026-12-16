@@ -14,7 +14,7 @@ import os, re, sys, json, shutil, subprocess, tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PAGES = ['Dashboard.html', 'index.html', 'accounting.html', 'procurement.html', 'designer.html', 'salary.html', 'sign.html', 'survey.html', 'survey-sw.js', 'techcat.html', 'techcat-sec.js',
-         'catalog.html', 'about.html', 'privacy.html', 'acct-core.js', 'company.js', 'cad-import.js', 'house3d.js', 'guillotine.js', 'deck3d.js', 'real3d.js', 'kitchen.html', 'kitchen-core.js', 'kitchen3d.js', 'pdf-text.js', 'dwg-read.js', 'mz-i18n.js', 'i18n-en-acct.js', 'i18n-en-dash.js', 'i18n-en-proc.js', 'version.json']
+         'catalog.html', 'about.html', 'privacy.html', 'acct-core.js', 'company.js', 'cad-import.js', 'house3d.js', 'guillotine.js', 'deck3d.js', 'real3d.js', 'kitchen.html', 'kitchen-core.js', 'kitchen3d.js', 'kitchen-plan.js', 'pdf-text.js', 'dwg-read.js', 'mz-i18n.js', 'i18n-en-acct.js', 'i18n-en-dash.js', 'i18n-en-proc.js', 'version.json']
 PROD_EXTRA_DIRS = ['tests', 'tools', 'fonts', 'catalog-images/tc']
 BASE = 'https://management4w-beep.github.io/merzona-tool/'
 BANNER = ('<div id="mzBetaRibbon" style="position:fixed;left:8px;bottom:8px;z-index:2147483000;background:#c0392b;color:#fff;'
@@ -50,7 +50,7 @@ SUFIYA = {
               '1tQkVAUHGy9_Tm2JZxlkkTvGUTxAWM8uS': '1CYCE3CwiGDRV5itxLCxhWE-fmf-JtMmC',   # عروض الأسعار (فرع سوريا)
               '1FL-I0R4qXdAtqLF8JgcranzKsffKgLzy': '1bxdG5pi0x9Vlkzmpc1KCXzwUYrnXnilG'},  # نسخ الداشبورد الاحتياطية
     # الكتالوج: 🆕 2026-11-20 (حمدي: "خلي كتالوج صوفية من مجلد ميرزونا") - نفس مجلد ميرزونا (13Qxtn...)، قراءة بس من صوفيه
-    'skip': ['about.html', 'privacy.html', 'googleeaa4937c2234d2e6.html', 'kitchen.html', 'kitchen-core.js', 'kitchen3d.js'],
+    'skip': ['about.html', 'privacy.html', 'googleeaa4937c2234d2e6.html', 'kitchen.html', 'kitchen-core.js', 'kitchen3d.js', 'kitchen-plan.js'],
 }
 # أول سكربت بالصفحة: كل مفاتيح التخزين بتصير "sufiya:..." - هيك ولا جهاز/جلسة/مسودة بتختلط مع ميرزونا
 STORAGE_SHIM = r"""<script>/* sufiya storage */(function(){try{var P='sufiya:',S=Storage.prototype,g=S.getItem,s=S.setItem,r=S.removeItem,k=S.key,L=Object.getOwnPropertyDescriptor(S,'length').get;

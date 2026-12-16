@@ -1,0 +1,71 @@
+/* ميرزونا - مسقط المطبخ: رسم الغرفة بمقاساتها وسحب الباب والشباك والمي والغاز عليها (بالسنتي) */
+(function(){
+'use strict';
+var K=window.MZK, NS={door:'باب',window:'شباك',water:'مي',gas:'غاز'}, COL={door:'#8a5a34',window:'#3b9fd6',water:'#2f7bd0',gas:'#d9822b'}, DW={door:90,window:120,water:15,gas:15};
+var host, api, sel=-1, drag=null;
+function depth(d){ return d.depth||Math.max(d.shape==='I'?300:d.B+90, d.shape==='U'?d.C+90:300); }
+function len(d,w){ return (w==='A'||w==='D')?d.A:depth(d); }
+function rectOf(d,w,at,l,th){ var D=depth(d); return w==='A'?[at,-th/2,l,th]:w==='D'?[at,D-th/2,l,th]:w==='B'?[-th/2,at,th,l]:[d.A-th/2,at,th,l]; }
+function R(r,fill,extra){ return '<rect x="'+r[0]+'" y="'+r[1]+'" width="'+r[2]+'" height="'+r[3]+'" fill="'+fill+'" '+(extra||'')+'/>'; }
+function T(x,y,s,size,rot,color){ return '<text x="'+x+'" y="'+y+'" font-size="'+(size||12)+'" fill="'+(color||'#333')+'" text-anchor="middle" dominant-baseline="middle"'+(rot?' transform="rotate('+rot+' '+x+' '+y+')"':'')+' style="pointer-events:none">'+s+'</text>'; }
+function svg(d, selected, selMod){
+  var W=d.A, D=depth(d), s='', fs=Math.max(11,W/32);
+  s+=R([0,0,W,D],'#fbfaf7','stroke="#444" stroke-width="6"');
+  K.runs(d).forEach(function(r){ var p=K.runStart(d,r); d.base[r].forEach(function(m,i){
+    var w=K.footprint(m), id=r+':base:'+i, t=K.BY[m.a].where==='tall', dp=58;
+    var rc=r==='A'?[p,0,w,dp]:r==='B'?[0,p,dp,w]:[W-dp,p,dp,w];
+    var fill=id===selMod?'#ff8c1a':m.a==='sink'?'#cfe8f7':/^(oven|hob|range)$/.test(m.a)?'#f6d5c2':t?'#d8cbb4':m.a==='filler'?'#bbb':'#ecdfc6';
+    s+=R(rc,fill,'stroke="#6b5d45" stroke-width="1.5" data-mod="'+id+'" style="cursor:pointer"');
+    if(w>=20) s+=T(rc[0]+rc[2]/2, rc[1]+rc[3]/2, Math.round(w)+(m.a==='sink'?' مغسلة':/^(oven|hob|range)$/.test(m.a)?' غاز':/^fridge|^freezer/.test(m.a)?' براد':''), fs*.85, r==='A'?0:-90);
+    p+=w; }); });
+  ((d.room&&d.room.open)||[]).forEach(function(o,i){
+    if(o.t==='door'){ var h=o.wall==='A'?[o.at,0]:o.wall==='B'?[0,o.at]:o.wall==='C'?[W,o.at]:[o.at,D];
+      var a=o.wall==='A'?[h[0],o.w, h[0]+o.w,0, 1]:o.wall==='B'?[o.w,h[1], 0,h[1]+o.w, 1]:o.wall==='C'?[W-o.w,h[1], W,h[1]+o.w, 0]:[h[0],D-o.w, h[0]+o.w,D, 1];
+      s+='<path d="M'+h[0]+' '+h[1]+' L'+a[0]+' '+a[1]+' A'+o.w+' '+o.w+' 0 0 '+a[4]+' '+a[2]+' '+a[3]+'" fill="none" stroke="'+COL.door+'" stroke-width="2" stroke-dasharray="6 4"/>'; }
+    var rc=rectOf(d,o.wall,o.at,o.w,i===selected?18:12);
+    s+=R(rc,COL[o.t],'data-op="'+i+'" style="cursor:move"'+(i===selected?' stroke="#000" stroke-width="3"':''));
+    var cx=rc[0]+rc[2]/2, cy=rc[1]+rc[3]/2, off=fs*1.1;
+    s+=T(o.wall==='B'?cx+off:o.wall==='C'?cx-off:cx, o.wall==='A'?cy+off:o.wall==='D'?cy-off:cy, NS[o.t], fs*.8, 0, COL[o.t]);
+  });
+  s+=T(W/2,-fs*1.4,Math.round(W)+' سم',fs)+T(-fs*1.6,D/2,Math.round(D)+' سم',fs,-90);
+  /* مقابض السحب: عرض الغرفة وعمقها وأطوال أضلاع الكباين */
+  function H(x,y,n){ return '<circle cx="'+x+'" cy="'+y+'" r="'+Math.max(9,W/40)+'" fill="#0a84ff" fill-opacity=".85" data-h="'+n+'" style="cursor:grab"/>'; }
+  s+=H(W,D,'room'); if(d.shape!=='I') s+=H(58,d.B,'B'); if(d.shape==='U') s+=H(W-58,d.C,'C');
+  var pad=Math.max(45,W/10);
+  return '<svg viewBox="'+(-pad)+' '+(-pad)+' '+(W+2*pad)+' '+(D+2*pad)+'" style="width:100%;max-height:70vh;touch-action:none;background:#fff" direction="rtl">'+s+'</svg>';
+}
+function pt(e){ var el=host.querySelector('svg'), p=el.createSVGPoint(); p.x=e.clientX; p.y=e.clientY; return p.matrixTransform(el.getScreenCTM().inverse()); }
+function snap(v){ return Math.round(v/5)*5; }
+function clamp(v,a,b){ return Math.max(a,Math.min(b,v)); }
+function place(d,o,p){ var D=depth(d), dist={A:Math.abs(p.y),D:Math.abs(p.y-D),B:Math.abs(p.x),C:Math.abs(p.x-d.A)};
+  var w=Object.keys(dist).sort(function(a,b){return dist[a]-dist[b];})[0], v=(w==='A'||w==='D')?p.x:p.y;
+  o.wall=w; o.at=clamp(snap(v-o.w/2),0,Math.max(0,len(d,w)-o.w)); }
+function draw(){
+  var d=api.design(), op=d.room.open; if(sel>=op.length) sel=-1;
+  var o=op[sel], tools=Object.keys(NS).map(function(k){ return '<button data-add="'+k+'">＋ '+NS[k]+'</button>'; }).join('');
+  host.innerHTML='<div class="row" style="margin-bottom:6px">'+tools+'</div>'+svg(d,sel,api.selected())
+   +(o?'<div class="g" style="margin-top:6px"><label>عرض الـ'+NS[o.t]+'<input type="number" id="opW" value="'+o.w+'"></label><label>بعده عن الزاوية<input type="number" id="opAt" value="'+o.at+'"></label><label>&nbsp;<button id="opDel">شيل</button></label></div>':'')
+   +'<div class="g" style="margin-top:6px"><label>عمق الغرفة<input type="number" id="rD" value="'+depth(d)+'"></label></div>'
+   +'<div class="muted">اسحب الباب والشباك لمكانهم، والنقط الزرقا لتكبير الغرفة وأضلاع الكباين. كبوس عأي كبينة لتعدّلها.</div>';
+  Array.prototype.forEach.call(host.querySelectorAll('[data-add]'),function(b){ b.onclick=function(){ var t=b.getAttribute('data-add');
+    var o={t:t,wall:t==='door'?'D':'A',w:DW[t],at:snap(d.A*({door:.5,window:.5,water:.3,gas:.75})[t]-DW[t]/2)}; op.push(o); sel=op.length-1; api.commit(true); }; });
+  if(o){ host.querySelector('#opW').onchange=function(){ o.w=clamp(+this.value||o.w,10,300); api.commit(true); };
+    host.querySelector('#opAt').onchange=function(){ o.at=clamp(+this.value||0,0,len(d,o.wall)); api.commit(true); };
+    host.querySelector('#opDel').onclick=function(){ op.splice(sel,1); sel=-1; api.commit(true); }; }
+  host.querySelector('#rD').onchange=function(){ d.depth=clamp(+this.value||depth(d),150,900); api.commit(false); };
+  var el=host.querySelector('svg');
+  el.onpointerdown=function(e){ var t=e.target, i=t.getAttribute('data-op'), h=t.getAttribute('data-h'), m=t.getAttribute('data-mod');
+    if(i!==null){ sel=+i; drag={op:sel}; } else if(h){ drag={h:h}; } else if(m){ api.pick(m); return; } else return;
+    e.preventDefault();
+    var move=function(ev){ var p=pt(ev), d=api.design();
+      if(drag.op!==undefined) place(d,d.room.open[drag.op],p);
+      else if(drag.h==='room'){ d.A=clamp(snap(p.x),120,900); d.depth=clamp(snap(p.y),150,900); }
+      else d[drag.h]=clamp(snap(p.y),90,700);
+      host.querySelector('svg').outerHTML=svg(d,sel,api.selected()); };
+    var up=function(){ window.removeEventListener('pointermove',move); window.removeEventListener('pointerup',up); window.removeEventListener('pointercancel',up);
+      var kind=drag; drag=null; api.commit(kind.op!==undefined?true:(kind.h?'size':false)); };
+    window.addEventListener('pointermove',move); window.addEventListener('pointerup',up); window.addEventListener('pointercancel',up);
+  };
+}
+window.MZKPlan={init:function(el,a){ host=el; api=a; }, draw:draw, depth:depth};
+})();
