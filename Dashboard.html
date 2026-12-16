@@ -1794,6 +1794,19 @@ table.settlement-sign td b{ display:block; margin-bottom:6px; font-size:13px; }
     </div>
     <div id="catTechPane">
 
+    <!-- 🍳 2026-12-16: قسم المطابخ (ميرزونا بس - مخفي بصوفيه) -->
+    <div class="panel" id="kitchenPanel">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between;">
+        <div><p class="panel-title" style="margin:0;">🍳 تصميم المطابخ ثلاثي الأبعاد</p>
+          <div style="font-size:12.5px;color:var(--muted);">تقسيمات مقترحة، تبديل الإكسسوارات وحركة فتحها. رابط الزبون بلا أي سعر.</div></div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <a class="export-btn" id="kitchenOpen" href="kitchen.html" target="_blank" rel="noopener" style="text-decoration:none;">👁️ افتح</a>
+          <button type="button" class="export-btn" id="kitchenCopy" onclick="(function(){ var u = new URL('kitchen.html?c=1', location.href).href; try{ navigator.clipboard.writeText(u); alert('انسخ رابط الزبون: ' + u); }catch(e){ prompt('الرابط:', u); } })()">🔗 رابط للزبون</button>
+        </div>
+      </div>
+      <script>if(/\/sufiya\//i.test(location.pathname)) document.getElementById('kitchenPanel').style.display='none';</script>
+    </div>
+
     <!-- 📘 2026-11-22 (حمدي: "الكتالوج الفني... بدي ارسله للزباين المهندسين... بطريقة سلسة وبروفيشنال"): نسخة للزبائن -->
     <div class="panel" id="techCatPanel">
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between;">

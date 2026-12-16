@@ -5015,6 +5015,41 @@ async def t_users_columns(p, b, port):
     await ctx.close()
 
 
+async def t_kitchen(p, b, port):
+    """🍳 تصميم المطابخ (2026-12-16): تقسيمات، حركة كل قطعة، رابط الزبون بلا أسعار، ملف الأسعار عند المالك"""
+    print('• 🍳 تصميم المطابخ ثلاثي الأبعاد')
+    fx = os.path.join(ROOT, 'tests', 'e2e', 'fixtures', 'three')
+    async def open_k(q, mobile=False):
+        ctx = await new_ctx(p, b, mobile=mobile)
+        await ctx.route('https://cdnjs.cloudflare.com/**', lambda r: r.fulfill(path=os.path.join(fx, 'three.min.js'), content_type='application/javascript'))
+        await ctx.route('https://cdn.jsdelivr.net/**', lambda r: r.fulfill(path=os.path.join(fx, 'OrbitControls.js'), content_type='application/javascript'))
+        pg = await ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+        await pg.goto('http://127.0.0.1:%d/kitchen.html%s' % (port, q)); await pg.wait_for_function('window.MZK3D && MZK3D.ids().length > 3')
+        return ctx, pg, errs
+    ctx, pg, errs = await open_k('')
+    r = await pg.evaluate("""()=>{ const K=MZK, bad=[]; ['I','L','U'].forEach(s=>Object.keys(K.STYLES).forEach(st=>[[200,120,120],[300,200,200],[390,240,240],[600,400,350]].forEach(x=>{ const d=K.generate({shape:s,a:x[0],b:x[1],c:x[2]},st);
+        K.runs(d).forEach(r=>['base','up'].forEach(l=>{ if(K.used(d[l][r])-K.runLen(d,r)>0.01) bad.push([s,st,x[0],r,l]); d[l][r].forEach(m=>{ const a=K.BY[m.a]; if(a.where!=='corner'&&m.a!=='gap'&&a.id!=='udoor'&&a.ws.indexOf(m.w)<0) bad.push([m.a,m.w]); }); })); }))); return bad; }""")
+    check(r == [], 'كل التقسيمات المقترحة ضمن طول الحيط وبعرض مناسب لكل قطعة ' + str(r[:3]))
+    r = await pg.evaluate("""()=>{ const K=MZK, bad=[]; Object.keys(K.STYLES).forEach(st=>[['I',300],['I',450],['L',300],['L',390],['U',330],['U',420]].forEach(x=>{ const d=K.generate({shape:x[0],a:x[1],b:240,c:240},st); K.check(d).filter(y=>y.sev==='bad').forEach(y=>bad.push([st,x,y.msg])); })); return bad; }""")
+    check(r == [], 'التقسيمات المقترحة بلا أخطاء منطقية (مغسلة/غاز/براد/زاوية) ' + str(r[:2]))
+    r = await pg.evaluate("""()=>{ const K=MZK, d={shape:'I',A:250,B:0,C:0,base:{A:[K.M('sink',60),K.M('oven',60),K.M('fridge',70)],B:[],C:[]},up:{A:[K.M('udoor',60),K.M('window',60),K.M('gap',70)],B:[],C:[]}}; return K.check(d).filter(y=>y.sev==='bad').map(y=>y.msg).join('|'); }""")
+    check('المغسلة' in r and 'براد' in r and 'شباك' in r, 'الفحص بيكشف الغاز لزق المغسلة والبراد وتحت الشباك ' + r)
+    check(await pg.evaluate('MZK.inner(60)') == 56.4, 'العرض الداخلي = العرض ناقص 36 مم')
+    await pg.click('#bOpen'); await pg.wait_for_timeout(300)
+    await pg.click('#runs [data-id="A:base:1"]')
+    check(await pg.is_visible('#sel') and not await pg.is_visible('#c'), 'لوحة القطعة ظاهرة، وحقل الضلع التالت مخفي بشكل L')
+    await pg.set_input_files('#pf', files=[{'name': 'p.json', 'mimeType': 'application/json', 'buffer': b'{"101055": 7, "26021": 1}'}]); await pg.wait_for_timeout(300)
+    check('تكلفة شراء الإكسسوارات' in await pg.inner_text('#cost'), 'ملف الأسعار بيتحمل وبيحسب عند المالك')
+    link = await pg.evaluate("localStorage.getItem('mz-kitchen-design')")
+    check(not errs, 'بلا أخطاء ' + str(errs[:2])); await ctx.close()
+    ctx, pg, errs = await open_k('?c=1#d=' + link, mobile=True)
+    check(not await pg.is_visible('#owner') and not await pg.is_visible('#bLink') and '$' not in await pg.inner_text('body'), 'رابط الزبون بلا أي سعر')
+    check(await pg.evaluate('document.documentElement.scrollWidth <= innerWidth'), 'عالموبايل بلا تمرير جانبي')
+    check(not errs, 'بلا أخطاء عالموبايل ' + str(errs[:2])); await ctx.close()
+    pub = ''.join(open(os.path.join(SRC, f), encoding='utf8').read() for f in ('kitchen.html', 'kitchen-core.js', 'kitchen3d.js'))
+    check("'101081':" not in pub and 'price":' not in pub, 'ملفات الصفحة العامة ما فيها جدول أسعار')
+
+
 async def main():
     tmp = prepare(); httpd = serve(tmp); port = httpd.server_address[1]
     print('فحص:', SRC)
@@ -5022,7 +5057,7 @@ async def main():
         b = await p.chromium.launch()
         only = sys.argv[sys.argv.index('--only') + 1].split(',') if '--only' in sys.argv else None
         for fn, args in [(t_types_and_roundtrip, ()), (t_old_misguessed, ()), (t_handrail_plan, ()), (t_handrail_template, ()), (t_note_pdf_import, ()), (t_supply_item_change, ()), (t_syria_wording, ()), (t_quote_options, ()), (t_glass_partition, ()), (t_dup_quote_new_client, ()), (t_glass_on_sketch, ()), (t_hr_print_total, ()), (t_row_insert_below, ()), (t_items_manager_audit, ()), (t_print_hides_toasts, ()), (t_plan_any_item, ()), (t_wd_header_toggle, ()), (t_shower_mount, ()), (t_design_partial_ref, ()), (t_handrail_draw, (False,)), (t_handrail_draw, (True,)), (t_edit_panel, (False,)), (t_edit_panel, (True,)), (t_catalog, ()), (t_drive_proxy, ()),
-                         (t_share_pdf, ()), (t_deck3d, ()), (t_acct_partners, ()), (t_share_pick, ()), (t_cad_import, ()), (t_quotes_server, ()), (t_company, ()), (t_fx_bar, ()), (t_acct_ai, ()), (t_acct_en, ()), (t_acct_review, ()), (t_dash_en, ()), (t_auth_headers, ()), (t_payroll_auto, ()), (t_warranty_template, ()), (t_hr3d_toolbar, ()), (t_print_titles, ()), (t_dash_accountant, ()), (t_quote_status, ()), (t_tickets, ()), (t_sliding_ids, ()), (t_view_version, ()), (t_shower_wall, ()), (t_camera_quad, ()), (t_house3d, ()), (t_room3d_scenes, ()), (t_room_open_seg, ()), (t_room_giy3d, ()), (t_house3d_items, ()), (t_louver_roof, ()), (t_merge_rows, ()), (t_guillotine, ()), (t_real3d, ()), (t_real3d_pergola, ()), (t_pergola_posts, ()), (t_hr_sizes_steppers, ()), (t_survey, ()), (t_cutplan, ()), (t_install_checklist, ()), (t_techcat, ()), (t_catalog_manage, ()), (t_techcat_video_edit, ()), (t_back_button, ()), (t_design_new_item_confirm, ()), (t_mobile_delete_item, ()), (t_refresh_restore, ()), (t_items_sync, ()), (t_dash_items_mgr, ()), (t_activity_log, ()), (t_proc_products, ()), (t_collections, ()), (t_acct_statement_wa, ()), (t_acct_syp_invoice, ()), (t_owner_stale_session, ()), (t_dash_seed_load, ()), (t_users_columns, ()), (t_save_speed, ()), (t_fast_save, ()), (t_fast_save_real_pdf, ()), (t_wa_quote_draft, ()), (t_wa_pdf, ()), (t_price_sync, ()), (t_sufiya_site, (tmp,))]:
+                         (t_share_pdf, ()), (t_deck3d, ()), (t_acct_partners, ()), (t_share_pick, ()), (t_cad_import, ()), (t_quotes_server, ()), (t_company, ()), (t_fx_bar, ()), (t_acct_ai, ()), (t_acct_en, ()), (t_acct_review, ()), (t_dash_en, ()), (t_auth_headers, ()), (t_payroll_auto, ()), (t_warranty_template, ()), (t_hr3d_toolbar, ()), (t_print_titles, ()), (t_dash_accountant, ()), (t_quote_status, ()), (t_tickets, ()), (t_sliding_ids, ()), (t_view_version, ()), (t_shower_wall, ()), (t_camera_quad, ()), (t_house3d, ()), (t_room3d_scenes, ()), (t_room_open_seg, ()), (t_room_giy3d, ()), (t_house3d_items, ()), (t_louver_roof, ()), (t_merge_rows, ()), (t_guillotine, ()), (t_real3d, ()), (t_real3d_pergola, ()), (t_pergola_posts, ()), (t_hr_sizes_steppers, ()), (t_survey, ()), (t_cutplan, ()), (t_install_checklist, ()), (t_techcat, ()), (t_catalog_manage, ()), (t_techcat_video_edit, ()), (t_back_button, ()), (t_design_new_item_confirm, ()), (t_mobile_delete_item, ()), (t_refresh_restore, ()), (t_items_sync, ()), (t_dash_items_mgr, ()), (t_activity_log, ()), (t_proc_products, ()), (t_collections, ()), (t_acct_statement_wa, ()), (t_acct_syp_invoice, ()), (t_owner_stale_session, ()), (t_dash_seed_load, ()), (t_users_columns, ()), (t_save_speed, ()), (t_fast_save, ()), (t_fast_save_real_pdf, ()), (t_wa_quote_draft, ()), (t_wa_pdf, ()), (t_price_sync, ()), (t_kitchen, ()), (t_sufiya_site, (tmp,))]:
             if only and fn.__name__ not in only: continue
             await fn(p, b, port, *args)
         await b.close()
