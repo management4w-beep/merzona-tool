@@ -5105,6 +5105,21 @@ async def t_kitchen_smart(p, b, port):
     check(d['draft'] and d['shape'] == 'L' and d['A'] == 390 and d['B'] == 240 and not d['base']['A'] and not await pg.is_visible('#view'), 'بعد الرسم: مسقط فاضي والمجسم مخفي ' + str((d['shape'], d['A'], d['B'])))
     await pg.click('#plan [data-add="water"]')
     check(not (await pg.evaluate(st))['base']['A'], 'إضافة المي ما بتصمّم لحالها')
+    # 🪟 وضع الشباك بالكبس: حيط، بالنص، أسهم، عرض، وكبسة عالحيط بالرسمة
+    op = "(()=>%s.room.open.filter(x=>x.t==='window')[0])()" % st
+    await pg.click('#plan [data-add="window"]')
+    await pg.click('#plan [data-wall="B"]'); w = await pg.evaluate(op)
+    check(w['wall'] == 'B' and w['w'] == 120, 'كبسة بتنقل الشباك لحيط الشمال ' + str(w))
+    at = w['at']; await pg.click('#plan [data-mv="5"]'); w = await pg.evaluate(op)
+    check(w['at'] == at + 5, 'السهم بيحركه 5 سم ' + str((at, w['at'])))
+    await pg.click('#plan [data-ww="90"]'); w = await pg.evaluate(op)
+    check(w['w'] == 90, 'عرض الشباك بكبسة ' + str(w))
+    await pg.click('#plan [data-wall="A"]')
+    xy = await pg.evaluate("(()=>{const s=document.querySelector('#plan svg'); s.scrollIntoView({block:'center'}); const d=%s, p=s.createSVGPoint(); p.x=d.A; p.y=60; const q=p.matrixTransform(s.getScreenCTM()); return [q.x,q.y]})()" % st)
+    await pg.touchscreen.tap(xy[0], xy[1]); await pg.wait_for_timeout(300); w = await pg.evaluate(op)
+    check(w['wall'] == 'C', 'كبسة عالحيط بالرسمة بتنقل الشباك لهونيك ' + str(w))
+    check(await pg.locator('#plan [data-h]').count() == 0 and 'pan-y' in await pg.eval_on_selector('#plan svg', 'e=>getComputedStyle(e).touchAction'), 'باللمس: الرسمة بتمرّر الشاشة وما في نقط بتعلق')
+    await pg.click('#opDel')
     # ردّ فيه غلط ← بيرجع يسأل مع الملاحظات ← التاني مقبول
     replies.extend([(200, wrong), (200, good)])
     await pg.fill('#wish', 'بدنا جلاية')

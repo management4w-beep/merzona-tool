@@ -27,6 +27,8 @@ main.no3d{display:block;height:auto} main.no3d #view{display:none} main.no3d #si
 button.big{width:100%;padding:12px;font-size:16px;font-weight:700} #bDesign{background:#ff7a00;border-color:#ff7a00;color:#fff;margin-top:8px} button:disabled{opacity:.6}
 textarea{font:inherit;font-size:14px;width:100%;border:1px solid #cfd3d9;border-radius:8px;padding:6px}
 @media(max-width:800px){ main{display:block;height:auto} #view{height:38vh;position:sticky;top:0;z-index:2} #side{overflow:visible} header h1{font-size:14px} }
+/* باللمس: السحب لفوق ولتحت بيمرّر الشاشة حتى فوق المجسم، ويمين وشمال بيبرمه */
+@media(pointer:coarse){ #view canvas{touch-action:pan-y!important} #side button{min-height:40px} }
 </style>
 </head>
 <body>
