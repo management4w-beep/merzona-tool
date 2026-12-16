@@ -45,6 +45,12 @@ table{width:100%;border-collapse:collapse;font-size:13px} td,th{border-bottom:1p
     <div class="g">
       <label>الدرفة<select id="door"><option value="alg">ألمنيوم وزجاج</option><option value="alp">ألمنيوم مصمت</option><option value="wood">خشب</option></select></label>
       <label>اللون<select id="color"><option value="anthracite">رمادي فحمي</option><option value="black">أسود</option><option value="white">أبيض</option><option value="champagne">شامبين</option><option value="oak">سنديان</option><option value="walnut">جوزي</option></select></label>
+      <label>الرخامة<select id="top"><option value="marble">رخام أبيض</option><option value="black">غرانيت أسود</option><option value="beige">بيج</option><option value="grey">رمادي</option><option value="wood">خشبي</option></select></label>
+      <label>خلف الرخامة<select id="splash"><option value="white">أبيض</option><option value="grey">رمادي</option><option value="black">أسود</option><option value="beige">بيج</option><option value="blue">أزرق</option></select></label>
+      <label>الأجهزة<select id="appl"><option value="steel">ستانلس</option><option value="black">أسود</option><option value="white">أبيض</option></select></label>
+      <label>الغاز<select id="hob"><option value="gas">غاز</option><option value="electric">كهربا سيراميك</option></select></label>
+      <label>المغسلة<select id="sink"><option value="single">جرن واحد</option><option value="double">جرنين</option></select></label>
+      <label>إنارة ليد تحت العلوي<select id="led"><option value="1">مع</option><option value="">بدون</option></select></label>
       <label>ستاند تعليق جداري<select id="rail"><option value="">بدون</option><option value="1">مع (403194)</option></select></label>
     </div>
   </div>
@@ -64,9 +70,10 @@ table{width:100%;border-collapse:collapse;font-size:13px} td,th{border-bottom:1p
 (function(){
 'use strict';
 var K=window.MZK, V=window.MZK3D, $=function(id){return document.getElementById(id);};
+var LOOKS=['door','color','top','splash','appl','hob','sink','led'];
 var q=new URLSearchParams(location.search), CLIENT=q.get('c')==='1', BRANCH=q.get('b')==='ae'?'ae':'sy';
 var WA={sy:'963939919670', ae:'971508471158'}, KEY='mz-kitchen-design', PKEY='mz-kitchen-cost';
-var design, look={door:'alg',color:'anthracite'}, sel=null, showCost=false;
+var design, look={door:'alg',color:'anthracite',top:'marble',splash:'white',appl:'steel',hob:'gas',sink:'single',led:'1'}, sel=null, showCost=false;
 function esc(s){ return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
 function get(k){ try{return localStorage.getItem(k);}catch(e){return null;} }
 function set(k,v){ try{localStorage.setItem(k,v);}catch(e){} }
@@ -75,8 +82,8 @@ function pack(){ return btoa(unescape(encodeURIComponent(JSON.stringify({d:desig
 function clean(o){
   var d=o.d, out={shape:['I','L','U'].indexOf(d.shape)>=0?d.shape:'I', A:num(d.A,120,900), B:num(d.B,90,700), C:num(d.C,90,700), rail:!!d.rail, base:{}, up:{}};
   ['base','up'].forEach(function(k){ ['A','B','C'].forEach(function(r){ out[k][r]=(d[k][r]||[]).slice(0,30).filter(function(m){return Object.prototype.hasOwnProperty.call(K.BY,m.a);})
-    .map(function(m){ return {a:m.a, w:num(m.w,10,120), x:(m.x||[]).filter(function(c){return Object.prototype.hasOwnProperty.call(K.ADDONS,c);})}; }); }); });
-  var l=o.l||{}; return {d:out, l:{door:['alg','alp','wood'].indexOf(l.door)>=0?l.door:'alg', color:$('color').querySelector('option[value="'+String(l.color).replace(/\W/g,'')+'"]')?l.color:'anthracite'}};
+    .map(function(m){ return {a:m.a, w:num(m.w,10,120), x:(m.x||[]).filter(function(c){return Object.prototype.hasOwnProperty.call(K.ADDONS,c)||Object.prototype.hasOwnProperty.call(K.TOP,c);})}; }); }); });
+  var l=o.l||{}, lk={}; LOOKS.forEach(function(k){ var v=Array.prototype.map.call($(k).options,function(x){return x.value;}); lk[k]=v.indexOf(l[k])>=0?l[k]:look[k]; }); return {d:out, l:lk};
 }
 function num(v,a,b){ v=Number(v); return isFinite(v)?Math.max(a,Math.min(b,v)):a; }
 function load(){
@@ -95,7 +102,7 @@ function options(level,cur){
 function label(o){ return o.name+(K.VIRTUAL[o.id]?'':' · '+o.id); }
 function update(refit){
   $('shape').value=design.shape; $('a').value=design.A; if(design.B) $('b').value=design.B; if(design.C) $('c').value=design.C;
-  $('door').value=look.door; $('color').value=look.color; $('rail').value=design.rail?'1':'';
+  LOOKS.forEach(function(k){ $(k).value=look[k]; }); $('rail').value=design.rail?'1':'';
   $('cl').hidden=design.shape!=='U'; $('b').parentNode.hidden=design.shape==='I';
   V.select(sel); V.rebuild(design,look); if(refit) V.frame(design,null);
   renderSel(); renderRuns(); renderList(); if(!CLIENT) set(KEY,pack());
@@ -111,10 +118,12 @@ function renderSel(){
   if(a.ws.indexOf(m.w)<0 && m.a!=='gap') warn.push('هالقطعة ما بتركب على هالعرض');
   if(look.door!=='wood' && ['swing','lemans','topen','trot','waste'].indexOf(a.anim)>=0) warn.push('مع درفة الألمنيوم نتأكد من تثبيت القطعة والمفصلة');
   var addons=K.addonsFor(m).map(function(c){ return '<button data-x="'+c+'" class="'+(m.x.indexOf(c)>=0?'on':'')+'">'+esc(K.ADDONS[c][1])+'</button>'; }).join('');
+  var tops=K.topFor(m).map(function(c){ return '<button data-x="'+c+'" class="'+(m.x.indexOf(c)>=0?'on':'')+'">'+esc(K.TOP[c])+'</button>'; }).join('');
   box.hidden=false;
   box.innerHTML='<h2>'+RN[p[0]]+'، '+LV[level]+': '+esc(a.name)+'</h2><div class="g" style="grid-template-columns:2fr 1fr"><label>شو بدك هون<select id="sAcc">'+opts+'</select></label><label>العرض<select id="sW">'+ws+'</select></label></div>'
     +'<div class="row"><button class="p" id="sOpen">'+(V.isOpen(sel)?'سكّر':'افتح')+'</button><button id="sFocus">قرّب</button><button id="sPrev">قدّم</button><button id="sNext">أخّر</button><button id="sDel">شيل</button><button id="sX">✕</button></div>'
     +(addons?'<div class="muted" style="margin-top:8px">تقطيعات جوا الدرج:</div><div class="row chips">'+addons+'</div>':'')
+    +(tops?'<div class="muted" style="margin-top:8px">أجهزة وأغراض هون:</div><div class="row chips">'+tops+'</div>':'')
     +'<div class="muted" style="margin-top:8px">'+info+'</div>'+(warn.length?'<div class="warn">⚠️ '+warn.map(esc).join('<br>⚠️ ')+'</div>':'');
   $('sAcc').onchange=function(){ var o=K.BY[this.value]; m.a=o.id; if(o.ws.indexOf(m.w)<0) m.w=o.ws[0]; m.x=[]; V.toggle(sel,0); update(); };
   $('sW').onchange=function(){ m.w=+this.value; m.x=[]; update(); };
@@ -144,6 +153,8 @@ function accessories(){ var b=K.bom(design,opt()); return Object.keys(b).filter(
 function renderList(){
   var rows=accessories();
   $('list').innerHTML=rows.length?'<table><tr><th>الكود</th><th>القطعة</th><th>عدد</th></tr>'+rows.map(function(r){ return '<tr><td dir="ltr">'+r[0]+'</td><td>'+esc(r[1])+'</td><td>'+r[2]+'</td></tr>'; }).join('')+'</table>':'<div class="muted">ما في إكسسوارات مختارة.</div>';
+  var ap=K.appliances(design), names2=Object.keys(ap);
+  if(names2.length) $('list').innerHTML+='<div class="muted" style="margin-top:8px">الأجهزة:</div><table>'+names2.map(function(n){ return '<tr><td>'+esc(n)+'</td><td>'+ap[n]+'</td></tr>'; }).join('')+'</table>';
   renderCost();
 }
 var HW={'813034':'مفصلة هيدروليك','817111':'زند رفع درفة','817121':'مكنة رفع درفتين','811627':'سكة تاندوم 50','821054':'سكة مع جنب وسط','26021':'رجل مع قاعدة 16-10'};
@@ -166,10 +177,10 @@ V.init($('view'), function(id){ if(sel===id){ V.toggle(id); renderSel(); } else 
 load();
 Object.keys(K.STYLES).forEach(function(k){ var b=document.createElement('button'); b.textContent=K.STYLES[k].name; b.onclick=function(){ V.openAll(0); make(k); update(true); }; $('styles').appendChild(b); });
 ['shape','a','b','c'].forEach(function(i){ $(i).onchange=function(){ V.openAll(0); make(design.style||'full'); update(true); }; });
-$('door').onchange=function(){ look.door=this.value; update(); }; $('color').onchange=function(){ look.color=this.value; update(); }; $('rail').onchange=function(){ design.rail=!!this.value; update(); };
+LOOKS.forEach(function(k){ $(k).onchange=function(){ look[k]=this.value; update(); }; }); $('rail').onchange=function(){ design.rail=!!this.value; update(); };
 $('bOpen').onclick=function(){ V.openAll(1); renderSel(); }; $('bClose').onclick=function(){ V.openAll(0); renderSel(); }; $('bAll').onclick=function(){ V.frame(design,null); };
 $('bLink').onclick=function(){ copy(clientUrl()); }; $('bLink').hidden=CLIENT;
-$('bSend').onclick=function(){ var t='تصميم مطبخ ميرزونا\n'+accessories().map(function(r){return r[2]+' × '+r[1]+' ('+r[0]+')';}).join('\n')+'\n'+clientUrl(); window.open('https://wa.me/'+(CLIENT?WA[BRANCH]:'')+'?text='+encodeURIComponent(t),'_blank'); };
+$('bSend').onclick=function(){ var ap=K.appliances(design); var t='تصميم مطبخ ميرزونا\n'+accessories().map(function(r){return r[2]+' × '+r[1]+' ('+r[0]+')';}).concat(Object.keys(ap).map(function(n){return ap[n]+' × '+n;})).join('\n')+'\n'+clientUrl(); window.open('https://wa.me/'+(CLIENT?WA[BRANCH]:'')+'?text='+encodeURIComponent(t),'_blank'); };
 update(true);
 })();
 </script>

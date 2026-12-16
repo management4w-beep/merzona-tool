@@ -3,6 +3,43 @@
 'use strict';
 var K=window.MZK, T, scene, cam, ren, ctl, rootG, mods=[], dirty=true, selId=null, outline=null;
 var LOOK={door:'alg', color:'anthracite'};
+var TOPS={marble:0xcfccc6, black:0x26272a, beige:0xcbb896, wood:0xa9794a, grey:0x8b8d90};
+var SPLASH={white:0xf2f0ea, grey:0xa9adb2, black:0x2c2e33, beige:0xd9c7a3, blue:0x7d9bb0};
+function glow(c){ var k='g'+c; if(!mat[k]) mat[k]=new T.MeshBasicMaterial({color:c}); return mat[k]; }
+var TOPMAT=function(){ return std(TOPS[LOOK.top]||TOPS.marble,0.3,0.15,1); }, APL=function(){ return LOOK.appl==='black'?std(0x1c1d20,0.2,0.7,1):LOOK.appl==='white'?std(0xf1f1ee,0.35,0.1,1):std(0xb9bec4,0.3,0.85,1); };
+var BLK=function(){ return std(0x17181a,0.12,0.6,1); };
+function cyl(p,r,h,x,y,z,m,r2){ var c=new T.Mesh(new T.CylinderGeometry(r/100,(r2||r)/100,h/100,24),m); c.position.set(x/100,(y+h/2)/100,z/100); c.castShadow=true; p.add(c); return c; }
+/* باب بينزل لقدام (فرن / جلاية) */
+function drop(g,parts,x,y,w,h,z,face){ var dg=group(g,x,y,z); face(dg); parts.push(function(t){ dg.rotation.x=1.5*ph(t,0,.6); }); return dg; }
+function ovenUnit(g,parts,x,y,w,h,z){ box(g,w,h,2,x,y,z-22,DARK()); basket(g,x+3,y+10,z-40,w-6,32,true,0);
+  box(g,w,9,3,x,y+h-9,z-2,APL()); for(var i=0;i<3;i++){ var k=cyl(g,1.6,2,x+w*.3+i*w*.2,y+h-5.5,z+1.6,DARK()); k.rotation.x=Math.PI/2; k.position.y=(y+h-4.5)/100; }
+  drop(g,parts,x,y,w,h-9,z,function(d){ box(d,w,h-9,2,0,0,-2,APL()); box(d,w-8,h-24,.6,4,6,0,BLK()); box(d,w-14,1.6,2,7,h-15,1,STEEL()); }); }
+function microUnit(g,parts,x,y,w,h,z){ box(g,w,h,1,x,y,z-34,DARK()); var pl=cyl(g,w*.25,1,x+w*.4,y+4,z-18,std(0xdfe8ea,.1,.2,.7));
+  var dg=group(g,x,0,z); box(dg,w*.76,h,2,0,y,-1,APL()); box(dg,w*.6,h-10,.5,w*.08,y+5,1,BLK()); box(dg,1.4,h-8,2,w*.71,y+4,1.6,STEEL());
+  box(g,w*.24,h,2,x+w*.76,y,z-1,BLK()); box(g,w*.14,4,.5,x+w*.81,y+h-9,z+1,glow(0x4fd1c5));
+  parts.push(function(t){ dg.rotation.y=-1.7*ph(t,0,.7); }); }
+function fridgeDoor(g,parts,x,y,w,h,z,side,m){ var dg=group(g,side<0?x:x+w,0,z), ox=side<0?0:-w;
+  box(dg,w-.4,h-.4,5,ox+.2,y+.2,0,m); box(dg,1.6,Math.min(60,h*.6),2.4,side<0?w-6:-w+4.4,y+h/2-Math.min(60,h*.6)/2,5,STEEL());
+  for(var i=0;i<Math.floor((h-20)/32);i++) basket(dg,ox+4,y+12+i*32,-10,w-8,9,false,1);
+  parts.push(function(t){ dg.rotation.y=(side<0?-1:1)*1.8*ph(t,0,.8); }); }
+function inside(g,x,y,w,h,d){ box(g,2,h,d,x,y,0,APL()); box(g,2,h,d,x+w-2,y,0,APL()); box(g,w-4,2,d,x+2,y,0,APL()); box(g,w-4,2,d,x+2,y+h-2,0,APL()); box(g,w-4,h-4,1,x+2,y+2,0,std(0xf4f7f8,.4,.05,1));
+  for(var i=1;i<Math.floor(h/28);i++){ var sy=y+i*h/Math.floor(h/28); box(g,w-4,.6,d-12,x+2,sy,2,std(0xbfe3ee,.05,.2,.45)); basket(g,x+4,sy+.6,6,w-8,d-20,false,1); } }
+function burners(g,x,w,y,d){ if(LOOK.hob==='electric'){ box(g,w-6,1,48,x+3,y,8,BLK()); [[.3,20],[.7,20],[.3,43],[.7,43]].forEach(function(p){ var r=new T.Mesh(new T.TorusGeometry(.08,.0025,6,30),glow(0xb4432f)); r.rotation.x=Math.PI/2; r.position.set((x+w*p[0])/100,(y+1.2)/100,p[1]/100); g.add(r); }); }
+  else { box(g,w-6,.8,48,x+3,y,8,w>70?STEEL():BLK()); var pts=[[.28,20],[.72,20],[.28,43],[.72,43]]; if(w>70) pts.push([.5,32]);
+    pts.forEach(function(p){ var cx=x+w*p[0]; cyl(g,4,1.6,cx,y+.8,p[1],DARK()); box(g,15,.9,1,cx-7.5,y+2.8,p[1]-.5,BLK()); box(g,1,.9,15,cx-.5,y+2.8,p[1]-7.5,BLK()); });
+    for(var i=0;i<4;i++) cyl(g,1.5,2,x+w*.3+i*w*.13,y+.8,52,STEEL()); } }
+/* أغراض على الرخامة */
+function counterItems(g,m,w){ var y=H.plinth+H.base+H.top, list=(m.x||[]).filter(function(c){ return K.TOP[c] && c!=='t_filter'; }), n=list.length; if(!n) return;
+  var area=m.a==='sink'?[0,w*.2]:[0,w], step=(area[1]-area[0])/n;
+  list.forEach(function(c,i){ var cx=area[0]+step*(i+.5), s=Math.min(1,step/(c==='t_micro'?46:22)), h=new T.Group(); h.position.set(cx/100,y/100,.24); h.scale.set(s,s,s); g.add(h);
+    if(c==='t_micro'){ box(h,44,26,32,-22,0,-12,APL()); box(h,28,18,.6,-19,4,20,BLK()); box(h,8,18,.6,12,4,20,DARK()); }
+    else if(c==='t_coffee'){ box(h,18,30,10,-9,0,-12,BLK()); box(h,18,3,22,-9,0,-2,BLK()); box(h,18,9,22,-9,26,-6,STEEL()); cyl(h,4,8,0,3,8,std(0xf4f4f0,.3,.1,1)); }
+    else if(c==='t_kettle'){ cyl(h,7,3,0,0,4,BLK()); cyl(h,5.5,18,0,3,4,STEEL(),7.5); box(h,2,13,3,8,6,2.5,BLK()); }
+    else if(c==='t_toaster'){ box(h,22,14,14,-11,1,-3,STEEL()); box(h,16,.6,3,-8,15,0,BLK()); box(h,16,.6,3,-8,15,6,BLK()); }
+    else if(c==='t_mixer'){ cyl(h,7,10,0,0,4,BLK(),8); cyl(h,6.5,18,0,10,4,std(0xbfe3ee,.05,.2,.5),4.5); cyl(h,6.8,2,0,28,4,BLK()); }
+    else if(c==='t_water'){ box(h,20,24,20,-10,0,-6,std(0xf1f1ee,.35,.1,1)); cyl(h,9,26,0,24,4,std(0x6fb4e8,.1,.1,.55)); box(h,3,3,3,-6,14,14,std(0xc0392b,.4,.1,1)); box(h,3,3,3,3,14,14,std(0x2f62b0,.4,.1,1)); }
+    else if(c==='t_air'){ cyl(h,11,24,0,0,3,BLK(),12); box(h,8,3,6,-4,10,13,STEEL()); } }); }
+function splash(g,x,w){ box(g,w,H.wallY-(H.plinth+H.base+H.top),.8,x,H.plinth+H.base+H.top,0,std(SPLASH[LOOK.splash]||SPLASH.white,0.15,0.1,1)); }
 var COLORS={white:0xe8e6e1, anthracite:0x45494f, black:0x222327, champagne:0xb29a70, oak:0xb98a58, walnut:0x6d4a30};
 var H={plinth:10, base:72, top:4, wallY:145, wall:72, wd:35, bd:58, tall:214};
 var mat={};
@@ -49,20 +86,40 @@ function build(m,level){
   var isUp=level==='up', isTall=a.where==='tall';
   var y0=isUp?H.wallY:H.plinth, h=isUp?H.wall:(isTall?H.tall:H.base), d=isUp?H.wd:H.bd, iw=w-2*t, z=d;
   var mirror=/R$/.test(m.a)||['101082','101056','304182','304184'].indexOf(m.a)>=0;
-  if(a.where==='corner'){ var gx=m.flip?w:0, cx=m.flip?0:K.CORNER_GAP; box(g,K.CORNER_GAP,h,1.8,gx,y0,d-1.8,WOOD()); box(g,K.CORNER_GAP,H.top,d+3,gx,H.plinth+H.base,0,std(0xcfccc6,0.3,0.15,1));
+  if(a.where==='corner'){ splash(g,0,w+K.CORNER_GAP); var gx=m.flip?w:0, cx=m.flip?0:K.CORNER_GAP; box(g,K.CORNER_GAP,h,1.8,gx,y0,d-1.8,WOOD()); box(g,K.CORNER_GAP,H.top,d+3,gx,H.plinth+H.base,0,TOPMAT());
     var c=new T.Group(); c.position.x=cx/100; g.add(c); corner(m,a,c,parts,w,h,d,y0); deco(m,c,w,y0,h,d); return {g:g,parts:parts}; }
-  if(m.a==='gap') return {g:g,parts:parts};
-  if(m.a==='fridge'){ box(g,w-4,185,d-2,2,2,1,STEEL()); box(g,1,70,1.5,6,105,d-1,DARK()); box(g,w-4,.4,.4,2,80,d-.9,DARK()); return {g:g,parts:parts}; }
-  if(m.a==='hood'){ box(g,w-2,9,d+10,1,y0,0,STEEL()); box(g,22,H.wall-9,20,w/2-11,y0+9,0,STEEL()); return {g:g,parts:parts}; }
+  var done={g:g,parts:parts};
+  if(!isUp && !isTall) splash(g,0,w);
+  if(m.a==='gap') return done;
+  if(m.a==='fridge'||m.a==='fridge2'||m.a==='freezer'){ var fm=APL(), fh=186; inside(g,2,3,w-4,fh,d-6);
+    if(m.a==='fridge2'){ fridgeDoor(g,parts,2,3,(w-4)*.42,fh,d-6,-1,fm); fridgeDoor(g,parts,2+(w-4)*.42,3,(w-4)*.58,fh,d-6,1,fm); }
+    else if(m.a==='freezer') fridgeDoor(g,parts,2,3,w-4,fh,d-6,-1,fm);
+    else { fridgeDoor(g,parts,2,3,w-4,122,d-6,-1,fm); fridgeDoor(g,parts,2,125,w-4,64,d-6,-1,fm); }
+    carcass(g,w,H.plinth+H.tall-195,d,195); front(g,0,195,w,H.plinth+H.tall-195,d); return done; }
+  if(m.a==='range'){ var top=H.plinth+H.base; box(g,w,8,d-6,0,0,0,DARK()); box(g,.8,top-8,d,0,8,0,APL()); box(g,.8,top-8,d,w-.8,8,0,APL()); box(g,w,3,d,0,top,0,APL()); box(g,w,12,4,0,top+3,0,APL());
+    ovenUnit(g,parts,1,24,w-2,top-24,d); box(g,w-2,15,2,1,8,d-2,APL()); burners(g,0,w,top+3,d); return done; }
+  if(m.a==='hood'){ box(g,w-2,9,d+10,1,y0,0,APL()); box(g,22,H.wall-9,20,w/2-11,y0+9,0,APL()); box(g,w-12,.4,30,6,y0-.4,8,glow(0xfff3c4)); return done; }
+  if(m.a==='window'){ var am=std(COLORS[LOOK.color],.35,.75,1); box(g,w-10,H.wall-4,1,5,y0+2,0,glow(0xbfe0f5)); [5,w/2-2,w-9].forEach(function(x){ box(g,4,H.wall-4,3,x,y0+2,0,am); }); [y0+2,y0+H.wall-6].forEach(function(y){ box(g,w-10,4,3,5,y,0,am); }); return done; }
+  if(isUp && LOOK.led) box(g,w-4,.6,2,2,y0-.6,d-8,glow(0xfff1b8));
+  if(m.a==='open'){ for(var os=0;os<3;os++){ box(g,w,2,24,0,y0+os*30,0,WOOD()); basket(g,3,y0+os*30+2,3,w-6,18,false,1); } return done; }
   if(!isUp) box(g,w,H.plinth,d-6,0,0,0,std(0x2b2d31,0.6,0.3,1));
-  carcass(g,w,h,d,y0);
+  if(['dish','washer','fridge'].indexOf(a.anim)<0||m.a==='fridgebi') carcass(g,w,h,d,y0);
   var an=a.anim, two=w>60;
   function doors(ang){ if(two){ hinged(g,parts,0,y0,w/2,h,z,-1,ang,0,.8); hinged(g,parts,w/2,y0,w/2,h,z,1,ang,0,.8);} else hinged(g,parts,0,y0,w,h,z,mirror?1:-1,ang,0,.8); }
   function slider(){ var s=new T.Group(); g.add(s); return s; }
-  if(m.a==='oven'||m.a==='tower'){ var oy=m.a==='tower'?95:y0+10;
-    box(g,w-4,45,3,2,oy,d-2,std(0x17181a,0.15,0.7,1)); box(g,w-16,1.5,2,8,oy+39,d+1,STEEL());
-    if(m.a==='tower'){ box(g,w-4,32,3,2,145,d-2,std(0x222327,0.15,0.7,1)); front(g,0,y0,w,75,z); front(g,0,180,w,H.plinth+H.tall-180,z); } else { front(g,0,y0,w,10,z); front(g,0,y0+55,w,h-55,z); } }
-  else if(m.a==='dish'){ front(g,0,y0,w,h,z); handleH(g,0,y0+h-7,w,z); }
+  if(m.a==='oven'){ ovenUnit(g,parts,2,y0+12,w-4,h-12,d); front(g,0,y0,w,12,z); }
+  else if(m.a==='tower'){ front(g,0,y0,w,75,z); box(g,w-4,1.8,d-4,2,85,2,WOOD()); ovenUnit(g,parts,2,87,w-4,56,d); microUnit(g,parts,2,145,w-4,36,d); front(g,0,183,w,H.plinth+H.tall-183,z); }
+  else if(m.a==='dish'){ box(g,.8,h,d-2,0,y0,0,STEEL()); box(g,.8,h,d-2,w-.8,y0,0,STEEL()); box(g,w-1.6,h,1,.8,y0,0,DARK());
+    for(var dr=0;dr<2;dr++){ (function(dr){ var rk=new T.Group(); g.add(rk); basket(rk,3,y0+14+dr*30,6,w-6,d-12,true,0); plates(rk,w*.35,y0+14+dr*30,16,9); plates(rk,w*.68,y0+14+dr*30,16,9); parts.push(function(t){ rk.position.z=ph(t,.55+dr*.1,.9+dr*.1)*(d-14)/100; }); })(dr); }
+    drop(g,parts,0,y0,w,h,d,function(dg){ front(dg,0,0,w,h,0); box(dg,w-2,h-2,1,1,1,-1,STEEL()); handleH(dg,0,h-7,w,0); }); }
+  else if(an==='washer'){ box(g,w-1,h-1,d-6,.5,y0,0,APL()); box(g,w-6,10,.5,3,y0+h-14,d-6,DARK()); var drum=cyl(g,19,3,w/2,y0+30,d-5,DARK()); drum.rotation.x=Math.PI/2; drum.position.y=(y0+32)/100;
+    var wd=group(g,w/2-21,0,d-3), ring=new T.Mesh(new T.TorusGeometry(.18,.03,10,32),STEEL()); ring.position.set(.21,(y0+32)/100,0); wd.add(ring); var gl=cyl(wd,15,1,21,y0+31.5,0,std(0x9fc3cc,.05,.2,.45)); gl.rotation.x=Math.PI/2; parts.push(function(t){ wd.rotation.y=-1.9*ph(t,0,1); }); }
+  else if(m.a==='minif'){ inside(g,1,y0,w-2,h,d-6); fridgeDoor(g,parts,1,y0,w-2,h,d-6,-1,APL()); }
+  else if(m.a==='fridgebi'){ inside(g,2,y0+2,w-4,h-4,d-4); hinged(g,parts,0,y0,w,125,z,-1,1.8,0,.8); hinged(g,parts,0,y0+125,w,h-125,z,-1,1.8,0,.8); }
+  else if(m.a==='micro'){ box(g,iw,1.6,d-2,t,y0+32,0,WOOD()); microUnit(g,parts,t,y0+t,iw,32-t,d); front(g,0,y0+34,w,h-34,z); }
+  else if(m.a==='hoodbi'){ box(g,w-4,8,d-6,2,y0,2,APL()); var vz=new T.Group(); g.add(vz); box(vz,w-4,2,d-6,2,y0-1,3,APL()); box(vz,w-4,3,1,2,y0-2,d-3,STEEL()); box(vz,w-14,.4,8,7,y0-1.4,d-16,glow(0xfff3c4)); front(g,0,y0+9,w,h-9,z); parts.push(function(t){ vz.position.z=ph(t,0,1)*16/100; }); }
+  else if(m.a==='cyl'){ cyl(g,15,38,w/2,y0+t,d/2,std(0x9aa0a6,.4,.6,1)); cyl(g,8,6,w/2,y0+t+38,d/2,std(0x9aa0a6,.4,.6,1),15); cyl(g,3,6,w/2,y0+t+44,d/2,STEEL()); box(g,iw-8,1,1,t+4,y0+h-10,d-4,DARK()); doors(1.75); }
+  else if(m.a==='hob'){ for(var hk=0;hk<2;hk++){ (function(hk){ var s=slider(), dh=(h-10)/2, y=y0+hk*dh; front(s,0,y,w,dh,z); handleH(s,0,y+dh-6,w,z); basket(s,t+1,y+3,6,iw-2,d-10,false,1); parts.push(function(t){ s.position.z=ph(t,(1-hk)*.2,(1-hk)*.2+.6)*(d-12)/100; }); })(hk); } box(g,w,10,1.8,0,y0+h-10,d,std(COLORS[LOOK.color],.4,.5,1)); }
   else if(an==='door'){ for(var i=1;i<(isTall?5:2);i++) box(g,iw,1.6,d-6,t,y0+i*h/(isTall?5:2),2,WOOD()); if(m.a==='sink'){ box(g,8,30,8,w/2-4,y0+h-32,20,std(0xe0e0dc,0.5,0.1,1)); } doors(1.75); }
   else if(an==='drawers'||an==='magic'||an==='plates'||an==='wire'){
     var n=an==='drawers'?3:2, dh=h/n;
@@ -116,9 +173,10 @@ function build(m,level){
 /* رخامة + مغسلة + غاز */
 function deco(m,g,w,y0,h,d){
   var a=K.BY[m.a]; if(a.where!=='base'&&a.where!=='corner') return;
-  var y=H.plinth+H.base; box(g,w,H.top,d+3,0,y,0,std(0xcfccc6,0.3,0.15,1));
-  if(m.a==='sink'){ box(g,w*.6,.6,38,w*.2,y+H.top,12,STEEL()); box(g,w*.5,.3,30,w*.25,y+H.top+.5,16,DARK()); box(g,2.4,22,2.4,w/2-1.2,y+H.top,6,STEEL()); box(g,2.4,2.4,14,w/2-1.2,y+H.top+20,6,STEEL()); }
-  if(m.a==='oven'){ box(g,w-6,.8,48,3,y+H.top,6,std(0x111214,0.1,0.6,1)); [[15,18],[45,18],[15,40],[45,40]].forEach(function(p){ var r=new T.Mesh(new T.TorusGeometry(.065,.006,8,24),STEEL()); r.rotation.x=Math.PI/2; r.position.set(p[0]/100,(y+H.top+1.2)/100,p[1]/100); g.add(r); }); }
+  var y=H.plinth+H.base; box(g,w,H.top,d+3,0,y,0,TOPMAT());
+  if(m.a==='sink'){ box(g,w*.6,.6,38,w*.2,y+H.top,12,STEEL()); if(LOOK.sink==='double'){ box(g,w*.25,.3,30,w*.23,y+H.top+.5,16,DARK()); box(g,w*.25,.3,30,w*.52,y+H.top+.5,16,DARK()); } else box(g,w*.5,.3,30,w*.25,y+H.top+.5,16,DARK()); if((m.x||[]).indexOf('t_filter')>=0){ [0,1,2].forEach(function(i){ cyl(g,3.5,26,w*.2+i*8,H.plinth+4,18,std(0xe8f1f5,.3,.1,1)); }); } box(g,2.4,22,2.4,w/2-1.2,y+H.top,6,STEEL()); box(g,2.4,2.4,14,w/2-1.2,y+H.top+20,6,STEEL()); }
+  if(m.a==='oven'||m.a==='hob') burners(g,0,w,y+H.top,d);
+  counterItems(g,m,w);
 }
 /* الزاوية العمياء: الدرفة 45 سم على اليمين (أو الشمال بالضلع C)، والباقي ورا الضلع التاني */
 function corner(m,a,g,parts,w,h,d,y0){
