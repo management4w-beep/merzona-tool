@@ -5030,6 +5030,10 @@ async def t_kitchen(p, b, port):
     r = await pg.evaluate("""()=>{ const K=MZK, bad=[]; ['I','L','U'].forEach(s=>Object.keys(K.STYLES).forEach(st=>[[200,120,120],[300,200,200],[390,240,240],[600,400,350]].forEach(x=>{ const d=K.generate({shape:s,a:x[0],b:x[1],c:x[2]},st);
         K.runs(d).forEach(r=>['base','up'].forEach(l=>{ if(K.used(d[l][r])-K.runLen(d,r)>0.01) bad.push([s,st,x[0],r,l]); d[l][r].forEach(m=>{ const a=K.BY[m.a]; if(a.where!=='corner'&&m.a!=='gap'&&a.id!=='udoor'&&a.ws.indexOf(m.w)<0) bad.push([m.a,m.w]); }); })); }))); return bad; }""")
     check(r == [], 'كل التقسيمات المقترحة ضمن طول الحيط وبعرض مناسب لكل قطعة ' + str(r[:3]))
+    r = await pg.evaluate("""()=>{ const K=MZK, bad=[]; Object.keys(K.STYLES).forEach(st=>[['I',300],['I',450],['L',300],['L',390],['U',330],['U',420]].forEach(x=>{ const d=K.generate({shape:x[0],a:x[1],b:240,c:240},st); K.check(d).filter(y=>y.sev==='bad').forEach(y=>bad.push([st,x,y.msg])); })); return bad; }""")
+    check(r == [], 'التقسيمات المقترحة بلا أخطاء منطقية (مغسلة/غاز/براد/زاوية) ' + str(r[:2]))
+    r = await pg.evaluate("""()=>{ const K=MZK, d={shape:'I',A:250,B:0,C:0,base:{A:[K.M('sink',60),K.M('oven',60),K.M('fridge',70)],B:[],C:[]},up:{A:[K.M('udoor',60),K.M('window',60),K.M('gap',70)],B:[],C:[]}}; return K.check(d).filter(y=>y.sev==='bad').map(y=>y.msg).join('|'); }""")
+    check('المغسلة' in r and 'براد' in r and 'شباك' in r, 'الفحص بيكشف الغاز لزق المغسلة والبراد وتحت الشباك ' + r)
     check(await pg.evaluate('MZK.inner(60)') == 56.4, 'العرض الداخلي = العرض ناقص 36 مم')
     await pg.click('#bOpen'); await pg.wait_for_timeout(300)
     await pg.click('#runs [data-id="A:base:1"]')

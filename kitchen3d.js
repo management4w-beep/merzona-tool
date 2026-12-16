@@ -90,6 +90,8 @@ function build(m,level){
     var c=new T.Group(); c.position.x=cx/100; g.add(c); corner(m,a,c,parts,w,h,d,y0); deco(m,c,w,y0,h,d); return {g:g,parts:parts}; }
   var done={g:g,parts:parts};
   if(!isUp && !isTall) splash(g,0,w);
+  if(m.a==='filler' && isUp){ box(g,w,H.wall,1.8,0,y0,d-1,std(COLORS[LOOK.color],.45,.4,1)); return done; }
+  if(m.a==='filler'){ box(g,w,H.plinth+H.base,1.8,0,0,d-1,std(COLORS[LOOK.color],.45,.4,1)); box(g,w,H.top,d+3,0,H.plinth+H.base,0,TOPMAT()); return done; }
   if(m.a==='gap') return done;
   if(m.a==='fridge'||m.a==='fridge2'||m.a==='freezer'){ var fm=APL(), fh=186; inside(g,2,3,w-4,fh,d-6);
     if(m.a==='fridge2'){ fridgeDoor(g,parts,2,3,(w-4)*.42,fh,d-6,-1,fm); fridgeDoor(g,parts,2+(w-4)*.42,3,(w-4)*.58,fh,d-6,1,fm); }
