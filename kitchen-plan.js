@@ -29,7 +29,7 @@ function svg(d, selected, selMod){
   });
   s+=T(W/2,-fs*1.4,Math.round(W)+' سم',fs)+T(-fs*1.6,D/2,Math.round(D)+' سم',fs,-90);
   /* مقابض السحب: عرض الغرفة وعمقها وأطوال أضلاع الكباين */
-  function H(x,y,n){ return '<circle cx="'+x+'" cy="'+y+'" r="'+Math.max(9,W/40)+'" fill="#0a84ff" fill-opacity=".85" data-h="'+n+'" style="cursor:grab"/>'; }
+  function H(x,y,n){ return '<circle cx="'+x+'" cy="'+y+'" r="'+Math.max(11,W/28)+'" fill="#0a84ff" fill-opacity=".85" data-h="'+n+'" style="cursor:grab"/>'; }
   s+=H(W,D,'room'); if(d.shape!=='I') s+=H(58,d.B,'B'); if(d.shape==='U') s+=H(W-58,d.C,'C');
   var pad=Math.max(45,W/10);
   return '<svg viewBox="'+(-pad)+' '+(-pad)+' '+(W+2*pad)+' '+(D+2*pad)+'" style="width:100%;max-height:70vh;touch-action:none;background:#fff" direction="rtl">'+s+'</svg>';
@@ -54,8 +54,11 @@ function draw(){
     host.querySelector('#opDel').onclick=function(){ op.splice(sel,1); sel=-1; api.commit(true); }; }
   host.querySelector('#rD').onchange=function(){ d.depth=clamp(+this.value||depth(d),150,900); api.commit(false); };
   var el=host.querySelector('svg');
-  el.onpointerdown=function(e){ var t=e.target, i=t.getAttribute('data-op'), h=t.getAttribute('data-h'), m=t.getAttribute('data-mod');
-    if(i!==null){ sel=+i; drag={op:sel}; } else if(h){ drag={h:h}; } else if(m){ api.pick(m); return; } else return;
+  /* الإصبع عالرسمة بيمرّر الصفحة، إلا إذا عم تسحب باب أو نقطة زرقا */
+  el.addEventListener('touchstart',function(e){ if(e.target.getAttribute('data-op')!==null||e.target.getAttribute('data-h')) e.preventDefault(); },{passive:false});
+  el.onclick=function(e){ var m=e.target.getAttribute('data-mod'); if(m) api.pick(m); };
+  el.onpointerdown=function(e){ var t=e.target, i=t.getAttribute('data-op'), h=t.getAttribute('data-h');
+    if(i!==null){ sel=+i; drag={op:sel}; } else if(h){ drag={h:h}; } else return;
     e.preventDefault();
     var move=function(ev){ var p=pt(ev), d=api.design();
       if(drag.op!==undefined) place(d,d.room.open[drag.op],p);

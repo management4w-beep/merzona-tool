@@ -5060,6 +5060,70 @@ async def t_kitchen(p, b, port):
     check("'101081':" not in pub and 'price":' not in pub, 'ملفات الصفحة العامة ما فيها جدول أسعار')
 
 
+async def t_kitchen_smart(p, b, port):
+    """🍳 رسم الحيطان متل الهاندريل، إخفاء المجسم، والتصميم الذكي (Claude) مع فحص ردّه"""
+    print('• 🍳 المطبخ: رسم المسقط والتصميم الذكي')
+    import json as _j
+    fx = os.path.join(ROOT, 'tests', 'e2e', 'fixtures', 'three')
+    sent = []
+    good = {'base': {'A': [{'a': '101055', 'w': 90}, {'a': 'dish', 'w': 60}, {'a': 'sink', 'w': 60}, {'a': '303575', 'w': 60}, {'a': 'oven', 'w': 60}, {'a': '306271', 'w': 30}], 'B': [{'a': 'filler', 'w': 5}, {'a': 'drawers', 'w': 45}, {'a': 'fridge', 'w': 70}, {'a': 'tshelf', 'w': 60}]}, 'upper': 'lift', 'why': ['المغسلة قرب المي']}
+    wrong = {'base': {'A': [{'a': 'sink', 'w': 60}, {'a': 'oven', 'w': 60}]}, 'why': ['x']}
+    replies = []
+    async def server(route):
+        if route.request.method == 'OPTIONS':
+            return await route.fulfill(status=204, headers={'access-control-allow-origin': '*', 'access-control-allow-headers': '*'})
+        sent.append(_j.loads(route.request.post_data))
+        code, body = replies.pop(0)
+        await route.fulfill(status=code, body=_j.dumps(body), content_type='application/json', headers={'access-control-allow-origin': '*'})
+    ctx = await new_ctx(p, b, mobile=True)
+    await ctx.route('https://cdnjs.cloudflare.com/**', lambda r: r.fulfill(path=os.path.join(fx, 'three.min.js'), content_type='application/javascript'))
+    await ctx.route('https://cdn.jsdelivr.net/**', lambda r: r.fulfill(path=os.path.join(fx, 'OrbitControls.js'), content_type='application/javascript'))
+    await ctx.route('https://merzona-server-production.up.railway.app/**', server)
+    pg = await ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+    await pg.goto('http://127.0.0.1:%d/kitchen.html' % port); await pg.wait_for_function('window.MZK3D && MZK3D.ids().length > 3')
+    await pg.evaluate("localStorage.setItem('merzona-device-token','t1')")
+    r = await pg.evaluate("""()=>{ const f=(a)=>MZKDraw.toKitchen(a.map(x=>({len:x[0],dir:x[1],cab:x[2]!==0})));
+        return [f([[300,0]]), f([[390,0],[240,-90]]), f([[240,90],[390,0]]), f([[240,90],[390,0],[200,-90]]), f([[390,0],[300,-90],[390,180,0],[300,90,0]]), f([[200,90],[300,0],[200,90]]).error||'']; }""")
+    check(r[0]['shape'] == 'I' and r[0]['A'] == 300, 'حيط واحد ← مطبخ على حيط ' + str(r[0]))
+    check((r[1]['shape'], r[1]['A'], r[1]['B']) == ('L', 240, 390) and (r[2]['shape'], r[2]['A'], r[2]['B']) == ('L', 390, 240), 'حيطين بزاوية ← L بلا ما تنقلب الغرفة (التاني دايماً عالشمال) ' + str(r[1:3]))
+    check((r[3]['shape'], r[3]['A'], r[3]['B'], r[3]['C']) == ('U', 390, 240, 200) and (r[4]['shape'], r[4]['A'], r[4]['B'], r[4]['depth']) == ('L', 300, 390, 0), 'U وغرفة كاملة بحيطين كباين ' + str(r[3:5]))
+    check(bool(r[5]), 'شكل مو U بيطلع رسالة واضحة ' + r[5])
+    # زر إخفاء المجسم
+    await pg.click('#b3d')
+    check(not await pg.is_visible('#view') and await pg.is_visible('#bDraw'), 'خبّي المجسم: بتبين كل الخيارات')
+    await pg.click('#b3d')
+    check(await pg.is_visible('#view'), 'بيّن المجسم بيرجعه')
+    # رسم المسقط متل الهاندريل
+    await pg.click('#bDraw')
+    for k, d in [('240', 90), ('390', 0)]:
+        for c in ([k[0], k[1], k[2]]):
+            await pg.click('#kdKeys [data-k="%s"]' % c)
+        await pg.click('#kdArrows [data-d="%d"]' % d)
+    await pg.click('#kdOk')
+    st = "(()=>JSON.parse(decodeURIComponent(escape(atob(localStorage.getItem('mz-kitchen-design'))))).d)()"
+    d = await pg.evaluate(st)
+    check(d['draft'] and d['shape'] == 'L' and d['A'] == 390 and d['B'] == 240 and not d['base']['A'] and not await pg.is_visible('#view'), 'بعد الرسم: مسقط فاضي والمجسم مخفي ' + str((d['shape'], d['A'], d['B'])))
+    await pg.click('#plan [data-add="water"]')
+    check(not (await pg.evaluate(st))['base']['A'], 'إضافة المي ما بتصمّم لحالها')
+    # ردّ فيه غلط ← بيرجع يسأل مع الملاحظات ← التاني مقبول
+    replies.extend([(200, wrong), (200, good)])
+    await pg.fill('#wish', 'بدنا جلاية')
+    await pg.click('#bDesign'); await pg.wait_for_function("document.querySelector('#why ul')")
+    d = await pg.evaluate(st)
+    check(len(sent) == 2 and sent[1]['fix'] and sent[0]['wish'] == 'بدنا جلاية' and sent[0]['open'][0]['t'] == 'water', 'الرد الغلط انرفض وانطلب تصحيحه ' + str((len(sent), sent[-1].get('fix', [])[:2])))
+    check('price' not in _j.dumps(sent[0]) and len(sent[0]['catalog']) > 40, 'ما في أسعار بالطلب')
+    check([m['a'] for m in d['base']['A']] == [m['a'] for m in good['base']['A']] and d['smart'] and d['up']['A'] and await pg.is_visible('#view'), 'تصميم Claude انعرض مع المجسم والعلوي')
+    check('المغسلة قرب المي' in await pg.inner_text('#why'), 'الشرح ظاهر')
+    check(await pg.evaluate("MZK.check(%s).filter(x=>x.sev==='bad').length" % _j.dumps(d)) == 0, 'التصميم بلا أخطاء منطقية')
+    # السيرفر مو شغال ← تقسيمة تلقائية مع رسالة
+    replies.append((409, {'error': 'no-key'}))
+    await pg.click('#bDesign'); await pg.wait_for_function("document.querySelector('#why').innerText.indexOf('مفتاح')>=0")
+    check(len((await pg.evaluate(st))['base']['A']) > 2, 'بلا مفتاح: تقسيمة تلقائية')
+    await pg.screenshot(path=os.environ.get('KSHOT', os.devnull) or os.devnull, type='png') if os.environ.get('KSHOT') else None
+    check(not errs, 'بلا أخطاء ' + str(errs[:2]))
+    await ctx.close()
+
+
 async def t_kitchen_quote(p, b, port):
     """🍳 المطبخ بند بعرض السعر: نفس زر صمّم ← محرر المطبخ ← حفظ ← رسمة بالبند"""
     print('• 🍳 المطبخ ضمن عرض السعر')
@@ -5090,7 +5154,7 @@ async def main():
         b = await p.chromium.launch()
         only = sys.argv[sys.argv.index('--only') + 1].split(',') if '--only' in sys.argv else None
         for fn, args in [(t_types_and_roundtrip, ()), (t_old_misguessed, ()), (t_handrail_plan, ()), (t_handrail_template, ()), (t_note_pdf_import, ()), (t_supply_item_change, ()), (t_syria_wording, ()), (t_quote_options, ()), (t_glass_partition, ()), (t_dup_quote_new_client, ()), (t_glass_on_sketch, ()), (t_hr_print_total, ()), (t_row_insert_below, ()), (t_items_manager_audit, ()), (t_print_hides_toasts, ()), (t_plan_any_item, ()), (t_wd_header_toggle, ()), (t_shower_mount, ()), (t_design_partial_ref, ()), (t_handrail_draw, (False,)), (t_handrail_draw, (True,)), (t_edit_panel, (False,)), (t_edit_panel, (True,)), (t_catalog, ()), (t_drive_proxy, ()),
-                         (t_share_pdf, ()), (t_deck3d, ()), (t_acct_partners, ()), (t_share_pick, ()), (t_cad_import, ()), (t_quotes_server, ()), (t_company, ()), (t_fx_bar, ()), (t_acct_ai, ()), (t_acct_en, ()), (t_acct_review, ()), (t_dash_en, ()), (t_auth_headers, ()), (t_payroll_auto, ()), (t_warranty_template, ()), (t_hr3d_toolbar, ()), (t_print_titles, ()), (t_dash_accountant, ()), (t_quote_status, ()), (t_tickets, ()), (t_sliding_ids, ()), (t_view_version, ()), (t_shower_wall, ()), (t_camera_quad, ()), (t_house3d, ()), (t_room3d_scenes, ()), (t_room_open_seg, ()), (t_room_giy3d, ()), (t_house3d_items, ()), (t_louver_roof, ()), (t_merge_rows, ()), (t_guillotine, ()), (t_real3d, ()), (t_real3d_pergola, ()), (t_pergola_posts, ()), (t_hr_sizes_steppers, ()), (t_survey, ()), (t_cutplan, ()), (t_install_checklist, ()), (t_techcat, ()), (t_catalog_manage, ()), (t_techcat_video_edit, ()), (t_back_button, ()), (t_design_new_item_confirm, ()), (t_mobile_delete_item, ()), (t_refresh_restore, ()), (t_items_sync, ()), (t_dash_items_mgr, ()), (t_activity_log, ()), (t_proc_products, ()), (t_collections, ()), (t_acct_statement_wa, ()), (t_acct_syp_invoice, ()), (t_owner_stale_session, ()), (t_dash_seed_load, ()), (t_users_columns, ()), (t_save_speed, ()), (t_fast_save, ()), (t_fast_save_real_pdf, ()), (t_wa_quote_draft, ()), (t_wa_pdf, ()), (t_price_sync, ()), (t_kitchen, ()), (t_kitchen_quote, ()), (t_sufiya_site, (tmp,))]:
+                         (t_share_pdf, ()), (t_deck3d, ()), (t_acct_partners, ()), (t_share_pick, ()), (t_cad_import, ()), (t_quotes_server, ()), (t_company, ()), (t_fx_bar, ()), (t_acct_ai, ()), (t_acct_en, ()), (t_acct_review, ()), (t_dash_en, ()), (t_auth_headers, ()), (t_payroll_auto, ()), (t_warranty_template, ()), (t_hr3d_toolbar, ()), (t_print_titles, ()), (t_dash_accountant, ()), (t_quote_status, ()), (t_tickets, ()), (t_sliding_ids, ()), (t_view_version, ()), (t_shower_wall, ()), (t_camera_quad, ()), (t_house3d, ()), (t_room3d_scenes, ()), (t_room_open_seg, ()), (t_room_giy3d, ()), (t_house3d_items, ()), (t_louver_roof, ()), (t_merge_rows, ()), (t_guillotine, ()), (t_real3d, ()), (t_real3d_pergola, ()), (t_pergola_posts, ()), (t_hr_sizes_steppers, ()), (t_survey, ()), (t_cutplan, ()), (t_install_checklist, ()), (t_techcat, ()), (t_catalog_manage, ()), (t_techcat_video_edit, ()), (t_back_button, ()), (t_design_new_item_confirm, ()), (t_mobile_delete_item, ()), (t_refresh_restore, ()), (t_items_sync, ()), (t_dash_items_mgr, ()), (t_activity_log, ()), (t_proc_products, ()), (t_collections, ()), (t_acct_statement_wa, ()), (t_acct_syp_invoice, ()), (t_owner_stale_session, ()), (t_dash_seed_load, ()), (t_users_columns, ()), (t_save_speed, ()), (t_fast_save, ()), (t_fast_save_real_pdf, ()), (t_wa_quote_draft, ()), (t_wa_pdf, ()), (t_price_sync, ()), (t_kitchen, ()), (t_kitchen_smart, ()), (t_kitchen_quote, ()), (t_sufiya_site, (tmp,))]:
             if only and fn.__name__ not in only: continue
             await fn(p, b, port, *args)
         await b.close()

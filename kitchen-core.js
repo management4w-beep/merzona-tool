@@ -258,6 +258,37 @@ function uppersFor(d,r,style){
   });
   return out;
 }
+/* ✨ التصميم الذكي: رد Claude بيتفحص قطعة قطعة قبل ما ينعرض */
+var UPPER={lift:'401333', flap:'flap', door:'udoor'};
+function smartCatalog(){ return ACC.filter(function(a){ return ['base','corner','tall'].indexOf(a.where)>=0 && a.id!=='filler' && a.id!=='gap'; }).map(function(a){ return {id:a.id, where:a.where, ws:a.ws, name:a.name}; }); }
+function fromAI(cfg,room,r){
+  var d={shape:cfg.shape, A:cfg.a, B:cfg.b, C:cfg.c, base:{A:[],B:[],C:[]}, up:{A:[],B:[],C:[]}, room:room, style:'full', smart:true}, errors=[];
+  var RN={A:'wall A',B:'wall B',C:'wall C'};
+  runs(d).forEach(function(k){
+    ((r.base&&r.base[k])||[]).forEach(function(m){
+      var w=Number(m.w);
+      if(m.a==='filler'){ d.base[k].push(M('filler',Math.max(3,Math.min(15,w||FILLER)))); return; }
+      if(m.a==='gap'){ d.base[k].push(M('gap',Math.max(5,Math.min(120,w||5)))); return; }
+      var a=Object.prototype.hasOwnProperty.call(BY,m.a)?BY[m.a]:null;
+      if(!a||['base','corner','tall'].indexOf(a.where)<0){ errors.push(RN[k]+': unknown id '+m.a); return; }
+      if(a.ws.indexOf(w)<0) errors.push(RN[k]+': '+m.a+' is not made in width '+w+' (allowed '+a.ws.join('/')+')');
+      d.base[k].push(M(m.a,a.ws.indexOf(w)>=0?w:a.ws[0]));
+    });
+    var over=used(d.base[k])-runLen(d,k);
+    if(over>0.01) errors.push(RN[k]+': too long by '+Math.round(over)+' cm');
+    else if(over<=-20) errors.push(RN[k]+': '+Math.round(-over)+' cm left empty, fill it');
+    d.up[k]=uppersFor(d,k,UPPER[r.upper]||'401333');
+  });
+  applyRoom(d);
+  check(d).forEach(function(x){ if(x.sev==='bad') errors.push(x.msg); });
+  return {design:d, errors:errors};
+}
+/* بلا إنترنت أو لرابط الزبون: منجرّب التقسيمات التلاتة ومنختار الأقل ملاحظات */
+function score(d){ return check(d).reduce(function(s,x){ return s+(x.sev==='bad'?100:1); },0); }
+function smart(cfg,room){
+  var best=null; Object.keys(STYLES).forEach(function(st){ var d=generate(fitCfg(cfg,room),st); d.room=room; d.style=st; applyRoom(d); var s=score(d); if(!best||s<best.s) best={s:s,d:d}; });
+  return best.d;
+}
 function runStart(d,r){ return r==='A'?0:SIDE_START; }
 function runLen(d,r){ return (r==='A'?d.A:r==='B'?d.B:d.C)-runStart(d,r); }
 function used(list){ return list.reduce(function(s,m){ return s+footprint(m); },0); }
@@ -287,7 +318,7 @@ function bom(d, opt){
   if(d.rail) add('403194',1);
   return q;
 }
-root.MZK={sheetSVG:sheetSVG,check:check,checkRoom:checkRoom,applyRoom:applyRoom,fitCfg:fitCfg,occupied:occupied,BOARD:BOARD,ACC:ACC,BY:BY,VIRTUAL:VIRTUAL,ADDONS:ADDONS,addonsFor:addonsFor,TOP:TOP,topFor:topFor,APPL:APPL,appliances:appliances,inner:inner,M:M,generate:generate,STYLES:STYLES,
+root.MZK={fromAI:fromAI, smart:smart, smartCatalog:smartCatalog, uppersFor:uppersFor, sheetSVG:sheetSVG,check:check,checkRoom:checkRoom,applyRoom:applyRoom,fitCfg:fitCfg,occupied:occupied,BOARD:BOARD,ACC:ACC,BY:BY,VIRTUAL:VIRTUAL,ADDONS:ADDONS,addonsFor:addonsFor,TOP:TOP,topFor:topFor,APPL:APPL,appliances:appliances,inner:inner,M:M,generate:generate,STYLES:STYLES,
  footprint:footprint,used:used,runLen:runLen,runStart:runStart,runs:runs,bom:bom,CORNER_GAP:CORNER_GAP,SIDE_START:SIDE_START};
 if(typeof module!=='undefined') module.exports=root.MZK;
 })(typeof window!=='undefined'?window:globalThis);
