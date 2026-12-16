@@ -146,6 +146,42 @@ function generate(cfg, style){
   var mw=false; runs(d).forEach(function(r){ d.up[r].forEach(function(m,i){ if(!mw && m.w===60 && (m.a==='udoor'||m.a==='401331')){ d.up[r][i]=M('micro',60); mw=true; } }); });
   return d;
 }
+/* ── المسقط: فتحات الغرفة (باب/شباك/مي/غاز) على الحيطان A (الأساسي) B (الشمال) C (اليمين) D (القدام).
+   المسافة at بتنقاس من زاوية الحيط الأساسي (B و C) أو من الزاوية الشمال (A و D) */
+function openings(d){ return (d.room&&d.room.open)||[]; }
+function cross(a0,a1,b0,b1){ return Math.min(a1,b1)-Math.max(a0,b0); }
+function occupied(d,wall){
+  if(wall==='A') return d.base.A.length?[0,used(d.base.A)]:null;
+  if(wall==='B'){ if(d.shape!=='I') return [0,SIDE_START+used(d.base.B)]; return d.base.A.length?[0,SIDE_START]:null; }
+  if(wall==='C'){ if(d.shape==='U') return [0,SIDE_START+used(d.base.C)]; return d.base.A.length && used(d.base.A)>d.A-5?[0,SIDE_START]:null; }
+  return null;
+}
+/* الباب بيقصّر ضلع الكباين لقبله */
+function fitCfg(cfg,room){ var o={}; for(var k in cfg) o[k]=cfg[k];
+  ((room&&room.open)||[]).forEach(function(x){ if(x.t!=='door') return;
+    if(x.wall==='A' && x.at>=120) o.a=Math.min(o.a,x.at); if(x.wall==='B' && x.at>=90) o.b=Math.min(o.b,x.at); if(x.wall==='C' && x.at>=90) o.c=Math.min(o.c,x.at); });
+  return o; }
+/* ما في خزانة علوية قدام شباك */
+function applyRoom(d){
+  openings(d).forEach(function(x){ if(x.t!=='window'||!d.up[x.wall]) return; var p=runStart(d,x.wall);
+    d.up[x.wall]=d.up[x.wall].map(function(m){ var w=footprint(m), hit=cross(p,p+w,x.at,x.at+x.w)>1; p+=w; return hit?M('gap',w):m; }); });
+  return d;
+}
+function checkRoom(d,add){
+  var RN={A:'الحيط الأساسي',B:'الحيط الشمال',C:'الحيط اليمين'};
+  openings(d).forEach(function(x){
+    var occ=occupied(d,x.wall);
+    if(x.t==='door' && occ && cross(occ[0],occ[1],x.at,x.at+x.w)>0.5) add('bad','الباب ('+RN[x.wall]+') مسكّر بالكباين: قصّر الضلع أو انقل الباب');
+    if(x.t==='window' && RN[x.wall]){
+      var p=runStart(d,x.wall); (d.base[x.wall]||[]).forEach(function(m,i){ var w=footprint(m); if(BY[m.a].where==='tall' && cross(p,p+w,x.at,x.at+x.w)>1) add('bad',BY[m.a].name+' قدام الشباك',x.wall+':base:'+i); p+=w; });
+      p=runStart(d,x.wall); (d.up[x.wall]||[]).forEach(function(m,i){ var w=footprint(m); if(['gap','window','filler'].indexOf(m.a)<0 && m.a!=='hood' && cross(p,p+w,x.at,x.at+x.w)>1) add('bad','خزانة علوية قدام الشباك',x.wall+':up:'+i); if(['oven','hob','range'].length && m.a==='hood' && cross(p,p+w,x.at,x.at+x.w)>1) add('bad','الغاز والشفاط تحت الشباك: الهوا بيطفي النار',x.wall+':up:'+i); p+=w; });
+    }
+  });
+  var water=openings(d).filter(function(x){return x.t==='water';})[0];
+  if(water){ var pos=function(w,v){ return w==='B'?-v:w==='C'?d.A+v:v; }, wp=pos(water.wall,water.at+water.w/2);
+    runs(d).forEach(function(r){ var p=runStart(d,r); d.base[r].forEach(function(m,i){ var w=footprint(m); if(m.a==='sink' && Math.abs(pos(r,p+w/2)-wp)>150) add('warn','المغسلة بعيدة عن نقطة المي '+Math.round(Math.abs(pos(r,p+w/2)-wp))+' سم: بدها تمديد',r+':base:'+i); p+=w; }); }); }
+}
+
 /* فحص منطقي للتصميم: bad = غلط لازم يتصلّح، warn = انتبه */
 function check(d){
   var out=[], add=function(sev,msg,id){ out.push({sev:sev,msg:msg,id:id||null}); };
@@ -183,6 +219,7 @@ function check(d){
   });
   if(d.shape!=='I' && !items.some(function(x){return x.r==='A'&&x.i===0&&x.a.where==='corner';})) add('warn','ما في كبينة زاوية: الزاوية رايحة أو الكباين بتتخانق فيها');
   if(d.shape==='U'){ var pass=d.A-2*60; if(pass<90) add('bad','الممر بين الضلعين '+pass+' سم بس: ضيق، لازم 90 عالأقل'); else if(pass<110) add('warn','الممر '+pass+' سم: مقبول بس ضيق مع باب الفرن والجلاية'); }
+  checkRoom(d,add);
   return out;
 }
 function uppersFor(d,r,style){
@@ -230,7 +267,7 @@ function bom(d, opt){
   if(d.rail) add('403194',1);
   return q;
 }
-root.MZK={check:check,BOARD:BOARD,ACC:ACC,BY:BY,VIRTUAL:VIRTUAL,ADDONS:ADDONS,addonsFor:addonsFor,TOP:TOP,topFor:topFor,APPL:APPL,appliances:appliances,inner:inner,M:M,generate:generate,STYLES:STYLES,
+root.MZK={check:check,checkRoom:checkRoom,applyRoom:applyRoom,fitCfg:fitCfg,occupied:occupied,BOARD:BOARD,ACC:ACC,BY:BY,VIRTUAL:VIRTUAL,ADDONS:ADDONS,addonsFor:addonsFor,TOP:TOP,topFor:topFor,APPL:APPL,appliances:appliances,inner:inner,M:M,generate:generate,STYLES:STYLES,
  footprint:footprint,used:used,runLen:runLen,runStart:runStart,runs:runs,bom:bom,CORNER_GAP:CORNER_GAP,SIDE_START:SIDE_START};
 if(typeof module!=='undefined') module.exports=root.MZK;
 })(typeof window!=='undefined'?window:globalThis);
