@@ -15,7 +15,7 @@
   try{ var io = indexedDB.open.bind(indexedDB); indexedDB.open = function(){ throw new Error('view-only'); }; }catch(e){}
 })();
 </script>
-<script src="company.js?v=2026-12-15.1"></script><script src="guillotine.js?v=2026-12-06.3"></script><script src="deck3d.js?v=2026-12-13.1"></script><!-- 🪵 أرضية خارجية (WPC Decking) --><!-- 🪟 غيوتن (شباك المقصلة) --><!-- 🏢 إعدادات الشركة (اسم، لوغو، عنوان، بنك...) -->
+<script src="kitchen-core.js?v=2026-12-16.1"></script><script src="company.js?v=2026-12-15.1"></script><script src="guillotine.js?v=2026-12-06.3"></script><script src="deck3d.js?v=2026-12-13.1"></script><!-- 🪵 أرضية خارجية (WPC Decking) --><!-- 🪟 غيوتن (شباك المقصلة) --><!-- 🏢 إعدادات الشركة (اسم، لوغو، عنوان، بنك...) -->
 <!-- ===== MERZONA ACCESS GATE - START (لا تحذف هاد القسم إلا إذا بديت تستخدم حماية أقوى متل Cloudflare Access) ===== -->
 <style id="mz-gate-style">body{display:none!important;}</style>
 <script id="mz-error-reporter">
@@ -10120,6 +10120,10 @@ window.wdApplyBack = function(results){
         </div>
 
         <!-- 🪵 2026-12-13: الأرضية الخارجية (WPC) - الطول = العرض بالمصمم، العرض = الارتفاع -->
+        <div style="margin-top:10px; display:none;" id="kitchenBlock">
+          <button type="button" id="kitchenOpenBtn" onclick="openKitchenDesigner()" style="width:100%;background:#ff7a00;color:#fff;border:0;border-radius:10px;padding:12px;font:inherit;font-size:16px;font-weight:700;cursor:pointer">🍳 صمّم المطبخ (مسقط وثري دي)</button>
+          <div style="font-size:12px;opacity:.75;margin-top:6px">بترسم المكان، بتختار التقسيمة والإكسسوارات، وبتكبس «احفظ بالعرض».</div>
+        </div>
         <div style="margin-top:10px; display:none;" id="deckBlock">
           <div style="font-weight:700;margin-bottom:6px">🪵 أرضية خارجية (لوح 13.5 سم × 2.5 سم × 5 م)</div>
           <div class="hint" style="margin-bottom:6px">الطول والعرض من خانات المقاس فوق (بالملم). الوصلات بتنحط فوق جسور ومتداخلة.</div>
@@ -11093,7 +11097,7 @@ function buildPurchSummaries(){
   try{
     items.forEach(it=>{
       try{
-        if(!it || it.isCameraTemp || isRoom(it) || isGableRoof(it)) return;
+        if(!it || it.isCameraTemp || isRoom(it) || isGableRoof(it) || isKitchen(it)) return; // 🍳 المطبخ إلو قائمة قطعه الخاصة بمصممه
         if(it.isRoomWallElevation && !it.sourceRowUid) return; // بند "منظور حائط" يتيم (بدون صف بجدول الكميات) - مو بند مشتريات حقيقي
         if(isDeck(it)){ const lay = deckLayoutOf(it); const b = lay ? window.MzDeck.bom(lay) : null; out[it.id] = { type:'deck', qty: getPurchItemQty(it), aluMm: b ? Math.round(b.joistM * 1000) : 0, glassM2: 0, sandwichM2: 0, polyM2: 0, leaves: 0, hw: null, deck: b }; return; }
         if(isPergola(it)){ const c = pgCalc(it); out[it.id] = { type:'pergola', qty: getPurchItemQty(it), aluMm: Math.round(c.aluMm), glassM2: it.pgRoof === 'glass' ? c.roofM2 : 0, sandwichM2: it.pgRoof === 'sandwich' ? c.roofM2 : 0, polyM2: it.pgRoof === 'poly' ? c.roofM2 : 0, leaves: 0, hw: null, pgCut: c.cut }; return; }
@@ -11549,7 +11553,7 @@ function getPrintAvailPx(pageItemCount, forceFullFill){
   return { availW: Math.max(150, cellW), availH: Math.max(120, cellH) };
 }
 
-const SHAPE_LABELS = { window:'شباك', door:'باب', slidingWindow:'شباك سحّاب', slidingDoor:'باب سحّاب', foldingDoor:'باب فولدينغ', showerGlassDoor:'باب زجاج بدون إطار', handrail:'هاندريل', pergola:'بيرغولا / مظلة', mirror:'مرآة', room:'غرفة/مجلس', gableRoof:'سقف جملون متحرك', guillotine:'جدار ودرابزين متحرك' };
+const SHAPE_LABELS = { kitchen:'مطبخ', window:'شباك', door:'باب', slidingWindow:'شباك سحّاب', slidingDoor:'باب سحّاب', foldingDoor:'باب فولدينغ', showerGlassDoor:'باب زجاج بدون إطار', handrail:'هاندريل', pergola:'بيرغولا / مظلة', mirror:'مرآة', room:'غرفة/مجلس', gableRoof:'سقف جملون متحرك', guillotine:'جدار ودرابزين متحرك' };
 const HANDRAIL_GAP_MM = 5;
 // مواقع أزواج مسامير Stand Off أفقيًا داخل عرض اللوح - كل زوج بيصير عنده مسمارين (فوق وتحت) - قابل للتوسيع لأكتر من زوجين للألواح الكبيرة
 function getStandoffPairPositions(pairs){
@@ -12073,6 +12077,7 @@ function makeItem(type){
   }
   if(type === 'pergola'){ it.layout = leaf('plain'); it.width = 4000; it.height = 3000; pgEnsure(it); }
   if(type === 'deck'){ it.layout = leaf('plain'); if(!(it.width > 0)) it.width = 4000; if(!(it.height > 0)) it.height = 3000; it.archTop = false; }
+  if(type === 'kitchen'){ it.layout = leaf('plain'); if(!(it.width > 0)) it.width = 3900; if(!(it.height > 0)) it.height = 2170; it.archTop = false; }
   if(type === 'guillotine'){ it.layout = leaf('plain'); it.width = 3000; it.height = 2500; it.giyPanels = 3; }
   return it;
 }
@@ -12213,6 +12218,7 @@ function setShape(type){
   }
   if(type === 'pergola'){ it.layout = leaf('plain'); it.archTop = false; pgEnsure(it); }
   if(type === 'deck'){ it.layout = leaf('plain'); it.archTop = false; }
+  if(type === 'kitchen'){ it.layout = leaf('plain'); it.archTop = false; }
   if(type === 'guillotine'){ it.layout = leaf('plain'); it.archTop = false; if(!it.giyPanels) it.giyPanels = 3; }
   if(type === 'mirror'){
     mirrorEnsure(it);
@@ -13572,6 +13578,12 @@ function loadSelectedIntoControls(){
       mzGiyRenderSummary(it);
       ['hingeThicknessBlock','slidingThicknessBlock','slidingDoorLeafBlock'].forEach(function(id){ var e = document.getElementById(id); if(e) e.style.display = 'none'; });
       { const ia = document.getElementById('inArch'); const cr = ia && ia.closest('.check-row'); if(cr) cr.style.display = 'none'; } } }
+  { const kt = isKitchen(it); const kb = document.getElementById('kitchenBlock'); if(kb) kb.style.display = kt ? 'block' : 'none';
+    if(kt){
+      ['deckBlock','pergolaBlock','handrailBlock','mirrorBlock','showerDoorBlock','slidingDoorLeafBlock','hingeThicknessBlock','slidingThicknessBlock','normalDimsRow'].forEach(function(id){ var e=document.getElementById(id); if(e) e.style.display='none'; });
+      { const ia = document.getElementById('inArch'); const cr = ia && ia.closest('.check-row'); if(cr) cr.style.display = 'none'; }
+      return;
+    } }
   { const dk = isDeck(it); const db = document.getElementById('deckBlock'); if(db) db.style.display = dk ? 'block' : 'none';
     if(dk){
       ['pergolaBlock','handrailBlock','mirrorBlock','showerDoorBlock','slidingDoorLeafBlock','hingeThicknessBlock','slidingThicknessBlock'].forEach(function(id){ var e=document.getElementById(id); if(e) e.style.display='none'; });
@@ -14547,6 +14559,7 @@ function classifyItem(it){
   // مربك (ظاهر متلو متل رسمة تانية مالها معنى).
   if(it.shapeType === 'room') return { en:'Plan', ar:'مسقط' };
   if(it.shapeType === 'gableRoof') return { en:'Gable Roof Plan', ar:'مسقط سقف جملون' };
+  if(it.shapeType === 'kitchen') return { en:'Kitchen - Elevations', ar:'مطبخ - واجهات' };
   if(it.shapeType === 'pergola') return { en:'Pergola - Plan + Front', ar:'بيرغولا - مسقط + واجهة' };
   if(it.shapeType === 'deck') return { en:'Outdoor Floor (WPC Decking) - Board Layout', ar:'أرضية خارجية - توزيع الألواح' };
   if(it.shapeType === 'guillotine') return { en:'Movable Glass Wall & Balustrade', ar:'جدار ودرابزين متحرك (زجاج بينزل وبيطلع - قابل للتنظيف)' };
@@ -22212,6 +22225,7 @@ function onGableSlideSpeedChange(itemId, value){
 window.onGableSlideSpeedChange = onGableSlideSpeedChange;
 
 function buildItemSVG(it){
+  if(isKitchen(it)) return buildKitchenSVG(it);
   if(isDeck(it)) return buildDeckSVG(it);
   if(isPergola(it)) return buildPergolaSVG(it, null);
   if(isGuillotine(it) && window.MzGiyotin) return MzGiyotin.svg(it);
@@ -22380,7 +22394,7 @@ function buildItemSVG(it){
 // التخزين: it.exhaustFans = [{ id, diaIn, fx, fy, cx, cy }] - fx/fy موقع نسبي (0..1) من عرض/ارتفاع البند، و cx/cy = "ملقوطة
 // بالوسط" (لو تغيّرت المقاسات أو انسحب فاصل بتضل بوسط قسمها). الإنش = 25.4 مم.
 const FAN_SNAP_PX = 22;
-function fanSupported(it){ return !!it && !isHandrail(it) && !isPergola(it) && !isDeck(it) && !isGuillotine(it) && !isMirror(it) && !isRoom(it) && !isGableRoof(it) && !isShowerDoor(it) && it.width > 0 && it.height > 0; }
+function fanSupported(it){ return !!it && !isHandrail(it) && !isPergola(it) && !isDeck(it) && !isKitchen(it) && !isGuillotine(it) && !isMirror(it) && !isRoom(it) && !isGableRoof(it) && !isShowerDoor(it) && it.width > 0 && it.height > 0; }
 function fanRadiusMM(f){ const d = parseFloat(f && f.diaIn); return (isFinite(d) && d > 0 ? d : 12) * 25.4 / 2; }
 function fanLeafRectsMM(it){
   const out = [];
@@ -23131,6 +23145,7 @@ function buildPrintSVG(it, pageItemCount){
   return plan + fitted;
 }
 function buildPrintSVGCore(it, pageItemCount){
+  if(isKitchen(it)) return buildKitchenSVG(it);
   if(isDeck(it)) return buildDeckSVG(it);
   if(isPergola(it)) return buildPergolaSVG(it, pageItemCount);
   if(isGuillotine(it) && window.MzGiyotin) return MzGiyotin.svg(it);
@@ -23294,12 +23309,12 @@ function buildPrintSheetHTML(opts){
     html += `<div class="print-page" style="grid-template-columns:repeat(${cols},1fr); grid-template-rows:repeat(${rows},1fr);${breakStyle}">`;
     pageItems.forEach(it=>{
       const cls = classifyItem(it);
-      const typeWord = isHandrail(it) ? 'الهاندريل' : isDeck(it) ? 'الأرضية' : isPergola(it) ? 'البيرغولا' : isMirror(it) ? 'المرآة' : (isRoom(it) || isGableRoof(it) ? 'المسقط' : (isDoorLike(it) ? 'الباب' : 'الشباك'));
+      const typeWord = isKitchen(it) ? 'المطبخ' : isHandrail(it) ? 'الهاندريل' : isDeck(it) ? 'الأرضية' : isPergola(it) ? 'البيرغولا' : isMirror(it) ? 'المرآة' : (isRoom(it) || isGableRoof(it) ? 'المسقط' : (isDoorLike(it) ? 'الباب' : 'الشباك'));
       const typeLabel = SHAPE_LABELS[it.shapeType] || 'شباك';
       const refLine = it.refCode ? `<div class="print-item-ref">مرجع الجدول / Reference: <b>${it.refCode}</b></div>` : '';
       // بوضعية طباعة مقاسات التصنيع، الرسمة نفسها أصلاً مرسومة على المقاس المعدّل (باين برقمها فوق
       // الرسمة) - فما لزمة نكرر كابشن "مقاس التصنيع" تاني، بيصير تكرار بلا فايدة.
-      const mfg = (!useMfgSizes && !isHandrail(it) && !isMirror(it) && !isPergola(it) && !isDeck(it) && !isGuillotine(it) && !it.mfgExcluded) ? getMfgSizeMm(it) : null;
+      const mfg = (!useMfgSizes && !isHandrail(it) && !isMirror(it) && !isPergola(it) && !isDeck(it) && !isKitchen(it) && !isGuillotine(it) && !it.mfgExcluded) ? getMfgSizeMm(it) : null;
       const mfgLine = (mfg && mfg.hasAdjust) ? `<div class="print-item-mfg">📐 مقاس التصنيع (بعد التعديل اليدوي): <b>${mfg.w} × ${mfg.h} mm</b></div>` : '';
       html += `<div class="print-item">
         <div class="print-item-title">${it.label} — ${typeLabel}</div>
@@ -23473,7 +23488,7 @@ function renderGallery(){
     head.className = 'card-head';
     head.onclick = () => { if(window.mzEdIsSheet && mzEdIsSheet()) mzEditItem(it.id); else selectItem(it.id); };
     head.innerHTML = `<span class="name">${it.label}${it.refCode ? ` <span style="opacity:0.6;font-weight:400;">(${it.refCode})</span>` : ''}</span>
-      ${(isHandrail(it) || isMirror(it) || isPergola(it) || isDeck(it)) ? '' : `<button class="frost-toggle-btn${it.frostedOverlay?' active':''}" onclick="event.stopPropagation();toggleFrostedOverlay(${it.id})" title="تفعيل/إلغاء التضبيب على الشكل كامل">🌫️ مضبب</button>`}
+      ${(isHandrail(it) || isMirror(it) || isPergola(it) || isDeck(it) || isKitchen(it)) ? '' : `<button class="frost-toggle-btn${it.frostedOverlay?' active':''}" onclick="event.stopPropagation();toggleFrostedOverlay(${it.id})" title="تفعيل/إلغاء التضبيب على الشكل كامل">🌫️ مضبب</button>`}
       <button class="frost-toggle-btn mz-card-del" onclick="event.stopPropagation();mzDeleteAsk(${it.id})" title="احذف هالبند من التصميم">🗑️ احذف</button>
       ${isRoom(it) ? `<button class="frost-toggle-btn" onclick="event.stopPropagation();rotateRoomPlan(${it.id})" title="دوّر المسقط 90° (بس شكل العرض - ما بيغيّر أي مقاس أو زاوية حقيقية)">🔄 دوّر المسقط</button>` : ''}
       ${isRoom(it) ? `<button class="frost-toggle-btn" onclick="event.stopPropagation();openRoomFloorPreviewFullscreen(${it.id})" title="كبّر المسقط لكامل الشاشة - مفيد لما تكون الزوايا مزنّرة على بعض وصعب تشوفها/تضغط عليها بالحجم الصغير">🔍 كبّر لكامل الشاشة</button>` : ''}
@@ -23503,7 +23518,7 @@ function renderGallery(){
     }
     const caption = document.createElement('div');
     caption.className = 'card-caption';
-    const typeWord = isHandrail(it) ? 'الهاندريل' : isDeck(it) ? 'الأرضية' : isPergola(it) ? 'البيرغولا' : isMirror(it) ? 'المرآة' : (isRoom(it) || isGableRoof(it) ? 'المسقط' : (isDoorLike(it) ? 'الباب' : 'الشباك'));
+    const typeWord = isKitchen(it) ? 'المطبخ' : isHandrail(it) ? 'الهاندريل' : isDeck(it) ? 'الأرضية' : isPergola(it) ? 'البيرغولا' : isMirror(it) ? 'المرآة' : (isRoom(it) || isGableRoof(it) ? 'المسقط' : (isDoorLike(it) ? 'الباب' : 'الشباك'));
     const cls = classifyItem(it);
     caption.innerHTML = `الرؤية لهذا ${typeWord} من الخارج<br>Outside View
       <div class="card-classify">${cls.en} <span class="wd-ar">(${cls.ar})</span></div>` + (isRoom(it) || isGableRoof(it) || isPergola(it) || isDeck(it) ? '' : mzGlassLineHtml(it, false));
@@ -23565,7 +23580,7 @@ function deckLoadControls(it){
   try{ const lay = deckLayoutOf(it); if(!lay || !(it.width > 0 && it.height > 0)){ box.textContent = ''; return; } const b = window.MzDeck.bom(lay);
     box.innerHTML = `${b.areaM2} م² · ${b.rows} صف · ألواح 5م: <b>${b.boards}</b> (هدر ${b.wastePct}%) · جسور: ${b.joistM} م · ملاقط: ${b.clips + b.edgeClips} · براغي: ${b.screws}`; }catch(e){ box.textContent = ''; }
 }
-function deckField(k, v){ const it = getSelected(); if(!it || !isDeck(it)) return; try{ pushHistory(); }catch(e){} it[k] = v; try{ saveDesignItemsToStorage(); }catch(e){} try{ renderGallery(); }catch(e){} deckLoadControls(it); }
+function deckField(k, v){ const it = getSelected(); if(!it || !isDeck(it) && !isKitchen(it)) return; try{ pushHistory(); }catch(e){} it[k] = v; try{ saveDesignItemsToStorage(); }catch(e){} try{ renderGallery(); }catch(e){} deckLoadControls(it); }
 // الثري دي: إذا في غرفة بالتصميم ← مشهد البناية (والأرضية جوّاها)، وإلا عارض الأرضية لحالها
 function mzDeckOpen3D(){
   const it = (getSelected() && isDeck(getSelected())) ? getSelected() : items.find(isDeck); if(!it) return;
@@ -23581,6 +23596,29 @@ function buildDeckSVG(it){
   try{ const lay = deckLayoutOf(it); if(lay && it.width > 0 && it.height > 0) return window.MzDeck.planSVG(lay, { color: it.deckColor || 'walnut' }); }catch(e){ console.warn('deck svg', e); }
   return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 120" width="100%"><rect x="10" y="10" width="380" height="100" fill="#7a6553"/><text x="200" y="68" text-anchor="middle" fill="#fff" font-size="16">أرضية خارجية - حط الطول والعرض</text></svg>';
 }
+/* 🍳 المطبخ: التصميم كله محفوظ بالبند it.kitchen (بينحفظ مع العرض متل باقي البنود)، ومحرّره kitchen.html بإطار فوق المصمم */
+function isKitchen(it){ return !!it && it.shapeType === 'kitchen'; }
+function isKitchenName(n){ return !/\/sufiya\//i.test(location.pathname) && /kitchen|مطبخ|مطابخ/i.test(n || ''); }
+function buildKitchenSVG(it){
+  try{ if(it.kitchen && window.MZK) return window.MZK.sheetSVG(it.kitchen.d); }catch(e){ console.warn('kitchen svg', e); }
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 120" width="100%"><rect x="10" y="10" width="380" height="100" fill="#f3ece0" stroke="#6b5d45"/><text x="200" y="66" text-anchor="middle" fill="#333" font-size="20">🍳 مطبخ: كبوس «صمّم المطبخ»</text></svg>';
+}
+function openKitchenDesigner(){
+  const it = getSelected(); if(!isKitchen(it)) return;
+  const old = document.getElementById('kitchenOverlay'); if(old) old.remove();
+  const ov = document.createElement('div'); ov.id = 'kitchenOverlay'; ov.style.cssText = 'position:fixed;inset:0;z-index:100000;background:#fff';
+  const fr = document.createElement('iframe'); fr.style.cssText = 'border:0;width:100%;height:100%'; fr.src = 'kitchen.html?embed=1'; ov.appendChild(fr); document.body.appendChild(ov);
+  const onMsg = function(e){
+    if(e.origin !== location.origin || e.source !== fr.contentWindow || !e.data) return;
+    if(e.data.mz === 'kitchen-ready') fr.contentWindow.postMessage({ mz:'kitchen-load', design: it.kitchen || null }, location.origin);
+    if(e.data.mz === 'kitchen-save' && e.data.design){ try{ pushHistory(); }catch(x){} it.kitchen = e.data.design; it.width = Math.round(e.data.design.d.A * 10); it.height = 2170;
+      try{ saveDesignItemsToStorage(); }catch(x){} try{ renderGallery(); }catch(x){} try{ renderCanvas(); }catch(x){} close(); }
+    if(e.data.mz === 'kitchen-close') close();
+  };
+  function close(){ window.removeEventListener('message', onMsg); ov.remove(); }
+  window.addEventListener('message', onMsg);
+}
+window.isKitchen = isKitchen; window.isKitchenName = isKitchenName; window.buildKitchenSVG = buildKitchenSVG; window.openKitchenDesigner = openKitchenDesigner;
 window.isDeck = isDeck; window.isDeckName = isDeckName; window.buildDeckSVG = buildDeckSVG; window.deckLayoutOf = deckLayoutOf;
 function isGuillotine(it){ return !!it && it.shapeType === 'guillotine'; } // 🪟 2026-12-05 غيوتن
 window.isGuillotine = isGuillotine;
@@ -23916,6 +23954,8 @@ function isHandrailName(n){ if(/درابزين\s*متحرك|movable\s*(glass\s*)
 function guessShapeTypeFromName(name){
   const s = (name||'').toLowerCase();
   // 🪵 2026-12-13 (حمدي: بند "Outdoor Floor ~2.5 cm"): أرضية خارجية WPC (ديكينج) - مش شباك
+  // 🍳 2026-12-16: المطبخ بند متل باقي البنود (ميرزونا بس)
+  if(isKitchenName(s)) return 'kitchen';
   if(isDeckName(s)) return 'deck';
   if(/guillotine|giyotin|غيوتن|غيوتين|جيوتين|مقصلة|جدار\s*و?\s*درابزين\s*متحرك|درابزين\s*متحرك|جدار\s*متحرك|movable\s*(glass\s*)?wall|vertical\s*sliding\s*glass/.test(s)) return 'guillotine';
   if(isHandrailName(s)) return 'handrail';
@@ -24338,7 +24378,7 @@ function shMfgWall(id, side, on){
 }
 window.shMfgWall = shMfgWall;
 function renderMfgSizesTable(){
-  const visibleItems = items.filter(it => !it.isCameraTemp && !isHandrail(it) && !isMirror(it) && !isPergola(it) && !isDeck(it));
+  const visibleItems = items.filter(it => !it.isCameraTemp && !isHandrail(it) && !isMirror(it) && !isPergola(it) && !isDeck(it) && !isKitchen(it));
   const el = document.getElementById('mfgSizesTable');
   if(!visibleItems.length){
     el.innerHTML = '<p style="color:#666;padding:10px 0;">ما في بنود بعد (الهاندريل مستثنى - مقاسه بالأطوال/الألواح مش عرض وارتفاع).</p>';
@@ -24621,7 +24661,7 @@ function cpDel(kind, i){ CP[kind].splice(i, 1); cpSaveManual(); cpRender(); }
 function cpAddAllItems(){
   const have = new Set(CP.glass.map(p => String(p.key).split(':')[0]));
   let n = 0;
-  items.filter(it => !it.isCameraTemp && !it.mfgExcluded && !isShowerDoor(it) && !isHandrail(it) && !isMirror(it) && !isPergola(it) && !isDeck(it) && !isGuillotine(it) && (typeof isRoom !== 'function' || !isRoom(it)) && !have.has('x' + it.id)).forEach(it => {
+  items.filter(it => !it.isCameraTemp && !it.mfgExcluded && !isShowerDoor(it) && !isHandrail(it) && !isMirror(it) && !isPergola(it) && !isDeck(it) && !isKitchen(it) && !isGuillotine(it) && (typeof isRoom !== 'function' || !isRoom(it)) && !have.has('x' + it.id)).forEach(it => {
     const m = getMfgSizeMm(it); if(!(m.w > 0 && m.h > 0)) return;
     CP.glass.push({ manual: true, key: 'x' + it.id + ':' + Date.now(), code: it.refCode || '', item: it.label || '', name: it.label || 'لوح', w: m.w, h: m.h, qty: getPurchItemQty(it) }); n++;
   });
@@ -26008,6 +26048,7 @@ function build3DHandrailPlanSVG(it){
   return '<svg class="hr3d-plan-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + Hh.toFixed(0) + '" style="width:100%;max-width:' + W + 'px;height:auto;display:block;margin:0 auto;">' + out + '</svg>';
 }
 function build3DRenderSVG(it){
+  if(isKitchen(it)) return buildKitchenSVG(it);
   if(isDeck(it)) return buildDeckSVG(it);
   if(isPergola(it)) return buildPergolaSVG(it, null);
   if(isGuillotine(it) && window.MzGiyotin) return MzGiyotin.svg(it);

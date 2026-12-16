@@ -146,6 +146,26 @@ function generate(cfg, style){
   var mw=false; runs(d).forEach(function(r){ d.up[r].forEach(function(m,i){ if(!mw && m.w===60 && (m.a==='udoor'||m.a==='401331')){ d.up[r][i]=M('micro',60); mw=true; } }); });
   return d;
 }
+/* رسمة المطبخ لعرض السعر والطباعة: المسقط من فوق + واجهة كل حيط بعروض الكباين (سم) */
+function sheetSVG(d){
+  var parts=[], W=Math.max(d.A,300), y=0, RN={A:'واجهة الحيط الأساسي',B:'واجهة الضلع التاني',C:'واجهة الضلع التالت'};
+  function R(x,yy,w,h,f){ parts.push('<rect x="'+x+'" y="'+yy+'" width="'+w+'" height="'+h+'" fill="'+f+'" stroke="#444" stroke-width="1"/>'); }
+  function T(x,yy,s,z){ parts.push('<text x="'+x+'" y="'+yy+'" font-size="'+(z||10)+'" text-anchor="middle" fill="#111" direction="rtl">'+String(s).replace(/[&<>]/g,'')+'</text>'); }
+  function nm(m){ return m.a==='filler'||m.a==='gap'?'':m.a==='sink'?'مغسلة':/^(oven|hob|range)$/.test(m.a)?'غاز':/^fridge|^freezer/.test(m.a)?'براد':m.a==='dish'?'جلاية':m.a==='washer'?'غسالة':m.a==='micro'?'ميكرويف':/^hood/.test(m.a)?'شفاط':BY[m.a].where==='corner'?'زاوية':VIRTUAL[m.a]?'':m.a; }
+  runs(d).forEach(function(r){
+    T(W/2,y+12,RN[r]+' - '+Math.round(r==='A'?d.A:r==='B'?d.B:d.C)+' سم',12); y+=34;
+    var floor=y+217, p=runStart(d,r);
+    d.base[r].forEach(function(m){ var w=footprint(m), tall=BY[m.a].where==='tall', h=tall?214:72;
+      R(p,floor-10-h,w,h,m.a==='sink'?'#cfe8f7':/^(oven|hob|range)$/.test(m.a)?'#f6d5c2':tall?'#d8cbb4':'#f1e6d0'); if(!tall) R(p,floor-86,w,4,'#999');
+      if(w>=15){ T(p+w/2,floor-10-h/2,nm(m)); T(p+w/2,floor+12,Math.round(w)); } p+=w; });
+    p=runStart(d,r);
+    d.up[r].forEach(function(m){ var w=footprint(m); if(m.a!=='gap'&&m.a!=='window'){ R(p,floor-217,w,72,'#f7f1e4'); if(w>=15){ T(p+w/2,floor-181,nm(m)); T(p+w/2,floor-222,Math.round(w),9); } } p+=w; });
+    parts.push('<line x1="0" y1="'+floor+'" x2="'+W+'" y2="'+floor+'" stroke="#000" stroke-width="2"/>');
+    y=floor+30;
+  });
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-10 -6 '+(W+20)+' '+(y+6)+'" width="100%"><rect x="-10" y="-6" width="'+(W+20)+'" height="'+(y+6)+'" fill="#fff"/>'+parts.join('')+'</svg>';
+}
+
 /* ── المسقط: فتحات الغرفة (باب/شباك/مي/غاز) على الحيطان A (الأساسي) B (الشمال) C (اليمين) D (القدام).
    المسافة at بتنقاس من زاوية الحيط الأساسي (B و C) أو من الزاوية الشمال (A و D) */
 function openings(d){ return (d.room&&d.room.open)||[]; }
@@ -267,7 +287,7 @@ function bom(d, opt){
   if(d.rail) add('403194',1);
   return q;
 }
-root.MZK={check:check,checkRoom:checkRoom,applyRoom:applyRoom,fitCfg:fitCfg,occupied:occupied,BOARD:BOARD,ACC:ACC,BY:BY,VIRTUAL:VIRTUAL,ADDONS:ADDONS,addonsFor:addonsFor,TOP:TOP,topFor:topFor,APPL:APPL,appliances:appliances,inner:inner,M:M,generate:generate,STYLES:STYLES,
+root.MZK={sheetSVG:sheetSVG,check:check,checkRoom:checkRoom,applyRoom:applyRoom,fitCfg:fitCfg,occupied:occupied,BOARD:BOARD,ACC:ACC,BY:BY,VIRTUAL:VIRTUAL,ADDONS:ADDONS,addonsFor:addonsFor,TOP:TOP,topFor:topFor,APPL:APPL,appliances:appliances,inner:inner,M:M,generate:generate,STYLES:STYLES,
  footprint:footprint,used:used,runLen:runLen,runStart:runStart,runs:runs,bom:bom,CORNER_GAP:CORNER_GAP,SIDE_START:SIDE_START};
 if(typeof module!=='undefined') module.exports=root.MZK;
 })(typeof window!=='undefined'?window:globalThis);

@@ -26,7 +26,7 @@ table{width:100%;border-collapse:collapse;font-size:13px} td,th{border-bottom:1p
 </style>
 </head>
 <body>
-<header><img src="img/logo-mark.png" alt=""><h1>ميرزونا، تصميم مطبخك</h1></header>
+<header><img src="img/logo-mark.png" alt=""><h1>ميرزونا، تصميم مطبخك</h1><span style="flex:1"></span><button id="bSave" class="on" hidden>✅ احفظ بالعرض</button><button id="bBack" hidden>✕ رجوع</button></header>
 <main>
 <div id="view"><div id="vbar"><button id="bOpen">افتح الكل</button><button id="bClose">سكّر الكل</button><button id="bAll">كل المطبخ</button></div></div>
 <div id="side">
@@ -76,7 +76,7 @@ table{width:100%;border-collapse:collapse;font-size:13px} td,th{border-bottom:1p
 'use strict';
 var K=window.MZK, V=window.MZK3D, $=function(id){return document.getElementById(id);};
 var LOOKS=['door','color','top','splash','appl','hob','sink','led'];
-var q=new URLSearchParams(location.search), CLIENT=q.get('c')==='1', BRANCH=q.get('b')==='ae'?'ae':'sy';
+var q=new URLSearchParams(location.search), EMBED=q.get('embed')==='1'&&window.parent!==window, CLIENT=q.get('c')==='1', BRANCH=q.get('b')==='ae'?'ae':'sy';
 var WA={sy:'963939919670', ae:'971508471158'}, KEY='mz-kitchen-design', PKEY='mz-kitchen-cost';
 var design, look={door:'alg',color:'anthracite',top:'marble',splash:'white',appl:'steel',hob:'gas',sink:'single',led:'1'}, sel=null, showCost=false;
 function esc(s){ return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
@@ -93,7 +93,7 @@ function clean(o){
 }
 function num(v,a,b){ v=Number(v); return isFinite(v)?Math.max(a,Math.min(b,v)):a; }
 function load(){
-  var s=null; if(location.hash.indexOf('#d=')===0) s=location.hash.slice(3); else if(!CLIENT) s=get(KEY);
+  var s=null; if(location.hash.indexOf('#d=')===0) s=location.hash.slice(3); else if(!CLIENT&&!EMBED) s=get(KEY);
   if(s){ try{ var o=clean(JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(s)))))); design=o.d; look=o.l; return; }catch(e){} }
   make('full');
 }
@@ -112,7 +112,7 @@ function update(refit){
   LOOKS.forEach(function(k){ $(k).value=look[k]; }); $('rail').value=design.rail?'1':'';
   $('cl').hidden=design.shape!=='U'; $('b').parentNode.hidden=design.shape==='I';
   V.select(sel); V.rebuild(design,look); if(refit) V.frame(design,null);
-  renderSel(); window.MZKPlan.draw(); renderChk(); renderRuns(); renderList(); if(!CLIENT) set(KEY,pack());
+  renderSel(); window.MZKPlan.draw(); renderChk(); renderRuns(); renderList(); if(!CLIENT&&!EMBED) set(KEY,pack());
 }
 function renderSel(){
   var box=$('sel'); if(!sel){ box.hidden=true; return; }
@@ -200,6 +200,15 @@ $('bOpen').onclick=function(){ V.openAll(1); renderSel(); }; $('bClose').onclick
 $('bLink').onclick=function(){ copy(clientUrl()); }; $('bLink').hidden=CLIENT;
 $('bSend').onclick=function(){ var ap=K.appliances(design); var t='تصميم مطبخ ميرزونا\n'+accessories().map(function(r){return r[2]+' × '+r[1]+' ('+r[0]+')';}).concat(Object.keys(ap).map(function(n){return ap[n]+' × '+n;})).join('\n')+'\n'+clientUrl(); window.open('https://wa.me/'+(CLIENT?WA[BRANCH]:'')+'?text='+encodeURIComponent(t),'_blank'); };
 update(true);
+if(EMBED){
+  $('bSave').hidden=$('bBack').hidden=false;
+  window.addEventListener('message',function(e){ if(e.origin!==location.origin||e.source!==window.parent||!e.data||e.data.mz!=='kitchen-load'||!e.data.design) return;
+    try{ var o=clean(e.data.design); design=o.d; look=o.l; if(!design.room) design.room={open:[]}; sel=null; update(true); }catch(x){ console.warn(x); } });
+  var say=function(m){ window.parent.postMessage(m,location.origin); };
+  $('bSave').onclick=function(){ say({mz:'kitchen-save', design:{d:design, l:look}}); };
+  $('bBack').onclick=function(){ say({mz:'kitchen-close'}); };
+  say({mz:'kitchen-ready'});
+}
 })();
 </script>
 </body>
