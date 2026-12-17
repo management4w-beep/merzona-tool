@@ -41,9 +41,14 @@ textarea{font:inherit;font-size:14px;width:100%;border:1px solid #cfd3d9;border-
     <h2>المسقط</h2>
     <button class="p big" id="bDraw">✏️ ارسم المسقط (طول وسهم)</button>
     <div id="plan" style="margin-top:8px"></div>
-    <label style="margin-top:8px">شو بدك بالمطبخ؟ (اختياري)<textarea id="wish" rows="2" maxlength="400" placeholder="مثلاً: بدنا جلاية وفرن بالعمود، والزبونة قصيرة"></textarea></label>
-    <button class="big" id="bDesign">✨ صمّم المطبخ</button>
+    <div id="prefs" style="margin-top:8px"></div>
+    <button class="big" id="bDesign">✨ صمّم المطبخ (مجاني)</button>
+    <div id="opts" class="row chips" style="margin-top:6px"></div>
     <div id="why"></div>
+    <div id="aiBox" style="margin-top:10px;border-top:1px dashed #cfd3d9;padding-top:8px">
+      <label>للتصاميم الصعبة: اكتب لـ Claude شو الخصوصية<textarea id="wish" rows="2" maxlength="400" placeholder="مثلاً: الزبونة قصيرة، وفي عمود بالزاوية"></textarea></label>
+      <button class="big" id="bClaude">🤖 خلي Claude يصمّم (كم سنت)</button>
+    </div>
   </div>
   <div class="card">
     <h2>مقاسات المكان (سم)</h2>
@@ -92,6 +97,7 @@ var K=window.MZK, V=window.MZK3D, $=function(id){return document.getElementById(
 var LOOKS=['door','color','top','splash','appl','hob','sink','led'];
 var q=new URLSearchParams(location.search), EMBED=q.get('embed')==='1'&&window.parent!==window, CLIENT=q.get('c')==='1', BRANCH=q.get('b')==='ae'?'ae':'sy';
 var WA={sy:'963939919670', ae:'971508471158'}, KEY='mz-kitchen-design', PKEY='mz-kitchen-cost';
+var PREF={dish:true,washer:false,tower:false,pantry:true,micro:true,fridge:'std',style:'full'}, opts=[], optI=0;
 var SRV='https://merzona-server-production.up.railway.app', walls=null, busy=false, note='';
 var design, look={door:'alg',color:'anthracite',top:'marble',splash:'white',appl:'steel',hob:'gas',sink:'single',led:'1'}, sel=null, showCost=false;
 function esc(s){ return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
@@ -100,7 +106,7 @@ function set(k,v){ try{localStorage.setItem(k,v);}catch(e){} }
 function pack(){ return btoa(unescape(encodeURIComponent(JSON.stringify({d:design,l:look})))); }
 /* أي تصميم جاي من رابط بيتفحص: بنود معروفة وأرقام بس */
 function clean(o){
-  var d=o.d, out={shape:['I','L','U'].indexOf(d.shape)>=0?d.shape:'I', A:num(d.A,120,900), B:num(d.B,90,700), C:num(d.C,90,700), rail:!!d.rail, style:K.STYLES[d.style]?d.style:'full', depth:d.depth?num(d.depth,150,900):0, room:{open:[]}, base:{}, up:{}, draft:!!d.draft, smart:!!d.smart, why:(Array.isArray(d.why)?d.why:[]).slice(0,8).map(function(x){return String(x).slice(0,300);})};
+  var d=o.d, out={shape:['I','L','U'].indexOf(d.shape)>=0?d.shape:'I', A:num(d.A,120,900), B:num(d.B,90,700), C:num(d.C,90,700), rail:!!d.rail, style:K.STYLES[d.style]?d.style:'full', depth:d.depth?num(d.depth,150,900):0, room:{open:[]}, base:{}, up:{}, draft:!!d.draft, smart:!!d.smart, src:d.src==='claude'?'claude':'', why:(Array.isArray(d.why)?d.why:[]).slice(0,8).map(function(x){return String(x).slice(0,300);})};
   ((d.room&&d.room.open)||[]).slice(0,20).forEach(function(x){ if(['door','window','water','gas'].indexOf(x.t)>=0&&['A','B','C','D'].indexOf(x.wall)>=0) out.room.open.push({t:x.t,wall:x.wall,at:num(x.at,0,900),w:num(x.w,10,300)}); });
   ['base','up'].forEach(function(k){ ['A','B','C'].forEach(function(r){ out[k][r]=(d[k][r]||[]).slice(0,30).filter(function(m){return Object.prototype.hasOwnProperty.call(K.BY,m.a);})
     .map(function(m){ return {a:m.a, w:num(m.w,5,120), x:(m.x||[]).filter(function(c){return Object.prototype.hasOwnProperty.call(K.ADDONS,c)||Object.prototype.hasOwnProperty.call(K.TOP,c);})}; }); }); });
@@ -180,12 +186,27 @@ function renderRuns(){
 function renderWhy(){
   var w=design.why||[], h=note?'<div class="warn">'+esc(note)+'</div>':'';
   if(design.draft) h+='<div class="muted" style="margin-top:6px">المسقط معروض وحيط '+design.A+' فوق، متل ما بتشوفه وإنت واقف قباله. ضيف الباب والشباك ونقطة المي والغاز، وبعدين كبوس «صمّم المطبخ».</div>';
-  if(w.length&&!CLIENT) h+='<div style="margin-top:8px;font-size:13.5px"><b>ليش Claude اختار هيك:</b><ul style="margin:4px 0;padding-right:18px">'+w.map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ul></div>';
-  $('why').innerHTML=h; $('bDesign').disabled=busy; $('bDesign').textContent=busy?'⏳ Claude عم يصمّم... (لحد دقيقة)':'✨ صمّم المطبخ';
+  if(w.length&&!CLIENT) h+='<div style="margin-top:8px;font-size:13.5px"><b>'+(design.src==='claude'?'ليش Claude اختار هيك:':'ليش هيك:')+'</b><ul style="margin:4px 0;padding-right:18px">'+w.map(function(x){return '<li>'+esc(x)+'</li>';}).join('')+'</ul></div>';
+  $('why').innerHTML=h; $('bDesign').disabled=busy; $('bClaude').disabled=busy; $('bClaude').textContent=busy?'⏳ Claude عم يصمّم... (لحد دقيقة)':'🤖 خلي Claude يصمّم (كم سنت)';
+  $('aiBox').hidden=CLIENT; renderPrefs();
+  $('opts').innerHTML=opts.length>1?opts.map(function(o,i){return '<button data-opt="'+i+'"'+(i===optI&&design.src!=='claude'?' class="on"':'')+'>خيار '+(i+1)+(i?'':' (الأفضل)')+'</button>';}).join(''):'';
+  Array.prototype.forEach.call($('opts').querySelectorAll('[data-opt]'),function(b){ b.onclick=function(){ use(+b.getAttribute('data-opt')); }; });
 }
+function renderPrefs(){
+  function B(k,v,label){ var on=v===undefined?PREF[k]:PREF[k]===v; return '<button data-p="'+k+'"'+(v===undefined?'':' data-v="'+v+'"')+(on?' class="on"':'')+'>'+label+'</button>'; }
+  $('prefs').innerHTML='<div class="row chips">'+B('dish',undefined,'جلاية')+B('washer',undefined,'غسالة')+B('tower',undefined,'فرن بعمود')+B('pantry',undefined,'خزانة مونة')+B('micro',undefined,'ميكرويف')+'</div>'
+   +'<div class="row chips" style="margin-top:6px"><span class="muted">البراد:</span>'+B('fridge','std','عادي')+B('fridge','two','بابين')+B('fridge','bi','مخفي')+B('fridge','none','برا المطبخ')+'</div>'
+   +'<div class="row chips" style="margin-top:6px"><span class="muted">المستوى:</span>'+B('style','full','كل الإكسسوارات')+B('style','drawers','أدراج')+B('style','eco','اقتصادي')+'</div>';
+  Array.prototype.forEach.call($('prefs').querySelectorAll('[data-p]'),function(b){ b.onclick=function(){ var k=b.getAttribute('data-p'), v=b.getAttribute('data-v'); PREF[k]=v===null?!PREF[k]:v; renderPrefs(); }; });
+}
+/* المصمم المجاني: 3 خيارات من جوا الصفحة */
+function smartList(){ return K.smartOptions({shape:design.shape, a:design.A, b:design.B||240, c:design.C||240}, design.room, PREF); }
+function apply(o,msg){ var d=o.design; d.A=design.A; d.depth=design.depth; d.smart=true; d.src=''; finish(d,o.why,msg||''); }
+function use(i){ optI=i; var o=JSON.parse(JSON.stringify(opts[i])); o.design.room=design.room; apply(o); }
+function freeDesign(){ if(busy) return; opts=smartList(); use(0); }
 function show3d(on){ document.querySelector('main').classList.toggle('no3d',!on); $('b3d').textContent=on?'🙈 خبّي المجسم':'👁️ بيّن المجسم'; if(on){ window.dispatchEvent(new Event('resize')); V.frame(design,null); } window.MZKPlan.draw(); }
 function drawn(r,sides){
-  walls=sides; V.openAll(0); sel=null; note='';
+  walls=sides; V.openAll(0); sel=null; note=''; opts=[];
   design={shape:r.shape, A:r.A, B:r.B, C:r.C, depth:r.depth, rail:false, style:'full', draft:true, smart:false, why:[], room:{open:[]}, base:{A:[],B:[],C:[]}, up:{A:[],B:[],C:[]}};
   show3d(false); update(); window.scrollTo(0,0); $('side').scrollTop=0;
 }
@@ -203,25 +224,27 @@ function finish(d,why,msg){
 function smartDesign(){
   if(busy) return;
   var room=design.room, full={shape:design.shape, a:design.A, b:design.B||240, c:design.C||240}, fit=K.fitCfg(full,room);
-  function local(msg){ var d=K.smart(full,room); d.A=full.a; finish(d,[],msg); }
-  if(CLIENT||!token()){ local(CLIENT?'':'تصميم تلقائي. تصميم Claude بيشتغل من جهازك المسجّل بالسيستم.'); return; }
+  function local(msg){ opts=smartList(); optI=0; var o=JSON.parse(JSON.stringify(opts[0])); o.design.room=design.room; apply(o,msg); }
+  if(CLIENT||!token()){ local('تصميم Claude بيشتغل من جهازك المسجّل بالسيستم. حطّيتلك تصميم المصمم المجاني.'); return; }
   busy=true; note=''; renderWhy();
-  var body={shape:fit.shape, A:fit.a, B:fit.b, C:fit.c, depth:window.MZKPlan.depth(design), open:room.open, wish:$('wish').value, catalog:K.smartCatalog()};
+  var wants=[PREF.dish?'جلاية':'بلا جلاية', PREF.washer?'غسالة':'', PREF.tower?'فرن بعمود':'', PREF.pantry?'خزانة مونة':'', PREF.fridge==='none'?'البراد برا المطبخ':PREF.fridge==='two'?'براد بابين':PREF.fridge==='bi'?'براد مخفي':'', 'المستوى: '+K_STYLE[PREF.style]].filter(Boolean).join('، ');
+  var body={shape:fit.shape, A:fit.a, B:fit.b, C:fit.c, depth:window.MZKPlan.depth(design), open:room.open, wish:(($('wish').value||'')+' | '+wants).slice(0,400), catalog:K.smartCatalog()};
   var started=design;
-  function done(r,res){ var d=res.design; d.A=full.a; d.B=fit.b; d.C=fit.c; finish(d,r.why||[],''); }
+  function done(r,res){ var d=res.design; d.A=full.a; d.B=fit.b; d.C=fit.c; d.src='claude'; finish(d,r.why||[],''); }
   ask(body).then(function(r){
     if(design!==started){ busy=false; renderWhy(); return; }
     var res=K.fromAI(fit,room,r); if(!res.errors.length) return done(r,res);
     body.fix=res.errors; body.previous=r.base;
     return ask(body).then(function(r2){
       var res2=K.fromAI(fit,room,r2); if(!res2.errors.length) return done(r2,res2);
-      local('تصميم Claude طلع فيه ملاحظات ما انحلّت، فحطّيتلك أحسن تقسيمة تلقائية. فيك تكبس «صمّم» مرة تانية.');
+      busy=false; local('تصميم Claude طلع فيه ملاحظات ما انحلّت، فحطّيتلك تصميم المصمم المجاني. فيك تكبس زر Claude مرة تانية.');
     });
   }).catch(function(e){
     var m=e.status===409?'مفتاح الذكاء الاصطناعي مو محطوط عالسيرفر.':e.status===402?'خلص السقف الشهري للذكاء الاصطناعي.':(e.status===401||e.status===403)?'هالجهاز مو مسجّل أو بدك تسجّل دخول بالسيستم.':'ما قدرت أوصل لـ Claude هلق.';
-    local(m+' حطّيتلك تقسيمة تلقائية.');
+    busy=false; local(m+' حطّيتلك تصميم المصمم المجاني.');
   });
 }
+var K_STYLE={full:'كل الإكسسوارات', drawers:'أدراج', eco:'اقتصادي'};
 function names(c){ if(K.ADDONS[c]) return K.ADDONS[c][1]; if(K.BY[c]) return K.BY[c].name+' '+K.BY[c].ws.join('/'); return ''; }
 function opt(){ return {}; }
 function accessories(){ var b=K.bom(design,opt()); return Object.keys(b).filter(function(c){ return K.BY[c]||K.ADDONS[c]||c==='403194'; }).map(function(c){ return [c, c==='403194'?'ستاند تعليق جداري':names(c), b[c]]; }); }
@@ -260,7 +283,7 @@ if(!design.room) design.room={open:[]};
 Object.keys(K.STYLES).forEach(function(k){ var b=document.createElement('button'); b.textContent=K.STYLES[k].name; b.onclick=function(){ V.openAll(0); make(k); update(true); }; $('styles').appendChild(b); });
 ['shape','a','b','c'].forEach(function(i){ $(i).onchange=function(){ V.openAll(0); make(design.style||'full'); update(true); }; });
 LOOKS.forEach(function(k){ $(k).onchange=function(){ look[k]=this.value; update(); }; }); $('rail').onchange=function(){ design.rail=!!this.value; update(); };
-$('bDraw').onclick=function(){ MZKDraw.open(walls,drawn); }; $('bDesign').onclick=smartDesign;
+$('bDraw').onclick=function(){ MZKDraw.open(walls,drawn); }; $('bDesign').onclick=freeDesign; $('bClaude').onclick=smartDesign;
 $('b3d').onclick=function(){ show3d(document.querySelector('main').classList.contains('no3d')); };
 $('bOpen').onclick=function(){ V.openAll(1); renderSel(); }; $('bClose').onclick=function(){ V.openAll(0); renderSel(); }; $('bAll').onclick=function(){ V.frame(design,null); };
 $('bLink').onclick=function(){ copy(clientUrl()); }; $('bLink').hidden=CLIENT;

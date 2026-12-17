@@ -283,11 +283,136 @@ function fromAI(cfg,room,r){
   check(d).forEach(function(x){ if(x.sev==='bad') errors.push(x.msg); });
   return {design:d, errors:errors};
 }
-/* بلا إنترنت أو لرابط الزبون: منجرّب التقسيمات التلاتة ومنختار الأقل ملاحظات */
-function score(d){ return check(d).reduce(function(s,x){ return s+(x.sev==='bad'?100:1); },0); }
-function smart(cfg,room){
-  var best=null; Object.keys(STYLES).forEach(function(st){ var d=generate(fitCfg(cfg,room),st); d.room=room; d.style=st; applyRoom(d); var s=score(d); if(!best||s<best.s) best={s:s,d:d}; });
-  return best.d;
+/* ═════ 🧠 المصمم الذكي المجاني (2026-12-17) - بيشتغل جوا الصفحة بلا أي تكلفة:
+   بيجرّب آلاف التوزيعات على مقاسات الزبون، وبيعطي كل وحدة علامة حسب قواعد المصممين، وبيرجّع أحسن 3 مختلفين */
+var RUNAR={A:'الحيط الأساسي',B:'حيط الشمال',C:'حيط اليمين'};
+var SPLIT=[0,30,45,60,80,90,120,150,180];
+function prefs(p){ var o={dish:true, washer:false, tower:false, pantry:true, micro:true, fridge:'std', style:'full'}; for(var k in (p||{})) o[k]=p[k]; if(!STYLES[o.style]) o.style='full'; return o; }
+/* مكان نقطة على الأرض (سم): x على طول الحيط الأساسي، y لبعيد عنه */
+function xy(d,r,s){ return r==='A'?[s,30]:r==='B'?[30,s]:[d.A-30,s]; }
+function wallPoint(d,o){ var m=o.at+o.w/2; return o.wall==='A'?[m,0]:o.wall==='B'?[0,m]:o.wall==='C'?[d.A,m]:[m,(d.depth||300)]; }
+function dist(a,b){ return Math.hypot(a[0]-b[0],a[1]-b[1]); }
+function find(d,test){ var out=null; runs(d).forEach(function(r){ var p=runStart(d,r); d.base[r].forEach(function(m){ var w=footprint(m); if(!out&&test(m)) out={m:m, r:r, s:p, e:p+w, p:xy(d,r,p+w/2)}; p+=w; }); }); return out; }
+var isCook=function(m){ return m.a==='oven'||m.a==='hob'||m.a==='range'; };
+var isFridge=function(m){ return /^(fridge|fridge2|fridgebi|freezer)$/.test(m.a); };
+function facts(d){
+  var f={sink:find(d,function(m){return m.a==='sink';}), hob:find(d,isCook), fridge:find(d,isFridge)};
+  var op=openings(d); f.water=op.filter(function(o){return o.t==='water';})[0]; f.gas=op.filter(function(o){return o.t==='gas';})[0];
+  f.window=op.filter(function(o){return o.t==='window'&&o.wall!=='D';})[0];
+  if(f.sink&&f.water) f.dw=Math.round(dist(f.sink.p,wallPoint(d,f.water)));
+  if(f.hob&&f.gas) f.dg=Math.round(dist(f.hob.p,wallPoint(d,f.gas)));
+  if(f.sink&&f.window&&f.window.wall===f.sink.r) f.under=cross(f.sink.s,f.sink.e,f.window.at,f.window.at+f.window.w)>=(f.sink.e-f.sink.s)*0.7;
+  if(f.sink&&f.hob) f.prep=Math.round(f.sink.r===f.hob.r ? Math.max(f.sink.s,f.hob.s)-Math.min(f.sink.e,f.hob.e) : dist(f.sink.p,f.hob.p)-60);
+  if(f.sink&&f.hob&&f.fridge) f.tri=Math.round(dist(f.sink.p,f.hob.p)+dist(f.sink.p,f.fridge.p)+dist(f.hob.p,f.fridge.p));
+  return f;
+}
+function rate(d,want){
+  var f=facts(d), s=want.miss*250;
+  check(d).forEach(function(x){ s+=x.sev==='bad'?1000:25; });
+  runs(d).forEach(function(r){ var free=runLen(d,r)-used(d.base[r]); if(free>0) s+=free*2; d.base[r].forEach(function(m){ if(m.a!=='filler'){ s+=4; if(m.w<30) s+=10; } }); });
+  if(f.prep!==undefined){ s+=f.prep<60?(60-f.prep)*3:0; s+=f.prep>130?(f.prep-130)*0.8:0; }
+  if(f.dw!==undefined) s+=f.dw*0.4;
+  if(f.dg!==undefined) s+=f.dg*0.3;
+  if(f.window&&f.sink){ if(f.under) s-=60; else if(f.window.wall===f.sink.r) s+=15; else s+=30; }
+  if(f.tri!==undefined){ s+=f.tri<400?(400-f.tri)*0.5:0; s+=f.tri>800?(f.tri-800)*0.3:0; }
+  if(f.hob){ var n=d.base[f.hob.r], i=n.indexOf(f.hob.m), l=n[i-1], rr=n[i+1]; if(!l||l.a==='filler') s+=30; if(!rr||rr.a==='filler') s+=30; }
+  return s;
+}
+function smartTalls(S,o){
+  var list=[]; if(o.pantry) list.push(M(S.tall,60)); if(o.tower) list.push(M('tower',60));
+  if(o.fridge!=='none') list.push(o.fridge==='two'?M('fridge2',90):o.fridge==='bi'?M('fridgebi',60):M('fridge',70));
+  return list;
+}
+/* كل التوزيعات الممكنة لمقاس وتفضيلات */
+function candidates(cfg,room,o){
+  var S=STYLES[o.style], shape=cfg.shape, R=shape==='I'?['A']:shape==='L'?['A','B']:['A','B','C'], out=[];
+  var len={A:cfg.a, B:cfg.b-SIDE_START, C:cfg.c-SIDE_START};
+  var head={A:[],B:[M('filler',FILLER)],C:[M('filler',FILLER)]}, tailA=[];
+  if(shape!=='I') head.A=[M(S.corner,90)];
+  if(shape==='U'){ head.C=[M('filler',FILLER)]; if(cfg.a-2*(90+CORNER_GAP)>=60) tailA=[M(S.corner==='101055'?'101056':S.corner==='101081'?'101082':S.corner,90)]; }
+  var free={}; R.forEach(function(r){ free[r]=len[r]-used(head[r])-(r==='A'?used(tailA):0); });
+  var all=smartTalls(S,o), sets=[all];
+  /* إذا ما وسع الكل: بلا مونة، بعدين بلا عمود */
+  if(o.pantry) sets.push(smartTalls(S,{pantry:false,tower:o.tower,fridge:o.fridge}));
+  if(o.tower) sets.push(smartTalls(S,{pantry:false,tower:false,fridge:o.fridge}));
+  var spots=shape==='I'?[['A','end'],['A','start']]:shape==='L'?[['B','end']].concat(tailA.length?[]:[['A','end']]):[['B','end'],['C','end']];
+  sets.forEach(function(T,ti){
+    var miss=all.length-T.length, hasTower=T.some(function(m){return m.a==='tower';});
+    (T.length?spots:[['A','end']]).forEach(function(sp){
+      var tr=sp[0], tw=used(T); if(tw>free[tr]) return;
+      var block=sp[1]==='start'?T.slice().reverse():T;
+      var sinks=[90,80,60];
+      [true,false].forEach(function(withDish){
+        if(withDish&&!o.dish) return;
+        sinks.forEach(function(sw){ [false,true].forEach(function(dishFirst){
+          if(dishFirst&&!withDish) return;
+          var wet=[M('sink',sw)]; var ap=[]; if(withDish) ap.push(M('dish',60)); if(o.washer) ap.push(M('washer',60));
+          wet=dishFirst?ap.concat(wet):wet.concat(ap);
+          var cook=[M(hasTower?'hob':'oven',60)];
+          var m2=miss+(o.dish&&!withDish?1:0);
+          R.forEach(function(rs){ R.forEach(function(rh){
+            var spare=function(r){ return free[r]-(r===tr?tw:0); };
+            var need={}; need[rs]=used(wet); need[rh]=(need[rh]||0)+60;
+            if(R.some(function(r){ return (need[r]||0)>spare(r)+0.01; })) return;
+            var orders=rs===rh?[[wet,cook],[cook,wet]]:[null];
+            orders.forEach(function(ord){
+              var combos=[];
+              if(ord){ var fr=spare(rs)-used(wet)-60; SPLIT.forEach(function(b){ SPLIT.forEach(function(m){ if(b+m<=fr) combos.push([b,m,fr-b-m]); }); }); }
+              else SPLIT.forEach(function(a){ SPLIT.forEach(function(c){ if(a<=spare(rs)-used(wet) && c<=spare(rh)-60) combos.push([a,c]); }); });
+              combos.forEach(function(k){
+                out.push({miss:m2, spec:{o:o,S:S,R:R,head:head,tailA:tailA,free:free,block:block,tr:tr,spot:sp[1],rs:rs,rh:rh,ord:ord,wet:wet,cook:cook,k:k}, cfg:cfg, shape:shape});
+              });
+            });
+          }); });
+        }); });
+      });
+    });
+  });
+  return out;
+}
+function copy(l){ return l.map(function(m){ return M(m.a,m.w); }); }
+function build(c,room){
+  var x=c.spec, S=x.S, d={shape:c.shape, A:c.cfg.a, B:c.cfg.b, C:c.cfg.c, base:{A:[],B:[],C:[]}, up:{A:[],B:[],C:[]}, room:room, style:x.o.style};
+  if(room&&room.depth) d.depth=room.depth;
+  x.R.forEach(function(r){
+    var spare=x.free[r]-(r===x.tr?used(x.block):0), mid=[];
+    var fill=function(n){ return n>0?rest(S,n):[]; };
+    var pfill=function(n){ if(n<40) return fill(n); var w=[90,80,70,60,50,45,40].filter(function(v){return v<=n;})[0]; return [prep(S,w)].concat(fill(n-w)); };
+    if(x.ord && r===x.rs){ mid=fill(x.k[0]).concat(copy(x.ord[0]),pfill(x.k[1]),copy(x.ord[1]),fill(x.k[2])); }
+    else if(!x.ord && r===x.rs){ mid=pfill(x.k[0]).concat(copy(x.wet),fill(spare-used(x.wet)-x.k[0])); }
+    else if(!x.ord && r===x.rh){ mid=pfill(x.k[1]).concat(copy(x.cook),fill(spare-60-x.k[1])); }
+    else mid=fill(spare);
+    var t=r===x.tr?copy(x.block):[];
+    d.base[r]=copy(x.head[r]).concat(x.spot==='start'?t.concat(mid):mid.concat(t), r==='A'?copy(x.tailA):[]);
+    d.up[r]=uppersFor(d,r,S.upper);
+  });
+  if(x.o.micro && !x.block.some(function(m){return m.a==='tower';})){ var done=false; x.R.forEach(function(r){ d.up[r].forEach(function(m,i){ if(!done && m.w===60 && (m.a==='udoor'||m.a==='401331')){ d.up[r][i]=M('micro',60); done=true; } }); }); }
+  return applyRoom(d);
+}
+function whyOf(d,o,miss){
+  var f=facts(d), w=[];
+  if(f.sink){ var t='المغسلة على '+RUNAR[f.sink.r]; if(f.under) t+=' تحت الشباك (ضو طبيعي)'; if(f.dw!==undefined) t+=f.dw<=100?'، وقريبة من نقطة المي':'، وبعيدة '+f.dw+' سم عن نقطة المي (بدها تمديد)'; w.push(t+'.'); }
+  if(f.hob){ var g='الغاز على '+RUNAR[f.hob.r]; if(f.dg!==undefined) g+=f.dg<=120?'، قريب من نقطة الغاز':'، بعيد '+f.dg+' سم عن نقطة الغاز'; w.push(g+'.'); }
+  if(f.prep!==undefined) w.push('مساحة التحضير بين المغسلة والغاز '+f.prep+' سم'+(f.prep>=60?' (مريحة).':' (ضيقة شوي).'));
+  if(f.fridge) w.push('البراد بطرف '+RUNAR[f.fridge.r]+' حتى ما يقطع الرخامة.');
+  if(f.tri) w.push('مجموع المشي بين البراد والمغسلة والغاز '+(Math.round(f.tri/10)/10)+' متر'+(f.tri>=400&&f.tri<=800?' (ممتاز).':f.tri<400?' (متقاربين).':' (طويل شوي).'));
+  if(find(d,function(m){return m.a==='dish';})) w.push('الجلاية لزق المغسلة.');
+  var gone=[]; if(o.dish&&!find(d,function(m){return m.a==='dish';})) gone.push('الجلاية'); if(o.pantry&&!find(d,function(m){return m.a===STYLES[o.style].tall;})) gone.push('خزانة المونة'); if(o.tower&&!find(d,function(m){return m.a==='tower';})) gone.push('عمود الفرن'); if(o.fridge!=='none'&&!f.fridge) gone.push('البراد');
+  if(gone.length) w.push('⚠️ ما وسع: '+gone.join('، ')+'.');
+  return w;
+}
+function smartOptions(cfg,room,p){
+  var o=prefs(p), c=fitCfg(cfg,room), list=candidates(c,room,o);
+  if(!list.length){ var d=generate(c,o.style); d.room=room; d.style=o.style; applyRoom(d); return [{design:d, why:['المساحة صغيرة على الطلبات، هاد تقسيم مبسّط: راجع الملاحظات بفحص التصميم.']}]; }
+  var scored=list.map(function(k){ var d=build(k,room); return {d:d, s:rate(d,k), miss:k.miss}; }).sort(function(a,b){ return a.s-b.s; });
+  /* 3 خيارات مختلفين فعلاً: مكان المغسلة أو الغاز أو البراد أو ترتيبهم */
+  function sig(d){ var f=facts(d); function z(x){ return x?x.r+Math.round(x.s/70):'-'; } return [z(f.sink),z(f.hob),z(f.fridge)]; }
+  var picked=[];
+  scored.some(function(x){
+    var g=sig(x.d); if(picked.every(function(q){ return q.g.filter(function(v,i){return v!==g[i];}).length>=(picked.length?1:0); }) && (!picked.length || x.s<picked[0].x.s+600)) picked.push({g:g, x:x});
+    return picked.length>=3;
+  });
+  return picked.map(function(q){ return {design:q.x.d, why:whyOf(q.x.d,o,q.x.miss), score:Math.round(q.x.s)}; });
 }
 function runStart(d,r){ return r==='A'?0:SIDE_START; }
 function runLen(d,r){ return (r==='A'?d.A:r==='B'?d.B:d.C)-runStart(d,r); }
@@ -318,7 +443,7 @@ function bom(d, opt){
   if(d.rail) add('403194',1);
   return q;
 }
-root.MZK={fromAI:fromAI, smart:smart, smartCatalog:smartCatalog, uppersFor:uppersFor, sheetSVG:sheetSVG,check:check,checkRoom:checkRoom,applyRoom:applyRoom,fitCfg:fitCfg,occupied:occupied,BOARD:BOARD,ACC:ACC,BY:BY,VIRTUAL:VIRTUAL,ADDONS:ADDONS,addonsFor:addonsFor,TOP:TOP,topFor:topFor,APPL:APPL,appliances:appliances,inner:inner,M:M,generate:generate,STYLES:STYLES,
+root.MZK={fromAI:fromAI, smartOptions:smartOptions, facts:facts, smartCatalog:smartCatalog, uppersFor:uppersFor, sheetSVG:sheetSVG,check:check,checkRoom:checkRoom,applyRoom:applyRoom,fitCfg:fitCfg,occupied:occupied,BOARD:BOARD,ACC:ACC,BY:BY,VIRTUAL:VIRTUAL,ADDONS:ADDONS,addonsFor:addonsFor,TOP:TOP,topFor:topFor,APPL:APPL,appliances:appliances,inner:inner,M:M,generate:generate,STYLES:STYLES,
  footprint:footprint,used:used,runLen:runLen,runStart:runStart,runs:runs,bom:bom,CORNER_GAP:CORNER_GAP,SIDE_START:SIDE_START};
 if(typeof module!=='undefined') module.exports=root.MZK;
 })(typeof window!=='undefined'?window:globalThis);

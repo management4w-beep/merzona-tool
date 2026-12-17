@@ -2621,6 +2621,7 @@ table.settlement-sign td b{ display:block; margin-bottom:6px; font-size:13px; }
   <div id="quotationView" style="display:none;">
     <div class="quotation-frame-wrap">
       <div id="quotationToolbar">
+        <button type="button" id="quotationBackDraftsBtn" style="display:none;" onclick="showDraftsDesignsView()">⬅ رجوع للمسودات</button>
         <button type="button" id="quotationFullscreenBtn">⛶ عرض بشاشة كاملة</button>
       </div>
       <div id="quotationLoading">⏳ عم يتحمّل عرض السعر...</div>
@@ -6779,6 +6780,7 @@ async function resolveQuotationSourceData(token, ref, driveUrl){
 // بيانات العرض القديم (merzona-pending-load) من أول لحظة تحميل.
 function openQuotationWithFreshLoad(){
   hideAllViews();
+  document.getElementById('quotationBackDraftsBtn').style.display = 'none';
   const view = document.getElementById('quotationView');
   const frame = document.getElementById('quotationFrame');
   const loading = document.getElementById('quotationLoading');
@@ -6798,7 +6800,10 @@ function openQuotationWithFreshLoad(){
     frame.dataset.loading = '';
   }, {once:true});
   frame.setAttribute('data-loaded', '1');
-  frame.src = QUOTATION_TOOL_URL + '?reopen=' + Date.now();
+  // ↩️ 2026-12-17: إعادة تحميل الأداة بلا ما تنزاد خطوة بسجل المتصفح، وإلا «رجوع» بيعلق جوّا الأداة بدل ما يرجّعك لمطرحك
+  const mzNext = QUOTATION_TOOL_URL + '?reopen=' + Date.now();
+  if(frame.getAttribute('src')){ try{ frame.contentWindow.location.replace(new URL(mzNext, location.href).href); }catch(e){ frame.src = mzNext; } }
+  else frame.src = mzNext;
 }
 
 async function openQuotationWithLatestTool(ref){
@@ -7009,6 +7014,7 @@ async function openDraftFromLog(fileId, cachedList){
     localStorage.setItem('merzona-pending-load', JSON.stringify(envelope.data));
     localStorage.setItem('merzona_sync_connected', '1');
     openQuotationWithFreshLoad();
+    document.getElementById('quotationBackDraftsBtn').style.display = '';
   }catch(e){
     console.error('[فتح مسودة] فشل جلب آخر نسخة:', e);
     alert('تعذّر جلب آخر نسخة من هاي المسودة: ' + ((e && e.message) || e) + '\n\nجرّب "🔄 تحديث" وأعد المحاولة.');
@@ -7038,6 +7044,7 @@ async function openDesignFromLog(fileId, cachedList){
     }));
     localStorage.setItem('merzona_sync_connected', '1');
     openQuotationWithFreshLoad();
+    document.getElementById('quotationBackDraftsBtn').style.display = '';
   }catch(e){
     console.error('[فتح تصميم] فشل جلب آخر نسخة:', e);
     alert('تعذّر جلب آخر نسخة من هاد التصميم: ' + ((e && e.message) || e) + '\n\nجرّب "🔄 تحديث" وأعد المحاولة.');
@@ -12367,7 +12374,10 @@ window.mzRunMaintenance = runMaintenance;
   });
   // فتح عرض قديم/جديد من الداشبورد (iframe من جديد) = قسم عرض السعر
   var fo = window.openQuotationWithFreshLoad;
-  if(typeof fo === 'function') window.openQuotationWithFreshLoad = function(){ try{ sessionStorage.setItem('mz-dash-view', 'Quotation'); }catch(e){} return fo.apply(this, arguments); };
+  if(typeof fo === 'function') window.openQuotationWithFreshLoad = function(){ try{ sessionStorage.setItem('mz-dash-view', 'Quotation'); }catch(e){}
+    // ↩️ 2026-12-17 (حمدي: "لما بختار عرض سعر من المسودات وبدي ارجع ماعم يرجعني على المسودات"): هالفتح كمان خطوة بالسجل
+    if(!popping && !(history.state && history.state.mzView === 'Quotation')){ try{ history.pushState({ mzView: 'Quotation' }, ''); }catch(e){} }
+    return fo.apply(this, arguments); };
   var last = null; try{ last = sessionStorage.getItem('mz-dash-view'); }catch(e){}
   if(!last || last === 'Dashboard' || V.indexOf(last) < 0) return;
   function go(){
