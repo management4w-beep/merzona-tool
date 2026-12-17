@@ -1541,6 +1541,27 @@ async def t_mobile_delete_item(p, b, port):
     await ctx.close()
 
 
+async def t_drafts_back(p, b, port):
+    """📝 من سجل المسودات لعرض السعر والرجوع (2026-12-17)"""
+    print('• 📝 رجوع من مسودة عرض سعر لصفحة المسودات')
+    ctx = await new_ctx(p, b); pd = await ctx.new_page(); errs = []; pd.on('pageerror', lambda e: errs.append(str(e)[:200])); pd.on('dialog', lambda d: asyncio.ensure_future(d.accept()))
+    await ctx.route('https://management4w-beep.github.io/**', lambda r: r.fulfill(body='<!doctype html><meta charset="utf-8">stub', content_type='text/html'))
+    await pd.goto(f'http://127.0.0.1:{port}/Dashboard.html'); await pd.wait_for_timeout(3000)
+    vis = "(function(id){ var e = document.getElementById(id); return !!e && getComputedStyle(e).display !== 'none'; })"
+    await pd.evaluate("showDraftsDesignsView()"); await pd.wait_for_timeout(800)
+    fake = """(async()=>{ window.getDashGoogleAccessToken = async()=>'t'; window.downloadDriveFileText = async()=>JSON.stringify({data:{fields:{'m-client':'زبون المسودة'}, items:[]}}); await openDraftFromLog('f1', []); })()"""
+    for round_ in (1, 2):
+        await pd.evaluate(fake); await pd.wait_for_timeout(3500)
+        check(await pd.evaluate(vis + "('quotationView')") and await pd.is_visible('#quotationBackDraftsBtn'), 'المسودة انفتحت ومعها زر الرجوع للمسودات (مرة %d)' % round_)
+        await pd.go_back(); await pd.wait_for_timeout(1500)
+        check(await pd.evaluate(vis + "('draftsDesignsView')") and not await pd.evaluate(vis + "('quotationView')") and 'Dashboard.html' in pd.url, 'زر رجوع الموبايل ← صفحة المسودات (مرة %d)' % round_)
+    await pd.evaluate(fake); await pd.wait_for_timeout(3500)
+    await pd.click('#quotationBackDraftsBtn'); await pd.wait_for_timeout(800)
+    check(await pd.evaluate(vis + "('draftsDesignsView')"), 'زر «رجوع للمسودات» بيرجّع على السجل')
+    await pd.evaluate("showQuotationView()"); await pd.wait_for_timeout(500)
+    check(not errs, 'بلا أخطاء ' + str(errs[:2])); await ctx.close()
+
+
 async def t_refresh_restore(p, b, port):
     """🔄 الريفريش بيرجّعك لنفس المكان: نفس العرض المفتوح (والمصمم)، وبالداشبورد نفس القسم - وعرض جديد بالنية بيبلّش فاضي"""
     print('• الريفريش: بتضل وين كنت')
@@ -5123,16 +5144,30 @@ async def t_kitchen_smart(p, b, port):
     # ردّ فيه غلط ← بيرجع يسأل مع الملاحظات ← التاني مقبول
     replies.extend([(200, wrong), (200, good)])
     await pg.fill('#wish', 'بدنا جلاية')
+    # 🧠 المصمم المجاني: بلا ولا طلب للسيرفر، 3 خيارات مع السبب
     await pg.click('#bDesign'); await pg.wait_for_function("document.querySelector('#why ul')")
     d = await pg.evaluate(st)
-    check(len(sent) == 2 and sent[1]['fix'] and sent[0]['wish'] == 'بدنا جلاية' and sent[0]['open'][0]['t'] == 'water', 'الرد الغلط انرفض وانطلب تصحيحه ' + str((len(sent), sent[-1].get('fix', [])[:2])))
+    check(not sent and d['base']['A'] and d['smart'] and d['src'] == '' and 'ليش هيك' in await pg.inner_text('#why'), 'المصمم المجاني صمّم بلا أي طلب للسيرفر')
+    n = await pg.locator('#opts [data-opt]').count()
+    check(n == 3, 'تلات خيارات ' + str(n))
+    await pg.click('#opts [data-opt="1"]'); d2 = await pg.evaluate(st)
+    check(d2['base'] != d['base'], 'الخيار التاني مختلف')
+    check(await pg.evaluate("[0,1,2].every(i=>MZK.check(MZK.smartOptions({shape:'L',a:390,b:240,c:240},{open:[]},{})[i].design).every(x=>x.sev!=='bad'))"), 'الخيارات التلاتة بلا أخطاء منطقية')
+    await pg.click('#prefs [data-p="dish"]'); await pg.click('#prefs [data-p="tower"]'); await pg.click('#bDesign')
+    ids = [m['a'] for r in (await pg.evaluate(st))['base'].values() for m in r]
+    check('dish' not in ids and 'tower' in ids and 'hob' in ids, 'الأزرار بتغيّر التصميم (بلا جلاية، فرن بعمود) ' + str(ids))
+    await pg.click('#prefs [data-p="dish"]'); await pg.click('#prefs [data-p="tower"]')
+    # 🤖 زر Claude للتصاميم الصعبة
+    await pg.click('#bClaude'); await pg.wait_for_function("document.querySelector('#why').innerText.indexOf('ليش Claude')>=0")
+    d = await pg.evaluate(st)
+    check(len(sent) == 2 and sent[1]['fix'] and sent[0]['wish'].startswith('بدنا جلاية |') and sent[0]['open'][0]['t'] == 'water', 'الرد الغلط انرفض وانطلب تصحيحه ' + str((len(sent), sent[-1].get('fix', [])[:2])))
     check('price' not in _j.dumps(sent[0]) and len(sent[0]['catalog']) > 40, 'ما في أسعار بالطلب')
     check([m['a'] for m in d['base']['A']] == [m['a'] for m in good['base']['A']] and d['smart'] and d['up']['A'] and await pg.is_visible('#view'), 'تصميم Claude انعرض مع المجسم والعلوي')
     check('المغسلة قرب المي' in await pg.inner_text('#why'), 'الشرح ظاهر')
     check(await pg.evaluate("MZK.check(%s).filter(x=>x.sev==='bad').length" % _j.dumps(d)) == 0, 'التصميم بلا أخطاء منطقية')
     # السيرفر مو شغال ← تقسيمة تلقائية مع رسالة
     replies.append((409, {'error': 'no-key'}))
-    await pg.click('#bDesign'); await pg.wait_for_function("document.querySelector('#why').innerText.indexOf('مفتاح')>=0")
+    await pg.click('#bClaude'); await pg.wait_for_function("document.querySelector('#why').innerText.indexOf('مفتاح')>=0")
     check(len((await pg.evaluate(st))['base']['A']) > 2, 'بلا مفتاح: تقسيمة تلقائية')
     await pg.screenshot(path=os.environ.get('KSHOT', os.devnull) or os.devnull, type='png') if os.environ.get('KSHOT') else None
     check(not errs, 'بلا أخطاء ' + str(errs[:2]))
@@ -5169,7 +5204,7 @@ async def main():
         b = await p.chromium.launch()
         only = sys.argv[sys.argv.index('--only') + 1].split(',') if '--only' in sys.argv else None
         for fn, args in [(t_types_and_roundtrip, ()), (t_old_misguessed, ()), (t_handrail_plan, ()), (t_handrail_template, ()), (t_note_pdf_import, ()), (t_supply_item_change, ()), (t_syria_wording, ()), (t_quote_options, ()), (t_glass_partition, ()), (t_dup_quote_new_client, ()), (t_glass_on_sketch, ()), (t_hr_print_total, ()), (t_row_insert_below, ()), (t_items_manager_audit, ()), (t_print_hides_toasts, ()), (t_plan_any_item, ()), (t_wd_header_toggle, ()), (t_shower_mount, ()), (t_design_partial_ref, ()), (t_handrail_draw, (False,)), (t_handrail_draw, (True,)), (t_edit_panel, (False,)), (t_edit_panel, (True,)), (t_catalog, ()), (t_drive_proxy, ()),
-                         (t_share_pdf, ()), (t_deck3d, ()), (t_acct_partners, ()), (t_share_pick, ()), (t_cad_import, ()), (t_quotes_server, ()), (t_company, ()), (t_fx_bar, ()), (t_acct_ai, ()), (t_acct_en, ()), (t_acct_review, ()), (t_dash_en, ()), (t_auth_headers, ()), (t_payroll_auto, ()), (t_warranty_template, ()), (t_hr3d_toolbar, ()), (t_print_titles, ()), (t_dash_accountant, ()), (t_quote_status, ()), (t_tickets, ()), (t_sliding_ids, ()), (t_view_version, ()), (t_shower_wall, ()), (t_camera_quad, ()), (t_house3d, ()), (t_room3d_scenes, ()), (t_room_open_seg, ()), (t_room_giy3d, ()), (t_house3d_items, ()), (t_louver_roof, ()), (t_merge_rows, ()), (t_guillotine, ()), (t_real3d, ()), (t_real3d_pergola, ()), (t_pergola_posts, ()), (t_hr_sizes_steppers, ()), (t_survey, ()), (t_cutplan, ()), (t_install_checklist, ()), (t_techcat, ()), (t_catalog_manage, ()), (t_techcat_video_edit, ()), (t_back_button, ()), (t_design_new_item_confirm, ()), (t_mobile_delete_item, ()), (t_refresh_restore, ()), (t_items_sync, ()), (t_dash_items_mgr, ()), (t_activity_log, ()), (t_proc_products, ()), (t_collections, ()), (t_acct_statement_wa, ()), (t_acct_syp_invoice, ()), (t_owner_stale_session, ()), (t_dash_seed_load, ()), (t_users_columns, ()), (t_save_speed, ()), (t_fast_save, ()), (t_fast_save_real_pdf, ()), (t_wa_quote_draft, ()), (t_wa_pdf, ()), (t_price_sync, ()), (t_kitchen, ()), (t_kitchen_smart, ()), (t_kitchen_quote, ()), (t_sufiya_site, (tmp,))]:
+                         (t_share_pdf, ()), (t_deck3d, ()), (t_acct_partners, ()), (t_share_pick, ()), (t_cad_import, ()), (t_quotes_server, ()), (t_company, ()), (t_fx_bar, ()), (t_acct_ai, ()), (t_acct_en, ()), (t_acct_review, ()), (t_dash_en, ()), (t_auth_headers, ()), (t_payroll_auto, ()), (t_warranty_template, ()), (t_hr3d_toolbar, ()), (t_print_titles, ()), (t_dash_accountant, ()), (t_quote_status, ()), (t_tickets, ()), (t_sliding_ids, ()), (t_view_version, ()), (t_shower_wall, ()), (t_camera_quad, ()), (t_house3d, ()), (t_room3d_scenes, ()), (t_room_open_seg, ()), (t_room_giy3d, ()), (t_house3d_items, ()), (t_louver_roof, ()), (t_merge_rows, ()), (t_guillotine, ()), (t_real3d, ()), (t_real3d_pergola, ()), (t_pergola_posts, ()), (t_hr_sizes_steppers, ()), (t_survey, ()), (t_cutplan, ()), (t_install_checklist, ()), (t_techcat, ()), (t_catalog_manage, ()), (t_techcat_video_edit, ()), (t_drafts_back, ()), (t_back_button, ()), (t_design_new_item_confirm, ()), (t_mobile_delete_item, ()), (t_refresh_restore, ()), (t_items_sync, ()), (t_dash_items_mgr, ()), (t_activity_log, ()), (t_proc_products, ()), (t_collections, ()), (t_acct_statement_wa, ()), (t_acct_syp_invoice, ()), (t_owner_stale_session, ()), (t_dash_seed_load, ()), (t_users_columns, ()), (t_save_speed, ()), (t_fast_save, ()), (t_fast_save_real_pdf, ()), (t_wa_quote_draft, ()), (t_wa_pdf, ()), (t_price_sync, ()), (t_kitchen, ()), (t_kitchen_smart, ()), (t_kitchen_quote, ()), (t_sufiya_site, (tmp,))]:
             if only and fn.__name__ not in only: continue
             await fn(p, b, port, *args)
         await b.close()
