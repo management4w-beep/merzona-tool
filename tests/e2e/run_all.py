@@ -5070,6 +5070,8 @@ async def t_kitchen(p, b, port):
     check(await pg.is_visible('#sel') and not await pg.is_visible('#c'), 'لوحة القطعة ظاهرة، وحقل الضلع التالت مخفي بشكل L')
     check(await pg.evaluate('MZK3D.isTinted()') > 0 and await pg.locator('#picks button.on').count() == 1 and await pg.locator('#picks button.used').count() > 0, 'المختار ملوّن بالمجسم وبقائمة الإكسسوارات، والمستعمل مميّز')
     await pg.set_input_files('#pf', files=[{'name': 'p.json', 'mimeType': 'application/json', 'buffer': b'{"101055": 7, "26021": 1}'}]); await pg.wait_for_timeout(300)
+    try: await pg.wait_for_function("document.querySelector('#cost').textContent.indexOf('تكلفة شراء الإكسسوارات')>=0", timeout=8000)
+    except Exception: pass
     check('تكلفة شراء الإكسسوارات' in await pg.inner_text('#cost'), 'ملف الأسعار بيتحمل وبيحسب عند المالك')
     link = await pg.evaluate("localStorage.getItem('mz-kitchen-design')")
     check(not errs, 'بلا أخطاء ' + str(errs[:2])); await ctx.close()
