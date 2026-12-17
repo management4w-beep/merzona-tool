@@ -98,7 +98,7 @@ var LOOKS=['door','color','top','splash','appl','hob','sink','led'];
 var q=new URLSearchParams(location.search), EMBED=q.get('embed')==='1'&&window.parent!==window, CLIENT=q.get('c')==='1', BRANCH=q.get('b')==='ae'?'ae':'sy';
 var WA={sy:'963939919670', ae:'971508471158'}, KEY='mz-kitchen-design', PKEY='mz-kitchen-cost';
 var PREF={dish:true,washer:false,tower:false,pantry:true,micro:true,fridge:'std',style:'full'}, opts=[], optI=0;
-var SRV='https://merzona-server-production.up.railway.app', walls=null, busy=false, note='';
+var SRV='https://merzona-server-production.up.railway.app', busy=false, note='';
 var design, look={door:'alg',color:'anthracite',top:'marble',splash:'white',appl:'steel',hob:'gas',sink:'single',led:'1'}, sel=null, showCost=false;
 function esc(s){ return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
 function get(k){ try{return localStorage.getItem(k);}catch(e){return null;} }
@@ -106,7 +106,7 @@ function set(k,v){ try{localStorage.setItem(k,v);}catch(e){} }
 function pack(){ return btoa(unescape(encodeURIComponent(JSON.stringify({d:design,l:look})))); }
 /* أي تصميم جاي من رابط بيتفحص: بنود معروفة وأرقام بس */
 function clean(o){
-  var d=o.d, out={shape:['I','L','U'].indexOf(d.shape)>=0?d.shape:'I', A:num(d.A,120,900), B:num(d.B,90,700), C:num(d.C,90,700), rail:!!d.rail, style:K.STYLES[d.style]?d.style:'full', depth:d.depth?num(d.depth,150,900):0, room:{open:[]}, base:{}, up:{}, draft:!!d.draft, smart:!!d.smart, src:d.src==='claude'?'claude':'', why:(Array.isArray(d.why)?d.why:[]).slice(0,8).map(function(x){return String(x).slice(0,300);})};
+  var d=o.d, out={shape:['I','L','U'].indexOf(d.shape)>=0?d.shape:'I', A:num(d.A,120,900), B:num(d.B,90,700), C:num(d.C,90,700), rail:!!d.rail, style:K.STYLES[d.style]?d.style:'full', depth:d.depth?num(d.depth,150,900):0, room:{open:[]}, base:{}, up:{}, draft:!!d.draft, smart:!!d.smart, src:d.src==='claude'?'claude':'', walls:window.MZKDraw&&Array.isArray(d.walls)?window.MZKDraw.place(d.walls.slice(0,30).filter(function(s){ return s&&s.len>0&&[0,90,180,-90].indexOf(s.dir)>=0; })):[], why:(Array.isArray(d.why)?d.why:[]).slice(0,8).map(function(x){return String(x).slice(0,300);})};
   ((d.room&&d.room.open)||[]).slice(0,20).forEach(function(x){ if(['door','window','water','gas'].indexOf(x.t)>=0&&['A','B','C','D'].indexOf(x.wall)>=0) out.room.open.push({t:x.t,wall:x.wall,at:num(x.at,0,900),w:num(x.w,10,300)}); });
   ['base','up'].forEach(function(k){ ['A','B','C'].forEach(function(r){ out[k][r]=(d[k][r]||[]).slice(0,30).filter(function(m){return Object.prototype.hasOwnProperty.call(K.BY,m.a);})
     .map(function(m){ return {a:m.a, w:num(m.w,5,120), x:(m.x||[]).filter(function(c){return Object.prototype.hasOwnProperty.call(K.ADDONS,c)||Object.prototype.hasOwnProperty.call(K.TOP,c);})}; }); }); });
@@ -206,8 +206,10 @@ function use(i){ optI=i; var o=JSON.parse(JSON.stringify(opts[i])); o.design.roo
 function freeDesign(){ if(busy) return; opts=smartList(); use(0); }
 function show3d(on){ document.querySelector('main').classList.toggle('no3d',!on); $('b3d').textContent=on?'🙈 خبّي المجسم':'👁️ بيّن المجسم'; if(on){ window.dispatchEvent(new Event('resize')); V.frame(design,null); } window.MZKPlan.draw(); }
 function drawn(r,sides){
-  walls=sides; V.openAll(0); sel=null; note=''; opts=[];
-  design={shape:r.shape, A:r.A, B:r.B, C:r.C, depth:r.depth, rail:false, style:'full', draft:true, smart:false, why:[], room:{open:[]}, base:{A:[],B:[],C:[]}, up:{A:[],B:[],C:[]}};
+  var keep=(design.A===r.A?design.room.open:[]).filter(function(o){ return o.t==='water'||o.t==='gas'; });
+  V.openAll(0); sel=null; note=''; opts=[];
+  design={shape:r.shape, A:r.A, B:r.B, C:r.C, depth:r.depth, rail:false, style:'full', draft:true, smart:false, why:[], walls:sides, room:{open:r.open}, base:{A:[],B:[],C:[]}, up:{A:[],B:[],C:[]}};
+  if(keep.length) design.room.open=r.open.concat(keep);
   show3d(false); update(); window.scrollTo(0,0); $('side').scrollTop=0;
 }
 function token(){ return get('merzona-device-token')||''; }
@@ -218,7 +220,7 @@ function ask(body){
     .then(function(r){ clearTimeout(t); return r.json().catch(function(){return {};}).then(function(j){ if(!r.ok){ var e=new Error(j.error||'x'); e.status=r.status; throw e; } return j; }); }, function(e){ clearTimeout(t); throw e; });
 }
 function finish(d,why,msg){
-  d.rail=design.rail; d.depth=design.depth; d.why=why; busy=false; V.openAll(0); sel=null; design=d; note=msg;
+  d.rail=design.rail; d.depth=design.depth; d.walls=design.walls; d.why=why; busy=false; V.openAll(0); sel=null; design=d; note=msg;
   show3d(true); update(true); window.scrollTo(0,0);
 }
 function smartDesign(){
@@ -268,7 +270,7 @@ function renderCost(){
   if($('pShow')) $('pShow').onclick=function(){ showCost=!showCost; renderCost(); };
   if($('pDel')) $('pDel').onclick=function(){ try{localStorage.removeItem(PKEY);}catch(e){} showCost=false; renderCost(); };
 }
-function clientUrl(){ var w=design.why; design.why=[]; var p=pack(); design.why=w; return location.origin+location.pathname+'?c=1&b='+BRANCH+'#d='+encodeURIComponent(p); }
+function clientUrl(){ var w=design.why, wl=design.walls; design.why=[]; design.walls=[]; var p=pack(); design.why=w; design.walls=wl; return location.origin+location.pathname+'?c=1&b='+BRANCH+'#d='+encodeURIComponent(p); }
 function copy(u){ var done=function(){ alert('انتسخ رابط الزبون'); }; if(navigator.clipboard) navigator.clipboard.writeText(u).then(done,function(){ prompt('الرابط:',u); }); else prompt('الرابط:',u); }
 function pick(id,focus){ sel=id; V.select(sel); renderSel(); window.MZKPlan.draw(); renderRuns(); renderList(); if(focus) V.frame(design,id); }
 V.init($('view'), function(id){ if(sel===id){ V.toggle(id); renderSel(); } else pick(id,false); });
@@ -283,7 +285,7 @@ if(!design.room) design.room={open:[]};
 Object.keys(K.STYLES).forEach(function(k){ var b=document.createElement('button'); b.textContent=K.STYLES[k].name; b.onclick=function(){ V.openAll(0); make(k); update(true); }; $('styles').appendChild(b); });
 ['shape','a','b','c'].forEach(function(i){ $(i).onchange=function(){ V.openAll(0); make(design.style||'full'); update(true); }; });
 LOOKS.forEach(function(k){ $(k).onchange=function(){ look[k]=this.value; update(); }; }); $('rail').onchange=function(){ design.rail=!!this.value; update(); };
-$('bDraw').onclick=function(){ MZKDraw.open(walls,drawn); }; $('bDesign').onclick=freeDesign; $('bClaude').onclick=smartDesign;
+$('bDraw').onclick=function(){ MZKDraw.open(design.walls,drawn); }; $('bDesign').onclick=freeDesign; $('bClaude').onclick=smartDesign;
 $('b3d').onclick=function(){ show3d(document.querySelector('main').classList.contains('no3d')); };
 $('bOpen').onclick=function(){ V.openAll(1); renderSel(); }; $('bClose').onclick=function(){ V.openAll(0); renderSel(); }; $('bAll').onclick=function(){ V.frame(design,null); };
 $('bLink').onclick=function(){ copy(clientUrl()); }; $('bLink').hidden=CLIENT;

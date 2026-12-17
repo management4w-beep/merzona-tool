@@ -5070,6 +5070,8 @@ async def t_kitchen(p, b, port):
     check(await pg.is_visible('#sel') and not await pg.is_visible('#c'), 'لوحة القطعة ظاهرة، وحقل الضلع التالت مخفي بشكل L')
     check(await pg.evaluate('MZK3D.isTinted()') > 0 and await pg.locator('#picks button.on').count() == 1 and await pg.locator('#picks button.used').count() > 0, 'المختار ملوّن بالمجسم وبقائمة الإكسسوارات، والمستعمل مميّز')
     await pg.set_input_files('#pf', files=[{'name': 'p.json', 'mimeType': 'application/json', 'buffer': b'{"101055": 7, "26021": 1}'}]); await pg.wait_for_timeout(300)
+    try: await pg.wait_for_function("document.querySelector('#cost').textContent.indexOf('تكلفة شراء الإكسسوارات')>=0", timeout=8000)
+    except Exception: pass
     check('تكلفة شراء الإكسسوارات' in await pg.inner_text('#cost'), 'ملف الأسعار بيتحمل وبيحسب عند المالك')
     link = await pg.evaluate("localStorage.getItem('mz-kitchen-design')")
     check(not errs, 'بلا أخطاء ' + str(errs[:2])); await ctx.close()
@@ -5109,6 +5111,29 @@ async def t_kitchen_smart(p, b, port):
     check((r[1]['shape'], r[1]['A'], r[1]['B']) == ('L', 240, 390) and (r[2]['shape'], r[2]['A'], r[2]['B']) == ('L', 390, 240), 'حيطين بزاوية ← L بلا ما تنقلب الغرفة (التاني دايماً عالشمال) ' + str(r[1:3]))
     check((r[3]['shape'], r[3]['A'], r[3]['B'], r[3]['C']) == ('U', 390, 240, 200) and (r[4]['shape'], r[4]['A'], r[4]['B'], r[4]['depth']) == ('L', 300, 390, 0), 'U وغرفة كاملة بحيطين كباين ' + str(r[3:5]))
     check(bool(r[5]), 'شكل مو U بيطلع رسالة واضحة ' + r[5])
+    # 🚪 فتحة/باب بعد الحيط، وشباك، وحيط من نقطة تانية
+    r2 = await pg.evaluate("""()=>{ const a=MZKDraw.toKitchen([{len:240,dir:90,cab:1},{len:300,dir:0,cab:1},{len:90,dir:0,kind:'door'}]);
+        const b=MZKDraw.toKitchen([{x:0,y:0,len:390,dir:0,cab:1},{x:0,y:0,len:240,dir:-90,cab:1},{x:100,y:0,len:120,dir:0,kind:'window'}]); return [a,b]; }""")
+    check(r2[0]['A'] == 390 and r2[0]['open'] == [{'t': 'door', 'wall': 'A', 'at': 300, 'w': 90}], 'باب بعد الحيط بينزل بمكانه ' + str(r2[0]))
+    check((r2[1]['shape'], r2[1]['A'], r2[1]['B']) == ('L', 390, 240) and r2[1]['open'][0] == {'t': 'window', 'wall': 'A', 'at': 100, 'w': 120}, 'حيطان من نقاط مختلفة وشباك ' + str(r2[1]))
+    await pg.click('#bDraw')
+    async def draw(n, d):
+        for c in n:
+            await pg.click('#kdKeys [data-k="%s"]' % c)
+        await pg.click('#kdArrows [data-d="%d"]' % d)
+    await draw('300', 0); await draw('200', -90)
+    xy = await pg.eval_on_selector('#kdStage [data-s="1"]', 'e=>{const s=e.ownerSVGElement.getBoundingClientRect(); return [s.left+(+e.getAttribute("x1")+ +e.getAttribute("x2"))/2, s.top+(+e.getAttribute("y1")+ +e.getAttribute("y2"))/2]}')
+    await pg.touchscreen.tap(xy[0], xy[1]); await pg.wait_for_timeout(300); await pg.click('#kdDel')
+    box = await pg.locator('#kdStage').bounding_box()
+    await pg.mouse.move(box['x'] + 40, box['y'] + box['height'] - 30); await pg.mouse.down(); await pg.mouse.move(box['x'] + 160, box['y'] + box['height'] - 30, steps=4); await pg.mouse.up()
+    check(await pg.locator('#kdStage [data-s]').count() == 2, 'بعد شيل حيط بترسم من أي مكان تاني')
+    await pg.click('#kdUndo'); await pg.click('#kdClear')
+    await draw('300', 0); await pg.click('#kdKind [data-kind="door"]'); await draw('90', 0); await pg.click('#kdOk')
+    d = await pg.evaluate("JSON.parse(decodeURIComponent(escape(atob(localStorage.getItem('mz-kitchen-design'))))).d")
+    check(d['A'] == 390 and d['room']['open'] == [{'t': 'door', 'wall': 'A', 'at': 300, 'w': 90}] and len(d['walls']) == 2, 'الباب المرسوم بينزل بالمسقط ' + str((d['A'], d['room']['open'])))
+    await pg.click('#bDraw')
+    check(await pg.locator('#kdStage [data-s]').count() == 2, 'الرسمة بتضل محفوظة للتعديل')
+    await pg.click('#kdClear'); await pg.click('#kdX'); await pg.click('#b3d')
     # زر إخفاء المجسم
     await pg.click('#b3d')
     check(not await pg.is_visible('#view') and await pg.is_visible('#bDraw'), 'خبّي المجسم: بتبين كل الخيارات')
@@ -5116,6 +5141,7 @@ async def t_kitchen_smart(p, b, port):
     check(await pg.is_visible('#view'), 'بيّن المجسم بيرجعه')
     # رسم المسقط متل الهاندريل
     await pg.click('#bDraw')
+    await pg.click('#kdClear')
     for k, d in [('240', 90), ('390', 0)]:
         for c in ([k[0], k[1], k[2]]):
             await pg.click('#kdKeys [data-k="%s"]' % c)
