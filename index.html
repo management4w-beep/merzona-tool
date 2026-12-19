@@ -27157,4 +27157,49 @@ body.pdf-capturing .mzcs-box{display:none!important}
   window.__mzBackOvState = () => ({ open: Array.from(open), state: history.state });
 })();
 </script>
+<script>
+/* 🐢 2026-12-19 (حمدي: "عملت أكتر من 10 بنود ... الصفحة عم تعلق" عالكمبيوتر - وقت المقاس/السعر، إضافة بند، السكرول والحفظ):
+   ما قدرنا نعيد التعليق بنسختو الحقيقية (S-Q-260226) عندنا، فهالمراقب بيلقط كل تعليق أطول من 0.6 ثانية عنده هو،
+   وبيبيّن شو كان شغّال (اسم الفنكشن + مين شغّلها) بشارة صغيرة تحت + بيبعتها للسيرفر (client-error kind=slow).
+   بدون أي تعديل على الفنكشنات نفسها (Long Animation Frames API) - بيوقف لحالو بعد 2027-01-10. */
+(function(){
+  try{
+    if(window.__mzSlowDiag || Date.now() > Date.parse('2027-01-10') || typeof PerformanceObserver === 'undefined') return;
+    var types = PerformanceObserver.supportedEntryTypes || []; if(types.indexOf('long-animation-frame') === -1) return;
+    window.__mzSlowDiag = true;
+    var LOG = [], lastBadge = 0, sent = 0, lastInput = null, badge = null;
+    try{ new PerformanceObserver(function(l){ l.getEntries().forEach(function(e){ if(e.duration > 200) lastInput = { t: e.name, d: Math.round(e.duration), at: e.startTime }; }); }).observe({ type: 'event', durationThreshold: 200, buffered: false }); }catch(e){}
+    function nm(s){ var f = s.sourceFunctionName || ''; var u = String(s.sourceURL || '').split('/').pop().split('?')[0]; return (f || '(بلا اسم)') + (u && u !== 'index.html' ? ' @' + u : '') + (s.sourceCharPosition >= 0 ? ':' + s.sourceCharPosition : ''); }
+    function show(rec){
+      if(!badge){ badge = document.createElement('div'); badge.id = 'mzSlowBadge'; badge.className = 'no-print';
+        badge.style.cssText = 'position:fixed;left:10px;bottom:10px;z-index:2147483000;max-width:420px;background:#fff8e1;border:1px solid #e0a800;border-radius:10px;padding:8px 10px;font:12px/1.5 Tahoma,Arial;color:#333;box-shadow:0 4px 14px rgba(0,0,0,.18);direction:rtl;cursor:pointer';
+        badge.title = 'كبسة لتسكيرها'; badge.onclick = function(){ badge.style.display = 'none'; }; document.body.appendChild(badge); }
+      badge.innerHTML = '🐢 <b>علّقت الصفحة ' + (rec.ms / 1000).toFixed(1) + ' ث</b>' + (rec.input ? ' (بعد ' + rec.input + ')' : '') + '<br>' +
+        rec.top.map(function(x){ return '• ' + x.fn.replace(/[<>&]/g, '') + ' ← ' + x.by.replace(/[<>&]/g, '') + ' <b>' + (x.ms / 1000).toFixed(2) + ' ث</b>'; }).join('<br>') +
+        (rec.style ? '<br>• ترتيب ورسم الصفحة ' + (rec.style / 1000).toFixed(2) + ' ث' : '') +
+        '<br><span style="color:#888">صوّرها وابعتها لـ Claude · ' + LOG.length + ' مرة لهلق · كبسة لتسكيرها</span>';
+      badge.style.display = '';
+    }
+    new PerformanceObserver(function(l){
+      l.getEntries().forEach(function(e){
+        if(e.duration < 600 || document.hidden) return;
+        var sc = (e.scripts || []).slice().sort(function(a, b){ return b.duration - a.duration; });
+        var top = sc.slice(0, 3).map(function(s){ return { fn: nm(s), by: String(s.invoker || s.invokerType || '').slice(0, 80), ms: Math.round(s.duration) }; });
+        var scriptMs = sc.reduce(function(a, s){ return a + s.duration; }, 0);
+        var rec = { at: new Date().toISOString(), ms: Math.round(e.duration), block: Math.round(e.blockingDuration || 0), top: top,
+          style: Math.max(0, Math.round(e.duration - scriptMs - (e.renderStart ? 0 : 0))), input: (lastInput && e.startTime - lastInput.at < 3000) ? lastInput.t : '',
+          rows: document.querySelectorAll('#qty-rows tr').length, ref: (document.getElementById('m-ref') || {}).value || '' };
+        if(rec.style < 150) rec.style = 0;
+        LOG.push(rec); if(LOG.length > 40) LOG.shift();
+        try{ localStorage.setItem('mz-slow-log', JSON.stringify(LOG.slice(-20))); }catch(_){}
+        var now = Date.now();
+        if(now - lastBadge > 4000){ lastBadge = now; show(rec); }
+        if(sent < 15){ sent++; try{ var d = localStorage.getItem('merzona-device-token') || ''; if(d) fetch('https://merzona-server-production.up.railway.app/client-error?device=' + encodeURIComponent(d), { method: 'POST', headers: { 'Content-Type': 'application/json' }, keepalive: true,
+          body: JSON.stringify({ kind: 'slow', msg: 'تعليق ' + rec.ms + 'ms: ' + top.map(function(x){ return x.fn + ' ← ' + x.by + ' ' + x.ms + 'ms'; }).join(' | '), stack: JSON.stringify(rec).slice(0, 1500), page: 'index', v: window.__mzVersion || '', ref: rec.ref, ua: navigator.userAgent.slice(0, 160), url: location.pathname }) }).catch(function(){}); }catch(_){} }
+      });
+    }).observe({ type: 'long-animation-frame', buffered: false });
+    window.__mzSlowLog = function(){ return LOG.slice(); };
+  }catch(e){}
+})();
+</script>
 </body></html>
