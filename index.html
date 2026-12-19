@@ -3690,7 +3690,35 @@ function focusNextInRow(el){
   addRowFrom(tr);
 }
 
+// ⌨️ 2026-12-19 (حمدي: "لما عم بختار البند على الكيبورد ويطلع اسمه، لما عم بكبس تاب او انتر ما عم يختار البند، عم بضطر استخدم الماوس"):
+// Tab/Enter بخانة البند بيختار البند يلي طالع بالقائمة (متل ما بتعرضو: يلي بيبلش بالكلام أول، وبعدين يلي فيه الكلام) - بس من القائمة، بلا تخمين.
+// منستنى لحظة (setTimeout) لحتى إذا كان منقّي بالأسهم، المتصفح يحط اختيارو أول.
+function mzItemKeyPick(el){
+  const raw = String(el.value || '').trim(); if(!raw) return -1;
+  const v = normalizeForMatch(raw);
+  if(ITEMS.findIndex(it => normalizeForMatch(it.en) === v) > -1) return -2; // صار بند كامل أصلاً
+  const low = raw.toLowerCase();
+  let idx = ITEMS.findIndex(it => String(it.en || '').toLowerCase().indexOf(low) === 0);
+  if(idx < 0) idx = ITEMS.findIndex(it => String(it.en || '').toLowerCase().indexOf(low) > -1);
+  if(idx < 0) return -1;
+  el.value = ITEMS[idx].en;
+  onItemTextInput(el);
+  return idx;
+}
 function handleRowEnter(e){
+  if(e.target && e.target.matches && e.target.matches('.item-input') && (e.key === 'Tab' || e.key === 'Enter') && !e.shiftKey){
+    const el = e.target;
+    if(e.key === 'Tab'){ setTimeout(() => { try{ mzItemKeyPick(el); }catch(_){} }, 0); return; }
+    e.preventDefault();
+    setTimeout(() => {
+      let r = -1; try{ r = mzItemKeyPick(el); }catch(_){}
+      if(document.body.classList.contains('mode-mobile')){ focusNextInRow(el); return; }
+      const tr = el.closest('tr'), w = tr && tr.querySelector('.w-input');
+      if(r !== -1 && w && !String(w.value || '').trim()){ w.focus(); if(w.select) w.select(); return; } // البند انختار ← عالعرض مباشرة
+      addRowFrom(tr);
+    }, 0);
+    return;
+  }
   if(e.key === 'Enter'){
     e.preventDefault();
     if(document.body.classList.contains('mode-mobile')){
@@ -27172,17 +27200,18 @@ body.pdf-capturing .mzcs-box{display:none!important}
     function nm(s){ var f = s.sourceFunctionName || ''; var u = String(s.sourceURL || '').split('/').pop().split('?')[0]; return (f || '(بلا اسم)') + (u && u !== 'index.html' ? ' @' + u : '') + (s.sourceCharPosition >= 0 ? ':' + s.sourceCharPosition : ''); }
     function show(rec){
       if(!badge){ badge = document.createElement('div'); badge.id = 'mzSlowBadge'; badge.className = 'no-print';
-        badge.style.cssText = 'position:fixed;left:10px;bottom:10px;z-index:2147483000;max-width:420px;background:#fff8e1;border:1px solid #e0a800;border-radius:10px;padding:8px 10px;font:12px/1.5 Tahoma,Arial;color:#333;box-shadow:0 4px 14px rgba(0,0,0,.18);direction:rtl;cursor:pointer';
-        badge.title = 'كبسة لتسكيرها'; badge.onclick = function(){ badge.style.display = 'none'; }; document.body.appendChild(badge); }
+        badge.style.cssText = 'position:fixed;left:10px;bottom:10px;z-index:2147483000;max-width:420px;background:#fff8e1;border:1px solid #e0a800;border-radius:10px;padding:8px 10px;font:12px/1.5 Tahoma,Arial;color:#333;box-shadow:0 4px 14px rgba(0,0,0,.18);direction:rtl;pointer-events:none'; document.body.appendChild(badge); }
       badge.innerHTML = '🐢 <b>علّقت الصفحة ' + (rec.ms / 1000).toFixed(1) + ' ث</b>' + (rec.input ? ' (بعد ' + rec.input + ')' : '') + '<br>' +
         rec.top.map(function(x){ return '• ' + x.fn.replace(/[<>&]/g, '') + ' ← ' + x.by.replace(/[<>&]/g, '') + ' <b>' + (x.ms / 1000).toFixed(2) + ' ث</b>'; }).join('<br>') +
         (rec.style ? '<br>• ترتيب ورسم الصفحة ' + (rec.style / 1000).toFixed(2) + ' ث' : '') +
-        '<br><span style="color:#888">صوّرها وابعتها لـ Claude · ' + LOG.length + ' مرة لهلق · كبسة لتسكيرها</span>';
-      badge.style.display = '';
+        '<br><span style="color:#888">صوّرها وابعتها لـ Claude · ' + LOG.length + ' مرة لهلق · بتختفي لحالها</span>';
+      badge.style.display = ''; clearTimeout(badge.__t); badge.__t = setTimeout(function(){ badge.style.display = 'none'; }, 12000);
     }
     new PerformanceObserver(function(l){
       l.getEntries().forEach(function(e){
         if(e.duration < 600 || document.hidden) return;
+        // الثري دي والمصمم تقال بطبيعتهن - منراقب بس شغل عرض السعر نفسو
+        var wdo = document.getElementById('wdOverlay'); if((wdo && getComputedStyle(wdo).display !== 'none') || document.getElementById('mzR3dOverlay') || Array.prototype.some.call(document.querySelectorAll('canvas'), function(c){ var r = c.getBoundingClientRect(); return r.width > 250 && r.height > 150 && r.bottom > 0 && r.top < innerHeight; })) return;
         var sc = (e.scripts || []).slice().sort(function(a, b){ return b.duration - a.duration; });
         var top = sc.slice(0, 3).map(function(s){ return { fn: nm(s), by: String(s.invoker || s.invokerType || '').slice(0, 80), ms: Math.round(s.duration) }; });
         var scriptMs = sc.reduce(function(a, s){ return a + s.duration; }, 0);
