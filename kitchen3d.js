@@ -300,7 +300,9 @@ function frame(design, id){
   else { var zc=design.shape==='I'?0.3:Math.max(design.B,design.C||0)/250; var dist2=Math.max(3.2,(W+.5)/(2*Math.tan(fov)*aspect));
     ctl.target.set(W/2,1.05,zc*.6); cam.position.set(W/2+(design.shape==='L'?dist2*.25:0),2.3,zc*.6+dist2);
     /* مطبخ ممر: الكاميرا أعلى شوي حتى تشوف فوق كباين الحيط المقابل */
-    if(K.hasD(design)){ var zd=K.dWall(design)/100; ctl.target.set(W/2,0.9,zd*.45); cam.position.set(W/2,3.1,zd+dist2*.55); } }
+    if(K.hasD(design)){ var zd=K.dWall(design)/100, dc=(design.D.at+design.D.len/2)/100, sx=dc<W/2?W*.71:W*.29;
+      /* الكاميرا من الطرف البعيد عن الصف المقابل حتى ما تخبّي خزايِنو الحيط الأساسي */
+      ctl.target.set(W/2+(sx-W/2)*.2,0.95,zd*.08); cam.position.set(sx,2.6,zd+Math.max(2.4,dist2*.75)); } }
   ctl.update(); dirty=true;
 }
 /* 2026-12-20: إذا الجهاز ما بيشغّل ثري دي (WebGL) أو ما نزلت مكتبته، الصفحة بتضل شغالة: المسقط والرسم والحفظ بالعرض */
