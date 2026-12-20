@@ -32,7 +32,7 @@ function svg(d, selected, selMod){
     var cx=rc[0]+rc[2]/2, cy=rc[1]+rc[3]/2, off=fs*1.1;
     s+=T(o.wall==='B'?cx+off:o.wall==='C'?cx-off:cx, o.wall==='A'?cy+off:o.wall==='D'?cy-off:cy, NS[o.t], fs*.8, 0, COL[o.t]);
   });
-  s+=T(W/2,-fs*1.4,Math.round(W)+' سم',fs)+T(-fs*1.6,D/2,Math.round(D)+' سم',fs,-90);
+  if(!ol) s+=T(W/2,-fs*1.4,Math.round(W)+' سم',fs)+T(-fs*1.6,D/2,Math.round(D)+' سم',fs,-90);
   /* مقابض السحب: عرض الغرفة وعمقها وأطوال أضلاع الكباين */
   /* بالإصبع ما في نقط سحب: بتعلق مع تمرير الشاشة، والمقاسات بتنكتب بالخانات */
   function H(x,y,n){ return touch()?'':'<circle cx="'+x+'" cy="'+y+'" r="'+Math.max(11,W/28)+'" fill="#0a84ff" fill-opacity=".85" data-h="'+n+'" style="cursor:grab"/>'; }

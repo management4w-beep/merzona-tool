@@ -116,7 +116,8 @@ function snapPoint(w){
 }
 function add(len,dir){
   len=Math.min(900,len); push();
-  var s={x:st.pen[0], y:st.pen[1], len:len, dir:dir, kind:st.kind, cab:st.kind!=='door' && st.sides.filter(function(z){return z.cab;}).length<3};
+  /* القطع القصيرة (أقل من 60) غالباً كسرة أو عمود: بلا كباين من الأول */
+  var s={x:st.pen[0], y:st.pen[1], len:len, dir:dir, kind:st.kind, cab:st.kind!=='door' && len>=60 && st.sides.filter(function(z){return z.cab;}).length<3};
   st.sides.push(s); st.pen=end(s); st.kind='wall'; st.sel=-1; view=null; render();
 }
 /* تغيير طول قطعة بيسحب معها كل شي موصول بآخرها */
@@ -147,7 +148,7 @@ function render(){
     if(sd.kind==='window') h+='<line '+ln+' stroke="#fff" stroke-width="3"/>';
     var mx=(X(sd.x)+X(e[0]))/2, my=(Y(sd.y)+Y(e[1]))/2, vert=sd.dir%180!==0, label=(sd.kind==='door'?'باب ':sd.kind==='window'?'شباك ':'')+sd.len;
     h+='<text x="'+(mx+(vert?22:0))+'" y="'+(my+(vert?0:-14))+'" font-size="15" font-weight="700" text-anchor="middle" fill="'+c+'"'+(vert?' transform="rotate(-90 '+(mx+22)+' '+my+')"':'')+'>'+label+'</text>';
-    if(!sd.ghost) hit+='<line '+ln+' stroke="transparent" stroke-width="28" data-s="'+i+'"/>';
+    if(!sd.ghost) hit+='<line '+ln+' stroke="transparent" stroke-width="28" data-s="'+i+'" role="button" aria-label="'+label+(sd.cab?' عليه كباين':'')+'"/>';
   });
   ends().forEach(function(p){ h+='<circle cx="'+X(p[0])+'" cy="'+Y(p[1])+'" r="4" fill="#999"/>'; });
   h+=hit+'<circle cx="'+X(st.pen[0])+'" cy="'+Y(st.pen[1])+'" r="9" fill="none" stroke="#16181c" stroke-width="2.5"/><circle cx="'+X(st.pen[0])+'" cy="'+Y(st.pen[1])+'" r="3.5" fill="#16181c"/>';

@@ -5118,7 +5118,7 @@ async def t_kitchen_smart(p, b, port):
     check((r2[1]['shape'], r2[1]['A'], r2[1]['B']) == ('L', 390, 240) and r2[1]['open'][0] == {'t': 'window', 'wall': 'A', 'at': 100, 'w': 120}, 'حيطان من نقاط مختلفة وشباك ' + str(r2[1]))
     # 🏛️ 2026-12-20 كسرات وأعمدة بلا كباين + نص سنتي (مطبخ أبو محمد): بتنقبل، والحيط الأساسي بيوقف عند العمود
     r3 = await pg.evaluate("""()=>{ const k=[{x:0,y:0,len:520,dir:0,cab:1},{x:0,y:0,len:222,dir:-90},{len:22,dir:0},{len:49,dir:-90},{len:155,dir:0},{len:59.6,dir:90},{len:128.5,dir:0},{x:520,y:0,len:24,dir:-90},{len:25,dir:0},{len:90.5,dir:-90}];
-        const r=MZKDraw.toKitchen(k), o=MZKDraw.outline({shape:r.shape,A:r.A,walls:MZKDraw.place(k)}), bad=MZKDraw.toKitchen([{x:0,y:0,len:520,dir:0,cab:1},{x:0,y:100,len:200,dir:0,cab:1}]);
+        const r=MZKDraw.toKitchen(k), o=MZKDraw.outline({shape:r.shape,A:r.A,walls:MZKDraw.place(k)}), bad=MZKDraw.toKitchen([{x:0,y:0,len:520,dir:0,cab:1},{x:0,y:200,len:520,dir:0},{x:0,y:100,len:200,dir:0,cab:1}]);
         return [r, o&&o.segs.length, o&&o.segs.filter(g=>g.side==='').length, o&&[o.W,o.H], MZKDraw.outline({shape:'I',A:300,walls:MZKDraw.place(k)}), bad.error||'']; }""")
     check((r3[0]['shape'], r3[0]['A'], r3[0]['depth']) == ('I', 520, 271) and r3[1] == 10 and r3[2] == 6 and r3[3] == [545, 271], 'كسرات وأعمدة بلا كباين بتنقبل، والحيط بيوقف عند العمود ' + str(r3[:4]))
     check(r3[4] is None and 'طرف' in r3[5], 'الرسمة القديمة ما بتنرسم إذا تغيّر الطول، وحيط كباين جوّا الغرفة بيطلع رسالة ' + str(r3[4:]))
@@ -5146,15 +5146,18 @@ async def t_kitchen_smart(p, b, port):
         await pg.click('#kdKeys [data-k="%s"]' % c)
     check('90.5' in await pg.inner_text('#kdInfo'), 'لوحة الأرقام بتقبل رقم واحد بعد الفاصلة')
     await pg.click('#kdArrows [data-d="-90"]')
-    for i in (1, 2, 3):
+    check(await pg.evaluate("document.querySelectorAll('#kdStage line[stroke=\"#ff7a00\"]').length") == 2, 'القطع القصيرة (كسرة/عمود) بلا كباين من الأول')
+    for i in (3,):
         xy = await pg.eval_on_selector('#kdStage [data-s="%d"]' % i, 'e=>{const s=e.ownerSVGElement.getBoundingClientRect(); return [s.left+(+e.getAttribute("x1")+ +e.getAttribute("x2"))/2, s.top+(+e.getAttribute("y1")+ +e.getAttribute("y2"))/2]}')
         await pg.touchscreen.tap(xy[0], xy[1]); await pg.wait_for_timeout(200)
         if await pg.locator('#kdCab.on').count(): await pg.click('#kdCab')
         await pg.touchscreen.tap(xy[0], xy[1]); await pg.wait_for_timeout(200)
-    await pg.click('#kdOk')
+    await pg.click('#kdOk'); await pg.wait_for_timeout(200)
+    info = await pg.inner_text('#kdInfo') if await pg.is_visible('#kdOk') else ''
     d = await pg.evaluate("JSON.parse(decodeURIComponent(escape(atob(localStorage.getItem('mz-kitchen-design'))))).d")
-    check((d['shape'], d['A']) == ('I', 520) and [w['len'] for w in d['walls']] == [520, 24, 25, 90.5], 'المسقط مع كسرة و90.5 انحفظ ' + str((d['shape'], d['A'], [w['len'] for w in d['walls']])))
+    check(info == '' and (d['shape'], d['A']) == ('I', 520) and [w['len'] for w in d['walls']] == [520, 24, 25, 90.5], 'المسقط مع كسرة و90.5 انحفظ ' + str((info, d['shape'], d['A'], [w['len'] for w in d['walls']])))
     check(await pg.locator('#plan [data-wall]').count() == 4, 'المسقط بيرسم الحيطان متل ما هي')
+    await pg.click('#bDraw')
     await pg.click('#kdClear'); await pg.click('#kdX'); await pg.click('#b3d')
     # زر إخفاء المجسم
     await pg.click('#b3d')
@@ -5242,6 +5245,32 @@ async def t_kitchen_quote(p, b, port):
     r = await pg.evaluate("(function(){ var it=WD.__t.items().filter(i=>i.shapeType==='kitchen')[0]; return {w:it.width, k:!!(it.kitchen&&it.kitchen.d.base.A.length), svg:buildKitchenSVG(it).indexOf('واجهة الحيط')>0, open:!!document.getElementById('kitchenOverlay')}; })()")
     check(r['k'] and r['svg'] and not r['open'] and r['w'] == 3900, 'التصميم انحفظ بالبند وانرسم ' + str(r))
     check(not errs, 'بلا أخطاء ' + str(errs[:2]))
+    await ctx.close()
+    # 2026-12-20: جهاز ما بيشغّل ثري دي (WebGL / المكتبة ما نزلت): الرسم والحفظ بالعرض بيضلوا شغالين
+    ctx = await new_ctx(p, b)
+    await ctx.route('https://cdnjs.cloudflare.com/**', lambda r: r.fulfill(status=404, body=''))
+    await ctx.route('https://cdn.jsdelivr.net/**', lambda r: r.fulfill(status=404, body=''))
+    pg = await ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+    await open_tool(pg, port, [])
+    await pg.evaluate("addQtyRow('', '', 1, '', -1); var t=document.querySelectorAll('#qty-rows tr'); t[t.length-1].querySelector('.item-input').value='مطبخ'; openDesignerFromToolbar()")
+    await pg.wait_for_timeout(600)
+    await pg.evaluate("WD.__t.sel(WD.__t.items().filter(i=>i.shapeType==='kitchen')[0].id)")
+    await pg.click('#kitchenOpenBtn')
+    fr = pg.frame_locator('#kitchenOverlay iframe')
+    await fr.locator('#bSave').wait_for(timeout=10000)
+    check('الثري دي ما اشتغل' in await fr.locator('#view').inner_text(), 'بلا ثري دي: رسالة واضحة مكان المجسم')
+    await fr.locator('#bDraw').click()
+    for k, d in [('520', 0), ('24', -90), ('25', 0)]:
+        for c in k: await fr.locator('#kdKeys [data-k="%s"]' % c).click()
+        await fr.locator('#kdArrows [data-d="%d"]' % d).click()
+    for c in '90.5': await fr.locator('#kdKeys [data-k="%s"]' % c).click()
+    await fr.locator('#kdArrows [data-d="-90"]').click()
+    await fr.locator('#kdStage [data-s="3"]').click(force=True); await fr.locator('#kdCab').click(); await fr.locator('#kdStage [data-s="3"]').click(force=True)
+    await fr.locator('#kdOk').click(); await pg.wait_for_timeout(300)
+    await fr.locator('#bSave').click(); await pg.wait_for_timeout(600)
+    r = await pg.evaluate("(function(){ var it=WD.__t.items().filter(i=>i.shapeType==='kitchen')[0]; return {w:it.width, walls:(it.kitchen&&it.kitchen.d.walls||[]).map(function(s){return s.len;}), shape:it.kitchen&&it.kitchen.d.shape, open:!!document.getElementById('kitchenOverlay')}; })()")
+    check(r == {'w': 5200, 'walls': [520, 24, 25, 90.5], 'shape': 'I', 'open': False}, 'بلا ثري دي: المسقط مع الكسرة و90.5 انحفظ بالبند ' + str(r))
+    check(not [e for e in errs if 'THREE' not in e], 'بلا أخطاء ' + str(errs[:2]))
     await ctx.close()
 
 

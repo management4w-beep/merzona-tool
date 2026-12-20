@@ -211,7 +211,9 @@ function roomOutline(d,ol){
     var lo=hor?Math.min(g.u0,g.u1):Math.min(g.v0,g.v1), len=Math.abs(hor?g.u1-g.u0:g.v1-g.v0);
     var p0=hor?(g.u0<g.u1?[g.u0,g.v0]:[g.u1,g.v1]):(g.v0<g.v1?[g.u0,g.v0]:[g.u1,g.v1]), p1=hor?(g.u0<g.u1?[g.u1,g.v1]:[g.u0,g.v0]):(g.v0<g.v1?[g.u1,g.v1]:[g.u0,g.v0]);
     var e0=perpAt(g,p0)?ext:0, e1=perpAt(g,p1)?ext:0;
-    if(hor) box(rootG,len+e0+e1,260,T6,lo-e0,0,g.v0+off,wm); else box(rootG,T6,260,len+e0+e1,g.u0+off,0,lo-e0,wm);
+    /* الحيطان يلي قدّام (مو ورا الكباين) مقصوصة لـ 100 سم متل المخططات، مشان ما تسكّر الشوفة عالمطبخ */
+    var ht=g.side==='A'||g.side==='B'||g.side==='C'?260:100;
+    if(hor) box(rootG,len+e0+e1,ht,T6,lo-e0,0,g.v0+off,wm); else box(rootG,T6,ht,len+e0+e1,g.u0+off,0,lo-e0,wm);
   });
   ol.segs.forEach(function(g){ if(g.k==='wall') return; var hor=g.v0===g.v1, w=Math.abs(hor?g.u1-g.u0:g.v1-g.v0), lo=hor?Math.min(g.u0,g.u1):Math.min(g.v0,g.v1);
     var h=new T.Group(), y={door:0,window:100}[g.k], ht={door:215,window:120}[g.k], c={door:0x8a5a34,window:0xbfe0f5}[g.k];
@@ -289,7 +291,7 @@ function frame(design, id){
 var ok=false;
 function init(el,onPick){
   try{ init3d(el,onPick); ok=true; }
-  catch(e){ console.warn('kitchen 3d off', e); ren=null; el.innerHTML='<div style="padding:24px;text-align:center;color:#555">الثري دي ما اشتغل على هالجهاز. المسقط والرسم والحفظ بالعرض شغالين عادي.</div>'; }
+  catch(e){ console.warn('kitchen 3d off', e); ren=null; var m=document.createElement('div'); m.className='mz3dOff'; m.style.cssText='padding:24px;text-align:center;color:#555'; m.textContent='الثري دي ما اشتغل على هالجهاز. المسقط والرسم والحفظ بالعرض شغالين عادي.'; el.insertBefore(m,el.firstChild); }
 }
 function init3d(el,onPick){
   T=window.THREE;
