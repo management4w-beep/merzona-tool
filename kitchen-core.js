@@ -90,6 +90,15 @@ function topFor(m){ var a=BY[m.a]; if(!a||(a.where!=='base'&&a.where!=='corner')
 var APPL={oven:'غاز سطحي + فرن بيلت إن',hob:'غاز سطحي',range:'غاز مع فرن',dish:'جلاية',washer:'غسالة',minif:'براد صغير',fridge:'براد',fridge2:'براد بابين',fridgebi:'براد مخفي',freezer:'فريزر',tower:'فرن + ميكرويف بالعمود',hood:'شفاط مدخنة',hoodbi:'شفاط مخفي',micro:'ميكرويف',sink:'مغسلة'};
 function appliances(d){ var q={}; runs(d).forEach(function(r){ ['base','up'].forEach(function(k){ d[k][r].forEach(function(m){
   var add=function(n){ q[n]=(q[n]||0)+1; }; if(APPL[m.a]) add(APPL[m.a]+' '+m.w); (m.x||[]).forEach(function(c){ if(TOP[c]) add(TOP[c]); }); }); }); }); return q; }
+/* القطع يلي عرضها حسب الجهاز أو بتنعمل عالطلب: بتقبل أي مقاس (البراد 92 مثلاً) */
+var FREE_W={fridge:1,fridge2:1,fridgebi:1,freezer:1,tower:1,minif:1,washer:1,dish:1,door:1,udoor:1,tshelf:1,drawers:1,cshelf:1,flap:1,gap:1};
+function fridgeW(v){ v=Math.round(Number(v)*10)/10; return v>=40&&v<=150?v:0; }
+function freeW(id){ return !!FREE_W[id]; }
+/* 2026-12-20 (حمدي): الشباك والباب إلهم طول (ارتفاع) ونوع، والشباك ارتفاعه عن الأرض */
+var OPK={window:[['slide','سحاب'],['hummer','همر سحاب'],['hinge','مفصلي'],['tilt','قلاب'],['fixed','ثابت']], door:[['hinge','مفصلي'],['slide','سحاب'],['open','فتحة بلا باب']]};
+function opH(o){ return o.h>0?o.h:o.t==='door'?215:o.t==='window'?120:8; }
+function opY(o){ return o.t==='window'?(o.y>=0&&o.y!==null&&o.y!==undefined&&o.y!==''?+o.y:100):o.t==='door'?0:40; }
+function opK(o){ var l=OPK[o.t]; return l?(l.some(function(k){return k[0]===o.k;})?o.k:l[0][0]):''; }
 function inner(w){ return Math.round((w-2*BOARD)*10)/10; }
 function M(a,w,extra){ var m={a:a,w:w,x:[]}; if(extra) for(var k in extra) m[k]=extra[k]; return m; }
 function kindOfRun(a){ return a.where==='upper'?'upper':'base'; }
@@ -148,12 +157,12 @@ function generate(cfg, style){
 }
 /* رسمة المطبخ لعرض السعر والطباعة: المسقط من فوق + واجهة كل حيط بعروض الكباين (سم) */
 function sheetSVG(d){
-  var parts=[], W=Math.max(d.A,300), y=0, RN={A:'واجهة الحيط الأساسي',B:'واجهة الضلع التاني',C:'واجهة الضلع التالت'};
+  var parts=[], W=Math.max(d.A,300), y=0, RN={A:'واجهة الحيط الأساسي',B:'واجهة الضلع التاني',C:'واجهة الضلع التالت',D:'واجهة الحيط المقابل'};
   function R(x,yy,w,h,f){ parts.push('<rect x="'+x+'" y="'+yy+'" width="'+w+'" height="'+h+'" fill="'+f+'" stroke="#444" stroke-width="1"/>'); }
   function T(x,yy,s,z){ parts.push('<text x="'+x+'" y="'+yy+'" font-size="'+(z||10)+'" text-anchor="middle" fill="#111" direction="rtl">'+String(s).replace(/[&<>]/g,'')+'</text>'); }
   function nm(m){ return m.a==='filler'||m.a==='gap'?'':m.a==='sink'?'مغسلة':/^(oven|hob|range)$/.test(m.a)?'غاز':/^fridge|^freezer/.test(m.a)?'براد':m.a==='dish'?'جلاية':m.a==='washer'?'غسالة':m.a==='micro'?'ميكرويف':/^hood/.test(m.a)?'شفاط':BY[m.a].where==='corner'?'زاوية':VIRTUAL[m.a]?'':m.a; }
   runs(d).forEach(function(r){
-    T(W/2,y+12,RN[r]+' - '+Math.round(r==='A'?d.A:r==='B'?d.B:d.C)+' سم',12); y+=34;
+    T(W/2,y+12,RN[r]+' - '+Math.round((r==='A'?d.A:r==='B'?d.B:r==='C'?d.C:d.D.len)*10)/10+' سم',12); y+=34;
     var floor=y+217, p=runStart(d,r);
     d.base[r].forEach(function(m){ var w=footprint(m), tall=BY[m.a].where==='tall', h=tall?214:72;
       R(p,floor-10-h,w,h,m.a==='sink'?'#cfe8f7':/^(oven|hob|range)$/.test(m.a)?'#f6d5c2':tall?'#d8cbb4':'#f1e6d0'); if(!tall) R(p,floor-86,w,4,'#999');
@@ -174,6 +183,7 @@ function occupied(d,wall){
   if(wall==='A') return d.base.A.length?[0,used(d.base.A)]:null;
   if(wall==='B'){ if(d.shape!=='I') return [0,SIDE_START+used(d.base.B)]; return d.base.A.length?[0,SIDE_START]:null; }
   if(wall==='C'){ if(d.shape==='U') return [0,SIDE_START+used(d.base.C)]; return d.base.A.length && used(d.base.A)>d.A-5?[0,SIDE_START]:null; }
+  if(wall==='D' && hasD(d) && d.base.D.length) return [d.D.at,d.D.at+used(d.base.D)];
   return null;
 }
 /* الباب بيقصّر ضلع الكباين لقبله */
@@ -188,7 +198,7 @@ function applyRoom(d){
   return d;
 }
 function checkRoom(d,add){
-  var RN={A:'الحيط الأساسي',B:'الحيط الشمال',C:'الحيط اليمين'};
+  var RN={A:'الحيط الأساسي',B:'الحيط الشمال',C:'الحيط اليمين',D:'الحيط المقابل'};
   openings(d).forEach(function(x){
     var occ=occupied(d,x.wall);
     if(x.t==='door' && occ && cross(occ[0],occ[1],x.at,x.at+x.w)>0.5) add('bad','الباب ('+RN[x.wall]+') مسكّر بالكباين: قصّر الضلع أو انقل الباب');
@@ -205,7 +215,7 @@ function checkRoom(d,add){
 /* فحص منطقي للتصميم: bad = غلط لازم يتصلّح، warn = انتبه */
 function check(d){
   var out=[], add=function(sev,msg,id){ out.push({sev:sev,msg:msg,id:id||null}); };
-  var HOB={oven:1,hob:1,range:1}, RN={A:'الحيط الأساسي',B:'الضلع التاني',C:'الضلع التالت'};
+  var HOB={oven:1,hob:1,range:1}, RN={A:'الحيط الأساسي',B:'الضلع التاني',C:'الضلع التالت',D:'الحيط المقابل'};
   var items=[], ups=[];
   runs(d).forEach(function(r){
     [['base',items],['up',ups]].forEach(function(k){ var p=runStart(d,r); d[k[0]][r].forEach(function(m,i){ var f=footprint(m); k[1].push({m:m,a:BY[m.a],r:r,i:i,s:p,e:p+f,id:r+':'+k[0]+':'+i}); p+=f; }); });
@@ -233,11 +243,13 @@ function check(d){
   ups.forEach(function(u){ if(u.a.anim==='rack' && !sinks.some(function(s){return s.r===u.r && gap(s,u)<-5;})) add('warn','المصحنة مو فوق المغسلة: المي بتنقط على الرخامة',u.id); });
   items.forEach(function(x){
     if((x.m.a==='dish'||x.m.a==='washer') && !sinks.some(function(s){return s.r===x.r && gap(s,x)<=(x.m.a==='dish'?10:120);})) add('warn',x.a.name+' بعيدة عن المغسلة: تمديد المي والتصريف بيصير أصعب',x.id);
-    if(x.r!=='A' && x.s<SIDE_START+FILLER-0.01 && x.m.a!=='filler') add('bad',RN[x.r]+': أول كبينة لزق الزاوية، الدرف والأدراج بتخبط. حط فيلر 5 سم قبلها',x.id);
+    if((x.r==='B'||x.r==='C') && x.s<SIDE_START+FILLER-0.01 && x.m.a!=='filler') add('bad',RN[x.r]+': أول كبينة لزق الزاوية، الدرف والأدراج بتخبط. حط فيلر 5 سم قبلها',x.id);
     if(x.a.where==='tall'){ var l=same(x).filter(function(y){return y.a.where!=='tall'&&y.m.a!=='filler';}); if(l.some(function(y){return y.s<x.s;}) && l.some(function(y){return y.s>x.s;})) add('warn',x.a.name+' بنص الضلع بيقطع الرخامة، الأحسن عالطرف',x.id); }
     if(x.m.a==='sink' && (x.m.x||[]).some(function(c){return ['t_micro','t_coffee','t_kettle','t_toaster','t_mixer','t_air'].indexOf(c)>=0;})) add('warn','جهاز كهربا عالمغسلة: انقله لكبينة تانية',x.id);
   });
   if(d.shape!=='I' && !items.some(function(x){return x.r==='A'&&x.i===0&&x.a.where==='corner';})) add('warn','ما في كبينة زاوية: الزاوية رايحة أو الكباين بتتخانق فيها');
+  /* 2026-12-20: كباين عالحيط المقابل (مطبخ ممر): الممر بين الصفين */
+  if(hasD(d) && d.base.D.length && d.base.A.length && cross(0,used(d.base.A),d.D.at,d.D.at+used(d.base.D))>0){ var gw=dWall(d)-2*60; if(gw<90) add('bad','الممر بين الكباين والحيط المقابل '+Math.round(gw*10)/10+' سم بس: ضيق، لازم 90 عالأقل'); else if(gw<110) add('warn','الممر '+Math.round(gw*10)/10+' سم: مقبول بس ضيق مع باب الفرن والجلاية'); }
   if(d.shape==='U'){ var pass=d.A-2*60; if(pass<90) add('bad','الممر بين الضلعين '+pass+' سم بس: ضيق، لازم 90 عالأقل'); else if(pass<110) add('warn','الممر '+pass+' سم: مقبول بس ضيق مع باب الفرن والجلاية'); }
   checkRoom(d,add);
   return out;
@@ -271,8 +283,9 @@ function fromAI(cfg,room,r){
       if(m.a==='gap'){ d.base[k].push(M('gap',Math.max(5,Math.min(120,w||5)))); return; }
       var a=Object.prototype.hasOwnProperty.call(BY,m.a)?BY[m.a]:null;
       if(!a||['base','corner','tall'].indexOf(a.where)<0){ errors.push(RN[k]+': unknown id '+m.a); return; }
-      if(a.ws.indexOf(w)<0) errors.push(RN[k]+': '+m.a+' is not made in width '+w+' (allowed '+a.ws.join('/')+')');
-      d.base[k].push(M(m.a,a.ws.indexOf(w)>=0?w:a.ws[0]));
+      var free=/^(fridge|fridge2|fridgebi|freezer)$/.test(m.a)&&fridgeW(w)===w;
+      if(!free&&a.ws.indexOf(w)<0) errors.push(RN[k]+': '+m.a+' is not made in width '+w+' (allowed '+a.ws.join('/')+')');
+      d.base[k].push(M(m.a,free||a.ws.indexOf(w)>=0?w:a.ws[0]));
     });
     var over=used(d.base[k])-runLen(d,k);
     if(over>0.01) errors.push(RN[k]+': too long by '+Math.round(over)+' cm');
@@ -285,11 +298,11 @@ function fromAI(cfg,room,r){
 }
 /* ═════ 🧠 المصمم الذكي المجاني (2026-12-17) - بيشتغل جوا الصفحة بلا أي تكلفة:
    بيجرّب آلاف التوزيعات على مقاسات الزبون، وبيعطي كل وحدة علامة حسب قواعد المصممين، وبيرجّع أحسن 3 مختلفين */
-var RUNAR={A:'الحيط الأساسي',B:'حيط الشمال',C:'حيط اليمين'};
+var RUNAR={A:'الحيط الأساسي',B:'حيط الشمال',C:'حيط اليمين',D:'الحيط المقابل'};
 var SPLIT=[0,30,45,60,80,90,120,150,180];
 function prefs(p){ var o={dish:true, washer:false, tower:false, pantry:true, micro:true, fridge:'std', style:'full'}; for(var k in (p||{})) o[k]=p[k]; if(!STYLES[o.style]) o.style='full'; return o; }
 /* مكان نقطة على الأرض (سم): x على طول الحيط الأساسي، y لبعيد عنه */
-function xy(d,r,s){ return r==='A'?[s,30]:r==='B'?[30,s]:[d.A-30,s]; }
+function xy(d,r,s){ return r==='A'?[s,30]:r==='B'?[30,s]:r==='D'?[s,dWall(d)-30]:[d.A-30,s]; }
 function wallPoint(d,o){ var m=o.at+o.w/2; return o.wall==='A'?[m,0]:o.wall==='B'?[0,m]:o.wall==='C'?[d.A,m]:[m,(d.depth||300)]; }
 function dist(a,b){ return Math.hypot(a[0]-b[0],a[1]-b[1]); }
 function find(d,test){ var out=null; runs(d).forEach(function(r){ var p=runStart(d,r); d.base[r].forEach(function(m){ var w=footprint(m); if(!out&&test(m)) out={m:m, r:r, s:p, e:p+w, p:xy(d,r,p+w/2)}; p+=w; }); }); return out; }
@@ -320,7 +333,9 @@ function rate(d,want){
 }
 function smartTalls(S,o){
   var list=[]; if(o.pantry) list.push(M(S.tall,60)); if(o.tower) list.push(M('tower',60));
-  if(o.fridge!=='none') list.push(o.fridge==='two'?M('fridge2',90):o.fridge==='bi'?M('fridgebi',60):M('fridge',70));
+  /* 2026-12-20: مقاس براد خاص (متل 92) بيمشي على التصميم */
+  var fw=fridgeW(o.fridgeW);
+  if(o.fridge!=='none') list.push(o.fridge==='two'?M('fridge2',fw||90):o.fridge==='bi'?M('fridgebi',fw||60):M('fridge',fw||70));
   return list;
 }
 /* كل التوزيعات الممكنة لمقاس وتفضيلات */
@@ -333,8 +348,8 @@ function candidates(cfg,room,o){
   var free={}; R.forEach(function(r){ free[r]=len[r]-used(head[r])-(r==='A'?used(tailA):0); });
   var all=smartTalls(S,o), sets=[all];
   /* إذا ما وسع الكل: بلا مونة، بعدين بلا عمود */
-  if(o.pantry) sets.push(smartTalls(S,{pantry:false,tower:o.tower,fridge:o.fridge}));
-  if(o.tower) sets.push(smartTalls(S,{pantry:false,tower:false,fridge:o.fridge}));
+  if(o.pantry) sets.push(smartTalls(S,{pantry:false,tower:o.tower,fridge:o.fridge,fridgeW:o.fridgeW}));
+  if(o.tower) sets.push(smartTalls(S,{pantry:false,tower:false,fridge:o.fridge,fridgeW:o.fridgeW}));
   var spots=shape==='I'?[['A','end'],['A','start']]:shape==='L'?[['B','end']].concat(tailA.length?[]:[['A','end']]):[['B','end'],['C','end']];
   sets.forEach(function(T,ti){
     var miss=all.length-T.length, hasTower=T.some(function(m){return m.a==='tower';});
@@ -412,12 +427,48 @@ function smartOptions(cfg,room,p){
     var g=sig(x.d); if(picked.every(function(q){ return q.g.filter(function(v,i){return v!==g[i];}).length>=(picked.length?1:0); }) && (!picked.length || x.s<picked[0].x.s+600)) picked.push({g:g, x:x});
     return picked.length>=3;
   });
-  return picked.map(function(q){ return {design:q.x.d, why:whyOf(q.x.d,o,q.x.miss), score:Math.round(q.x.s)}; });
+  return picked.map(function(q){ var bin=o.style!=='eco'&&addBin(q.x.d); return {design:q.x.d, why:whyOf(q.x.d,o,q.x.miss).concat(bin?['سلة قمامة سحب جنب المغسلة (بتقشّر وبتكبّ بنفس المطرح).']:[]), score:Math.round(q.x.s)}; });
 }
-function runStart(d,r){ return r==='A'?0:SIDE_START; }
-function runLen(d,r){ return (r==='A'?d.A:r==='B'?d.B:d.C)-runStart(d,r); }
+/* 2026-12-21: سلة قمامة سحب لزق المغسلة إذا ما في وحدة: بتاخد مكان الكبينة الجنب (40/45/60)، أو بتنقسم كبينة 80/90 لسلة 40/45 وبول أوت */
+function addBin(d){
+  var all=[]; runs(d).forEach(function(r){ all=all.concat(d.base[r]); }); if(all.some(function(m){ return BY[m.a].anim==='waste'; })) return false;
+  var f=find(d,function(m){ return m.a==='sink'; }); if(!f) return false;
+  var l=d.base[f.r], i=l.indexOf(f.m), ok=function(m){ return m && ['drawers','door'].indexOf(m.a)>=0 || (m && ['magic','pull','wire','plates'].indexOf(BY[m.a].anim)>=0 && m.w>=40); };
+  var sides=[i-1,i+1].filter(function(j){ return ok(l[j]); });
+  /* إذا الجلاية لزق المغسلة، السلة بتيجي بعدها */
+  [-1,1].forEach(function(s2){ if(l[i+s2]&&l[i+s2].a==='dish'&&ok(l[i+2*s2])) sides.push(i+2*s2); });
+  for(var k=0;k<sides.length;k++){ var j=sides[k], m=l[j];
+    if(m.w===40||m.w===45){ l[j]=M('420-20H',m.w); return true; }
+    if(m.w===60){ l[j]=M('307013',60); return true; }
+    if(m.w===80||m.w===90){ var bw=m.w===90?45:40, bin=M('420-20H',bw), rest2=M('drawers',m.w-bw); l.splice.apply(l,[j,1].concat(j<i?[rest2,bin]:[bin,rest2])); return true; }
+  }
+  return false;
+}
+function runStart(d,r){ return r==='A'?0:r==='D'?d.D.at:SIDE_START; }
+function runLen(d,r){ return r==='D'?d.D.len:(r==='A'?d.A:r==='B'?d.B:d.C)-runStart(d,r); }
 function used(list){ return list.reduce(function(s,m){ return s+footprint(m); },0); }
-function runs(d){ return d.shape==='I'?['A']:d.shape==='L'?['A','B']:['A','B','C']; }
+/* 2026-12-20 (حمدي): كباين تحت وفوق عالحيط المقابل للأساسي (مطبخ ممر). D={at: من شمال الحيط الأساسي, len, v: بعده عن الحيط الأساسي} */
+function hasD(d){ return !!(d&&d.D&&d.D.len>=30&&d.base&&Array.isArray(d.base.D)&&d.up&&Array.isArray(d.up.D)); }
+function dWall(d){ return (d.D&&d.D.v)||d.depth||300; }
+/* تعبية الحيط المقابل، 3 طرق (وحدة لكل خيار). الميكرويف بيروح عالعلوي هون إذا ما في واحد بالمطبخ (بعيد عن الغاز وعلى قد الإيد) */
+var D_WAYS=['أدراج طبقات مع شكاكة صحون، وفوق مشك هيدروليك','أدراج شبك، وفوق درفتين رفع','ركن قهوة: رفوف مفتوحة فوق وأدراج تحت','خزانة مونة طويلة سوبر ماركت'];
+function fillD(d,style,way,micro){ if(!d.D||!(d.D.len>=30)){ delete d.D; if(d.base) delete d.base.D; if(d.up) delete d.up.D; return d; }
+  var S=STYLES[style]||STYLES.full, L=d.D.len, eco=style==='eco', w=(way|0)%3, base, others=[];
+  ['A','B','C'].forEach(function(r){ ['base','up'].forEach(function(k){ others=others.concat((d[k]&&d[k][r])||[]); }); });
+  var pantry=others.some(function(m){ return BY[m.a].where==='tall' && !isFridge(m) && m.a!=='tower'; });
+  var big=function(x){ return eco?M('drawers',x):w===1?M(x===90?'301515':x===80?'301514':x===60?'301004':'drawers',x):x===90?M('303955',90):prep(S,x); };
+  if(w===1 && !pantry && L>=90){ w=3; var tall=eco?M('tshelf',60):M(style==='drawers'?'202256':'205185',60); base=(L-60>=60?[big(L-60>=90?90:L-60>=80?80:60)]:[]); base=base.concat(rest(S,L-60-sum(base)),[tall]); }
+  else if(L>=150){ base=[big(90),big(60)].concat(rest(S,L-150)); }
+  else base=rest(S,L);
+  d.base.D=base; d.up.D=[]; d.up.D=uppersFor(d,'D',S.upper);
+  var mw=micro!==false && !others.some(function(m){ return m.a==='micro'||m.a==='tower'; });
+  d.up.D=d.up.D.map(function(m){ if(m.a==='gap'||m.a==='filler') return m;
+    if(mw && m.w===60){ mw=false; return M('micro',60); }
+    if(w===2) return M('open',m.w);
+    if(w===1 && !eco && BY.bifold.ws.indexOf(m.w)>=0) return M('bifold',m.w);
+    return m; });
+  d.dWay=w; return d; }
+function runs(d){ var l=d.shape==='I'?['A']:d.shape==='L'?['A','B']:['A','B','C']; if(hasD(d)) l.push('D'); return l; }
 /* قائمة القطع. hw = مفصلات/سكك/أرجل (الكمية تقديرية حسب القاعدة العامة) */
 function bom(d, opt){
   var q={}, add=function(c,n){ q[c]=(q[c]||0)+n; };
@@ -443,7 +494,7 @@ function bom(d, opt){
   if(d.rail) add('403194',1);
   return q;
 }
-root.MZK={fromAI:fromAI, smartOptions:smartOptions, facts:facts, smartCatalog:smartCatalog, uppersFor:uppersFor, sheetSVG:sheetSVG,check:check,checkRoom:checkRoom,applyRoom:applyRoom,fitCfg:fitCfg,occupied:occupied,BOARD:BOARD,ACC:ACC,BY:BY,VIRTUAL:VIRTUAL,ADDONS:ADDONS,addonsFor:addonsFor,TOP:TOP,topFor:topFor,APPL:APPL,appliances:appliances,inner:inner,M:M,generate:generate,STYLES:STYLES,
+root.MZK={D_WAYS:D_WAYS, hasD:hasD, dWall:dWall, fillD:fillD, OPK:OPK, opH:opH, opY:opY, opK:opK, fridgeW:fridgeW, freeW:freeW, fromAI:fromAI, smartOptions:smartOptions, facts:facts, smartCatalog:smartCatalog, uppersFor:uppersFor, sheetSVG:sheetSVG,check:check,checkRoom:checkRoom,applyRoom:applyRoom,fitCfg:fitCfg,occupied:occupied,BOARD:BOARD,ACC:ACC,BY:BY,VIRTUAL:VIRTUAL,ADDONS:ADDONS,addonsFor:addonsFor,TOP:TOP,topFor:topFor,APPL:APPL,appliances:appliances,inner:inner,M:M,generate:generate,STYLES:STYLES,
  footprint:footprint,used:used,runLen:runLen,runStart:runStart,runs:runs,bom:bom,CORNER_GAP:CORNER_GAP,SIDE_START:SIDE_START};
 if(typeof module!=='undefined') module.exports=root.MZK;
 })(typeof window!=='undefined'?window:globalThis);
