@@ -5116,6 +5116,12 @@ async def t_kitchen_smart(p, b, port):
         const b=MZKDraw.toKitchen([{x:0,y:0,len:390,dir:0,cab:1},{x:0,y:0,len:240,dir:-90,cab:1},{x:100,y:0,len:120,dir:0,kind:'window'}]); return [a,b]; }""")
     check(r2[0]['A'] == 390 and r2[0]['open'] == [{'t': 'door', 'wall': 'A', 'at': 300, 'w': 90}], 'باب بعد الحيط بينزل بمكانه ' + str(r2[0]))
     check((r2[1]['shape'], r2[1]['A'], r2[1]['B']) == ('L', 390, 240) and r2[1]['open'][0] == {'t': 'window', 'wall': 'A', 'at': 100, 'w': 120}, 'حيطان من نقاط مختلفة وشباك ' + str(r2[1]))
+    # 🏛️ 2026-12-20 كسرات وأعمدة بلا كباين + نص سنتي (مطبخ أبو محمد): بتنقبل، والحيط الأساسي بيوقف عند العمود
+    r3 = await pg.evaluate("""()=>{ const k=[{x:0,y:0,len:520,dir:0,cab:1},{x:0,y:0,len:222,dir:-90},{len:22,dir:0},{len:49,dir:-90},{len:155,dir:0},{len:59.6,dir:90},{len:128.5,dir:0},{x:520,y:0,len:24,dir:-90},{len:25,dir:0},{len:90.5,dir:-90}];
+        const r=MZKDraw.toKitchen(k), o=MZKDraw.outline({shape:r.shape,A:r.A,walls:MZKDraw.place(k)}), bad=MZKDraw.toKitchen([{x:0,y:0,len:520,dir:0,cab:1},{x:0,y:100,len:200,dir:0,cab:1}]);
+        return [r, o&&o.segs.length, o&&o.segs.filter(g=>g.side==='').length, o&&[o.W,o.H], MZKDraw.outline({shape:'I',A:300,walls:MZKDraw.place(k)}), bad.error||'']; }""")
+    check((r3[0]['shape'], r3[0]['A'], r3[0]['depth']) == ('I', 520, 271) and r3[1] == 10 and r3[2] == 6 and r3[3] == [545, 271], 'كسرات وأعمدة بلا كباين بتنقبل، والحيط بيوقف عند العمود ' + str(r3[:4]))
+    check(r3[4] is None and 'طرف' in r3[5], 'الرسمة القديمة ما بتنرسم إذا تغيّر الطول، وحيط كباين جوّا الغرفة بيطلع رسالة ' + str(r3[4:]))
     await pg.click('#bDraw')
     async def draw(n, d):
         for c in n:
@@ -5133,6 +5139,22 @@ async def t_kitchen_smart(p, b, port):
     check(d['A'] == 390 and d['room']['open'] == [{'t': 'door', 'wall': 'A', 'at': 300, 'w': 90}] and len(d['walls']) == 2, 'الباب المرسوم بينزل بالمسقط ' + str((d['A'], d['room']['open'])))
     await pg.click('#bDraw')
     check(await pg.locator('#kdStage [data-s]').count() == 2, 'الرسمة بتضل محفوظة للتعديل')
+    # ✏️ نص سنتي من لوحة الأرقام، وكسرة بلا كباين بتنرسم بالمسقط وبالثري دي
+    await pg.click('#kdClear'); await draw('520', 0)
+    await draw('24', -90); await draw('25', 0)
+    for c in '90.55':
+        await pg.click('#kdKeys [data-k="%s"]' % c)
+    check('90.5' in await pg.inner_text('#kdInfo'), 'لوحة الأرقام بتقبل رقم واحد بعد الفاصلة')
+    await pg.click('#kdArrows [data-d="-90"]')
+    for i in (1, 2, 3):
+        xy = await pg.eval_on_selector('#kdStage [data-s="%d"]' % i, 'e=>{const s=e.ownerSVGElement.getBoundingClientRect(); return [s.left+(+e.getAttribute("x1")+ +e.getAttribute("x2"))/2, s.top+(+e.getAttribute("y1")+ +e.getAttribute("y2"))/2]}')
+        await pg.touchscreen.tap(xy[0], xy[1]); await pg.wait_for_timeout(200)
+        if await pg.locator('#kdCab.on').count(): await pg.click('#kdCab')
+        await pg.touchscreen.tap(xy[0], xy[1]); await pg.wait_for_timeout(200)
+    await pg.click('#kdOk')
+    d = await pg.evaluate("JSON.parse(decodeURIComponent(escape(atob(localStorage.getItem('mz-kitchen-design'))))).d")
+    check((d['shape'], d['A']) == ('I', 520) and [w['len'] for w in d['walls']] == [520, 24, 25, 90.5], 'المسقط مع كسرة و90.5 انحفظ ' + str((d['shape'], d['A'], [w['len'] for w in d['walls']])))
+    check(await pg.locator('#plan [data-wall]').count() == 4, 'المسقط بيرسم الحيطان متل ما هي')
     await pg.click('#kdClear'); await pg.click('#kdX'); await pg.click('#b3d')
     # زر إخفاء المجسم
     await pg.click('#b3d')
