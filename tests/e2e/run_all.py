@@ -5257,6 +5257,12 @@ async def t_kitchen_smart(p, b, port):
     d = await pg.evaluate(st)
     check(d['D'] == {'at': 22, 'len': 155, 'v': 271} and [m['w'] for m in d['base']['D']] == [90, 60] and len(d['up']['D']) == 2 and d['base']['A'], 'الحيط المقابل انعبى كباين تحت وفوق ' + str((d.get('D'), d['base'].get('D'), d['up'].get('D'))))
     check(await pg.locator('#plan [data-mod^="D:base:"]').count() == 2 and 'الحيط المقابل' in await pg.inner_text('#runs'), 'الصف المقابل بالمسقط وبالقائمة')
+    lay = []
+    for i in (1, 2, 0):
+        await pg.click('#opts [data-opt="%d"]' % i); x = await pg.evaluate(st)
+        lay.append(([m['a'] for m in x['base']['D']], [m['a'] for m in x['up']['D']]))
+    mic = await pg.evaluate("(()=>{ const d=%s; return ['A','B','C','D'].reduce((n,r)=>n+((d.up[r]||[]).filter(m=>m.a==='micro').length),0); })()" % st)
+    check(len(set(_j.dumps(l) for l in lay)) == 3 and mic <= 1 and 'الحيط المقابل' in await pg.inner_text('#why'), 'كل خيار إلو ترتيب مختلف عالحيط المقابل، وما في ميكرويفين ' + str(lay))
     rc = await pg.eval_on_selector('#plan [data-mod="D:base:0"]', 'e=>[+e.getAttribute("x"),+e.getAttribute("y"),+e.getAttribute("width"),+e.getAttribute("height")]')
     check(rc == [22, 213, 90, 58], 'أول كبينة مقابلة بمكانها بالمسقط ' + str(rc))
     check(await pg.evaluate("MZK3D.ids().filter(i=>i.indexOf('D:')===0).length") == 4, 'الصف المقابل بالثري دي (تحت وفوق)')

@@ -207,7 +207,7 @@ function opening(o,w){
     var xs=k==='fixed'||k==='tilt'?[0,w-3]:[0,w/2-1.5,w-3]; xs.forEach(function(x){ box(h,3,ht,2,x,y,0,fm); });
     if(k==='tilt'){ box(h,w,3,2,0,y+ht/2,0,fm); box(h,8,2,3,w/2-4,y+ht-10,1,hd); }
     if(k==='hinge'){ box(h,2,10,3,w/2-6,y+ht/2-5,1,hd); box(h,2,10,3,w/2+4,y+ht/2-5,1,hd); }
-    if(k==='slide'){ box(h,w/2,ht-6,1.5,w/2-1.5,y+3,1.2,glow(0xa9d3ee)); box(h,2,12,3,w/2+3,y+ht/2-6,2,hd); }
+    if(k==='slide'||k==='hummer'){ box(h,w/2,ht-6,1.5,w/2-1.5,y+3,1.2,glow(0xa9d3ee)); box(h,2,12,3,w/2+3,y+ht/2-6,2,hd); }
     return h; }
   var wood=std(0x8a5a34,.6,.1,1);
   if(k==='open'){ box(h,4,ht,8,0,0,0,wood); box(h,4,ht,8,w-4,0,0,wood); box(h,w,4,8,0,ht-4,0,wood); return h; }
@@ -332,5 +332,7 @@ function on(f){ return function(){ if(!ok) return; return f.apply(null,arguments
 window.MZK3D={init:init,rebuild:on(rebuild),select:on(select),toggle:on(toggle),openAll:on(openAll),frame:on(frame),
   setOpen:function(id,t){ if(!ok) return; var o=find(id); o.t=o.target=t; o.parts.forEach(function(f){f(t);}); ren.render(scene,cam); },
   isTinted:function(){ return tinted.length; },
+  /* كاميرا على نقطة محددة (بالمتر) - لصور العرض للزبون */
+  view:function(p,t,fov){ if(!ok) return; if(fov){ cam.fov=fov; cam.updateProjectionMatrix(); } cam.position.set(p[0],p[1],p[2]); ctl.target.set(t[0],t[1],t[2]); ctl.update(); dirty=true; },
   isOpen:function(id){ var o=find(id); return !!(o&&o.target); }, ids:function(){ return mods.map(function(o){return o.id;}); } };
 })();
