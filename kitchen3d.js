@@ -245,7 +245,7 @@ function roomOutline(d,ol){
 }
 function room(d){
   var ol=window.MZKDraw&&window.MZKDraw.outline?window.MZKDraw.outline(d):null; if(ol) return roomOutline(d,ol);
-  var fw=d.A/100, depth=Math.max(d.shape==='I'?260:d.B+60, d.shape==='U'?d.C+60:0)/100;
+  var fw=d.A/100, depth=Math.max(d.shape==='I'?260:d.B+60, d.shape==='U'?d.C+60:0, K.hasD(d)?K.dWall(d):0)/100;
   var fl=new T.Mesh(new T.PlaneGeometry(fw+2.4,depth+1.6),std(0xbfb6a8,0.85,0,1)); fl.rotation.x=-Math.PI/2; fl.position.set(fw/2,-.001,depth/2); fl.receiveShadow=true; rootG.add(fl);
   var wm=std(0xece9e3,0.95,0,1); box(rootG,d.A+12,260,6,-6,0,-6.3,wm);
   var op=(d.room&&d.room.open)||[], dep=Math.max(d.depth||0,depth*100);
@@ -268,6 +268,7 @@ function rebuild(design, look){
         var b=build(mm,level), holder=new T.Group(); holder.add(b.g);
         if(r==='A'){ holder.position.set(pos/100,0,0); }
         else if(r==='B'){ holder.rotation.y=Math.PI/2; holder.position.set(0,0,(pos+fp)/100); }
+        else if(r==='D'){ holder.rotation.y=Math.PI; holder.position.set((pos+fp)/100,0,K.dWall(design)/100); }
         else { holder.rotation.y=-Math.PI/2; holder.position.set(design.A/100,0,pos/100); }
         rootG.add(holder);
         var id=r+':'+level+':'+i, o={id:id,holder:holder,parts:b.parts,t:0,target:0};
@@ -293,9 +294,13 @@ function frame(design, id){
   if(o){ scene.updateMatrixWorld(true); var b=new T.Box3().setFromObject(o.holder), c=b.getCenter(new T.Vector3()), s=b.getSize(new T.Vector3());
     var n=new T.Vector3(0,0,1).applyQuaternion(o.holder.quaternion), side=new T.Vector3(1,0,0).applyQuaternion(o.holder.quaternion);
     var dist=Math.max(1.9, Math.max(s.y, Math.max(s.x,s.z)/aspect)/(2*Math.tan(fov))*1.5);
+    /* الصف المقابل: الكاميرا بالممر (قبل كباين الحيط الأساسي) وبتميل لجوّا الغرفة مو لورا الحيط الجانبي */
+    if(id.charAt(0)==='D'){ dist=Math.max(.8,Math.min(dist,c.z-.75)); if(c.x<W/2) side.negate(); }
     cam.position.copy(c).addScaledVector(n,dist).addScaledVector(side,dist*.45); cam.position.y=c.y+dist*.55; ctl.target.copy(c).addScaledVector(n,.25); }
   else { var zc=design.shape==='I'?0.3:Math.max(design.B,design.C||0)/250; var dist2=Math.max(3.2,(W+.5)/(2*Math.tan(fov)*aspect));
-    ctl.target.set(W/2,1.05,zc*.6); cam.position.set(W/2+(design.shape==='L'?dist2*.25:0),2.3,zc*.6+dist2); }
+    ctl.target.set(W/2,1.05,zc*.6); cam.position.set(W/2+(design.shape==='L'?dist2*.25:0),2.3,zc*.6+dist2);
+    /* مطبخ ممر: الكاميرا أعلى شوي حتى تشوف فوق كباين الحيط المقابل */
+    if(K.hasD(design)){ var zd=K.dWall(design)/100; ctl.target.set(W/2,0.9,zd*.45); cam.position.set(W/2,3.1,zd+dist2*.55); } }
   ctl.update(); dirty=true;
 }
 /* 2026-12-20: إذا الجهاز ما بيشغّل ثري دي (WebGL) أو ما نزلت مكتبته، الصفحة بتضل شغالة: المسقط والرسم والحفظ بالعرض */

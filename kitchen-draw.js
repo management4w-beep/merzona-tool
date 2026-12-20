@@ -17,18 +17,20 @@ function analyze(sides){
   var xs=[], ys=[]; list.forEach(function(s){ var e=end(s); xs.push(s.x,e[0]); ys.push(s.y,e[1]); });
   var x0=Math.min.apply(null,xs), x1=Math.max.apply(null,xs), y0=Math.min.apply(null,ys), y1=Math.max.apply(null,ys);
   function edgeOf(s){ if(s.dir%180===0) return Math.abs(s.y-y0)<=TOL?'top':Math.abs(s.y-y1)<=TOL?'bottom':null; return Math.abs(s.x-x0)<=TOL?'left':Math.abs(s.x-x1)<=TOL?'right':null; }
-  var cab={}, bad=false;
-  list.forEach(function(s){ s.edge=edgeOf(s); if(s.edge&&s.cab) cab[s.edge]=true; else if(!s.edge&&s.cab) bad=true; });
+  var cab={}, clen={}, bad=false;
+  list.forEach(function(s){ s.edge=edgeOf(s); if(s.edge&&s.cab){ cab[s.edge]=true; clen[s.edge]=(clen[s.edge]||0)+s.len; } else if(!s.edge&&s.cab) bad=true; });
   if(bad) return {error:'الحيط يلي عليه كباين لازم يكون على طرف الغرفة. الكسرات والأعمدة جوّا خليها بلا كباين'};
-  var on=EDGES.filter(function(e){return cab[e];}), nxt=function(e,k){ return EDGES[(EDGES.indexOf(e)+k+4)%4]; }, a;
+  var galley=false, on=EDGES.filter(function(e){return cab[e];}), nxt=function(e,k){ return EDGES[(EDGES.indexOf(e)+k+4)%4]; }, a;
   if(on.length===4) return {error:'الكباين بتكون على 3 حيطان بالأكتر: كبوس عالحيط يلي بلا كباين وشيلها منه'};
   if(on.length===1) a=on[0];
-  else if(on.length===2){ a=on.filter(function(e){ return cab[nxt(e,-1)]; })[0]; if(!a) return {error:'حيطين الكباين لازم يكونوا بزاوية، مو مقابيل بعض'}; }
+  else if(on.length===2){ a=on.filter(function(e){ return cab[nxt(e,-1)]; })[0];
+    /* 2026-12-20 (حمدي): حيطين مقابيل بعض = مطبخ ممر: الأطول هو الأساسي والتاني صف كباين مقابله */
+    if(!a){ a=(clen[on[1]]||0)>(clen[on[0]]||0)?on[1]:on[0]; galley=true; } }
   else a=on.filter(function(e){ return cab[nxt(e,-1)]&&cab[nxt(e,1)]; })[0];
   /* u على طول A من شماله، v لبعيد عنه */
   function uv(x,y){ return a==='top'?[x-x0,y-y0]:a==='right'?[y-y0,x1-x]:a==='bottom'?[x1-x,y1-y]:[y1-y,x-x0]; }
   var W=a==='top'||a==='bottom'?x1-x0:y1-y0, H=a==='top'||a==='bottom'?y1-y0:x1-x0;
-  var B=nxt(a,-1), C=nxt(a,1), ln={B:0,C:0}, open=[], segs=[], aHi=0;
+  var B=nxt(a,-1), C=nxt(a,1), ln={B:0,C:0}, open=[], segs=[], aHi=0, dLo=Infinity, dHi=-Infinity;
   list.forEach(function(s){
     var p=uv(s.x,s.y), e=end(s), q=uv(e[0],e[1]);
     segs.push({k:s.kind, u0:r1(p[0]), v0:r1(p[1]), u1:r1(q[0]), v1:r1(q[1]), side:!s.edge?'':s.edge===a?'A':s.edge===B?'B':s.edge===C?'C':'D'});
@@ -36,15 +38,17 @@ function analyze(sides){
     var letter=s.edge===a?'A':s.edge===B?'B':s.edge===C?'C':'D';
     var along=letter==='A'||letter==='D'?0:1, lo=Math.min(p[along],q[along]), hi=Math.max(p[along],q[along]);
     if(letter==='A') aHi=Math.max(aHi,hi);
+    if(galley && letter==='D' && s.cab){ dLo=Math.min(dLo,lo); dHi=Math.max(dHi,hi); }
     if(cab[s.edge] && (letter==='B'||letter==='C')) ln[letter]=Math.max(ln[letter],hi);
     if(s.kind!=='wall') open.push({t:s.kind, wall:letter, at:r1(lo), w:r1(hi-lo)});
   });
   /* الحيط الأساسي بيوقف وين بيوقف آخر شي عليه (مثلاً عمود بالزاوية)، إلا بشكل U لأنو الضلع التالت عالطرف التاني */
-  var out={shape:on.length===1?'I':on.length===2?'L':'U', A:r1(on.length===3?W:Math.min(W,aHi||W)), B:on.length>1?r1(ln.B):0, C:on.length>2?r1(ln.C):0, open:open};
+  var out={shape:on.length===1||galley?'I':on.length===2?'L':'U', A:r1(on.length===3?W:Math.min(W,aHi||W)), B:on.length>1?r1(ln.B):0, C:on.length>2?r1(ln.C):0, open:open};
   if(out.A<120||out.A>900) return {error:'الحيط الأساسي لازم يكون بين 120 و 900 سم (طالع '+out.A+')'};
   if(out.shape!=='I' && (out.B<90||out.B>700)) return {error:'الحيط الجانبي لازم يكون بين 90 و 700 سم'};
   if(out.shape==='U' && (out.C<90||out.C>700)) return {error:'الحيط الجانبي لازم يكون بين 90 و 700 سم'};
-  var dp=on.length===1?H:(H>Math.max(out.B,out.C)?H:0);
+  if(galley){ if(dHi-dLo<30) return {error:'الحيط المقابل قصير: لازم 30 سم عالأقل للكباين'}; out.D={at:r1(dLo), len:r1(dHi-dLo), v:r1(H)}; }
+  var dp=on.length===1||galley?H:(H>Math.max(out.B,out.C)?H:0);
   out.depth=dp>0?Math.max(150,Math.min(900,r1(dp))):0;
   return {out:out, segs:segs, W:r1(W), H:r1(H)};
 }

@@ -20,10 +20,10 @@ function svg(d, selected, selMod){
     s+=T(vert?mx-fs*1.1:mx, vert?my:my-fs*.9, len, fs*.75, vert?-90:0, '#555'); });
   K.runs(d).forEach(function(r){ var p=K.runStart(d,r); d.base[r].forEach(function(m,i){
     var w=K.footprint(m), id=r+':base:'+i, t=K.BY[m.a].where==='tall', dp=58;
-    var rc=r==='A'?[p,0,w,dp]:r==='B'?[0,p,dp,w]:[W-dp,p,dp,w];
+    var rc=r==='A'?[p,0,w,dp]:r==='B'?[0,p,dp,w]:r==='D'?[p,K.dWall(d)-dp,w,dp]:[W-dp,p,dp,w];
     var fill=id===selMod?'#ff8c1a':m.a==='sink'?'#cfe8f7':/^(oven|hob|range)$/.test(m.a)?'#f6d5c2':t?'#d8cbb4':m.a==='filler'?'#bbb':'#ecdfc6';
     s+=R(rc,fill,'stroke="#6b5d45" stroke-width="1.5" data-mod="'+id+'" style="cursor:pointer"');
-    if(w>=20) s+=T(rc[0]+rc[2]/2, rc[1]+rc[3]/2, Math.round(w)+(m.a==='sink'?' مغسلة':/^(oven|hob|range)$/.test(m.a)?' غاز':/^fridge|^freezer/.test(m.a)?' براد':''), fs*.85, r==='A'?0:-90);
+    if(w>=20) s+=T(rc[0]+rc[2]/2, rc[1]+rc[3]/2, Math.round(w)+(m.a==='sink'?' مغسلة':/^(oven|hob|range)$/.test(m.a)?' غاز':/^fridge|^freezer/.test(m.a)?' براد':''), fs*.85, r==='A'||r==='D'?0:-90);
     p+=w; }); });
   ((d.room&&d.room.open)||[]).forEach(function(o,i){
     var WR=aW(d);

@@ -108,9 +108,10 @@ function pack(){ return btoa(unescape(encodeURIComponent(JSON.stringify({d:desig
 /* أي تصميم جاي من رابط بيتفحص: بنود معروفة وأرقام بس */
 function clean(o){
   var d=o.d, out={shape:['I','L','U'].indexOf(d.shape)>=0?d.shape:'I', A:num(d.A,120,900), B:num(d.B,90,700), C:num(d.C,90,700), rail:!!d.rail, style:K.STYLES[d.style]?d.style:'full', depth:d.depth?num(d.depth,150,900):0, room:{open:[]}, base:{}, up:{}, draft:!!d.draft, smart:!!d.smart, src:d.src==='claude'?'claude':'', walls:window.MZKDraw&&Array.isArray(d.walls)?window.MZKDraw.place(d.walls.slice(0,30).filter(function(s){ return s&&s.len>0&&[0,90,180,-90].indexOf(s.dir)>=0; })):[], why:(Array.isArray(d.why)?d.why:[]).slice(0,8).map(function(x){return String(x).slice(0,300);})};
-  ((d.room&&d.room.open)||[]).slice(0,20).forEach(function(x){ if(['door','window','water','gas'].indexOf(x.t)>=0&&['A','B','C','D'].indexOf(x.wall)>=0) out.room.open.push({t:x.t,wall:x.wall,at:num(x.at,0,900),w:num(x.w,10,300)}); });
-  ['base','up'].forEach(function(k){ ['A','B','C'].forEach(function(r){ out[k][r]=(d[k][r]||[]).slice(0,30).filter(function(m){return Object.prototype.hasOwnProperty.call(K.BY,m.a);})
-    .map(function(m){ return {a:m.a, w:num(m.w,5,120), x:(m.x||[]).filter(function(c){return Object.prototype.hasOwnProperty.call(K.ADDONS,c)||Object.prototype.hasOwnProperty.call(K.TOP,c);})}; }); }); });
+  ((d.room&&d.room.open)||[]).slice(0,20).forEach(function(x){ if(['door','window','water','gas'].indexOf(x.t)>=0&&['A','B','C','D'].indexOf(x.wall)>=0) var y={t:x.t,wall:x.wall,at:num(x.at,0,900),w:num(x.w,10,600)}; if((x.t==='door'||x.t==='window')&&K.OPK[x.t].some(function(k){return k[0]===x.k;})) y.k=x.k; if((x.t==='door'||x.t==='window')&&Number(x.h)>0) y.h=num(x.h,20,350); if(x.t==='window'&&x.y!==undefined&&x.y!==null&&x.y!==''&&isFinite(Number(x.y))) y.y=num(x.y,0,300); out.room.open.push(y); });
+  if(d.D&&Number(d.D.len)>=30) out.D={at:num(d.D.at,0,900), len:num(d.D.len,30,900), v:num(d.D.v,150,900)};
+  ['base','up'].forEach(function(k){ ['A','B','C','D'].forEach(function(r){ if(r==='D'&&!out.D) return; out[k][r]=(d[k][r]||[]).slice(0,30).filter(function(m){return Object.prototype.hasOwnProperty.call(K.BY,m.a);})
+    .map(function(m){ return {a:m.a, w:num(m.w,3,200), x:(m.x||[]).filter(function(c){return Object.prototype.hasOwnProperty.call(K.ADDONS,c)||Object.prototype.hasOwnProperty.call(K.TOP,c);})}; }); }); });
   var l=o.l||{}, lk={}; LOOKS.forEach(function(k){ var v=Array.prototype.map.call($(k).options,function(x){return x.value;}); lk[k]=v.indexOf(l[k])>=0?l[k]:look[k]; }); return {d:out, l:lk};
 }
 function num(v,a,b){ v=Number(v); return isFinite(v)?Math.max(a,Math.min(b,v)):a; }
@@ -120,10 +121,10 @@ function load(){
   make('full');
 }
 function cfg(){ return {shape:$('shape').value, a:num($('a').value,120,900), b:num($('b').value,90,700), c:num($('c').value,90,700)}; }
-function make(st){ var rail=!!(design&&design.rail), room=(design&&design.room)||{open:[]}, dep=design&&design.depth, full=cfg(), fit=K.fitCfg(full,room);
-  design=K.generate(fit,st); design.A=full.a; design.B=fit.b; design.C=fit.c; design.room=room; design.depth=dep; design.rail=rail; design.style=st; K.applyRoom(design); sel=null; note=''; }
+function make(st){ var rail=!!(design&&design.rail), room=(design&&design.room)||{open:[]}, dep=design&&design.depth, full=cfg(), fit=K.fitCfg(full,room), Dw=full.shape==='I'&&design&&design.D;
+  design=K.generate(fit,st); design.A=full.a; design.B=fit.b; design.C=fit.c; design.room=room; design.depth=dep; design.rail=rail; design.style=st; if(Dw){ design.D=Dw; K.fillD(design,st); } K.applyRoom(design); sel=null; note=''; }
 function mod(id){ var p=id.split(':'); return design[p[1]][p[0]][+p[2]]; }
-var RN={A:'الحيط الأساسي',B:'الضلع التاني',C:'الضلع التالت'}, LV={base:'تحت',up:'فوق'};
+var RN={A:'الحيط الأساسي',B:'الضلع التاني',C:'الضلع التالت',D:'الحيط المقابل'}, LV={base:'تحت',up:'فوق'};
 function options(level,cur){
   var a=K.BY[cur.a], wheres=level==='up'?['upper']:a.where==='corner'?['corner']:['base','tall'];
   return K.ACC.filter(function(o){ return wheres.indexOf(o.where)>=0; });
@@ -214,6 +215,7 @@ function drawn(r,sides){
   var keep=(design.A===r.A?design.room.open:[]).filter(function(o){ return o.t==='water'||o.t==='gas'; });
   V.openAll(0); sel=null; note=''; opts=[];
   design={shape:r.shape, A:r.A, B:r.B, C:r.C, depth:r.depth, rail:false, style:'full', draft:true, smart:false, why:[], walls:sides, room:{open:r.open}, base:{A:[],B:[],C:[]}, up:{A:[],B:[],C:[]}};
+  if(r.D){ design.D=r.D; design.base.D=[]; design.up.D=[]; }
   if(keep.length) design.room.open=r.open.concat(keep);
   show3d(false); update(); window.scrollTo(0,0); $('side').scrollTop=0;
 }
@@ -225,7 +227,8 @@ function ask(body){
     .then(function(r){ clearTimeout(t); return r.json().catch(function(){return {};}).then(function(j){ if(!r.ok){ var e=new Error(j.error||'x'); e.status=r.status; throw e; } return j; }); }, function(e){ clearTimeout(t); throw e; });
 }
 function finish(d,why,msg){
-  d.rail=design.rail; d.depth=design.depth; d.walls=design.walls; d.why=why; busy=false; V.openAll(0); sel=null; design=d; note=msg;
+  d.rail=design.rail; d.depth=design.depth; d.walls=design.walls; d.why=why; busy=false;
+  if(design.D&&d.shape==='I'){ d.D=design.D; K.fillD(d,d.style||'full'); K.applyRoom(d); } V.openAll(0); sel=null; design=d; note=msg;
   show3d(true); update(true); window.scrollTo(0,0);
 }
 function smartDesign(){
