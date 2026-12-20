@@ -84,7 +84,7 @@ function ensure(){
   q('kdOk').onclick=function(){ var r=toKitchen(st.sides); if(r.error){ flash(r.error); return; } var f=done; close(); f(r, place(st.sides)); };
   var el=q('kdStage');
   /* كبسة = اختيار حيط أو نقطة بداية جديدة؛ سحب = رسم من مطرح ما بلّشت */
-  el.onpointerdown=function(e){ if(!view) return; var t=e.target.getAttribute('data-s'), w=world(e);
+  el.onpointerdown=function(e){ if(!view) return; var t=e.target.getAttribute('data-s'); if(t===null) t=e.target.getAttribute('data-t'); var w=world(e);
     drag={x:e.clientX, y:e.clientY, from:snapPoint(w), hit:t===null?-1:+t, to:null}; try{ el.setPointerCapture(e.pointerId); }catch(x){} };
   el.onpointermove=function(e){ if(!drag) return; var dx=e.clientX-drag.x, dy=e.clientY-drag.y; if(Math.hypot(dx,dy)<14){ drag.to=null; return; }
     var w=world(e), hor=Math.abs(dx)>=Math.abs(dy), dir=hor?(dx>0?0:180):(dy>0?-90:90), i=hor?0:1, stop=w[i];
@@ -147,7 +147,7 @@ function render(){
     h+='<line '+ln+' stroke="'+c+'" stroke-width="'+(sd.kind==='door'?4:sd.cab?11:6)+'"'+(sd.kind==='door'?' stroke-dasharray="3 7"':sd.ghost?' stroke-dasharray="8 6"':' stroke-linecap="round"')+'/>';
     if(sd.kind==='window') h+='<line '+ln+' stroke="#fff" stroke-width="3"/>';
     var mx=(X(sd.x)+X(e[0]))/2, my=(Y(sd.y)+Y(e[1]))/2, vert=sd.dir%180!==0, label=(sd.kind==='door'?'باب ':sd.kind==='window'?'شباك ':'')+sd.len;
-    h+='<text x="'+(mx+(vert?22:0))+'" y="'+(my+(vert?0:-14))+'" font-size="15" font-weight="700" text-anchor="middle" fill="'+c+'"'+(vert?' transform="rotate(-90 '+(mx+22)+' '+my+')"':'')+'>'+label+'</text>';
+    h+='<text x="'+(mx+(vert?22:0))+'" y="'+(my+(vert?0:-14))+'" font-size="15" font-weight="700" text-anchor="middle" fill="'+c+'"'+(vert?' transform="rotate(-90 '+(mx+22)+' '+my+')"':'')+(sd.ghost?'':' data-t="'+i+'" style="cursor:pointer"')+'>'+label+'</text>';
     if(!sd.ghost) hit+='<line '+ln+' stroke="transparent" stroke-width="28" data-s="'+i+'" role="button" aria-label="'+label+(sd.cab?' عليه كباين':'')+'"/>';
   });
   ends().forEach(function(p){ h+='<circle cx="'+X(p[0])+'" cy="'+Y(p[1])+'" r="4" fill="#999"/>'; });
