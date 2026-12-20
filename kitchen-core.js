@@ -427,7 +427,22 @@ function smartOptions(cfg,room,p){
     var g=sig(x.d); if(picked.every(function(q){ return q.g.filter(function(v,i){return v!==g[i];}).length>=(picked.length?1:0); }) && (!picked.length || x.s<picked[0].x.s+600)) picked.push({g:g, x:x});
     return picked.length>=3;
   });
-  return picked.map(function(q){ return {design:q.x.d, why:whyOf(q.x.d,o,q.x.miss), score:Math.round(q.x.s)}; });
+  return picked.map(function(q){ var bin=o.style!=='eco'&&addBin(q.x.d); return {design:q.x.d, why:whyOf(q.x.d,o,q.x.miss).concat(bin?['سلة قمامة سحب جنب المغسلة (بتقشّر وبتكبّ بنفس المطرح).']:[]), score:Math.round(q.x.s)}; });
+}
+/* 2026-12-21: سلة قمامة سحب لزق المغسلة إذا ما في وحدة: بتاخد مكان الكبينة الجنب (40/45/60)، أو بتنقسم كبينة 80/90 لسلة 40/45 وبول أوت */
+function addBin(d){
+  var all=[]; runs(d).forEach(function(r){ all=all.concat(d.base[r]); }); if(all.some(function(m){ return BY[m.a].anim==='waste'; })) return false;
+  var f=find(d,function(m){ return m.a==='sink'; }); if(!f) return false;
+  var l=d.base[f.r], i=l.indexOf(f.m), ok=function(m){ return m && ['drawers','door'].indexOf(m.a)>=0 || (m && ['magic','pull','wire','plates'].indexOf(BY[m.a].anim)>=0 && m.w>=40); };
+  var sides=[i-1,i+1].filter(function(j){ return ok(l[j]); });
+  /* إذا الجلاية لزق المغسلة، السلة بتيجي بعدها */
+  [-1,1].forEach(function(s2){ if(l[i+s2]&&l[i+s2].a==='dish'&&ok(l[i+2*s2])) sides.push(i+2*s2); });
+  for(var k=0;k<sides.length;k++){ var j=sides[k], m=l[j];
+    if(m.w===40||m.w===45){ l[j]=M('420-20H',m.w); return true; }
+    if(m.w===60){ l[j]=M('307013',60); return true; }
+    if(m.w===80||m.w===90){ var bw=m.w===90?45:40, bin=M('420-20H',bw), rest2=M('drawers',m.w-bw); l.splice.apply(l,[j,1].concat(j<i?[rest2,bin]:[bin,rest2])); return true; }
+  }
+  return false;
 }
 function runStart(d,r){ return r==='A'?0:r==='D'?d.D.at:SIDE_START; }
 function runLen(d,r){ return r==='D'?d.D.len:(r==='A'?d.A:r==='B'?d.B:d.C)-runStart(d,r); }

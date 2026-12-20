@@ -5228,6 +5228,8 @@ async def t_kitchen_smart(p, b, port):
     await pg.click('#opts [data-opt="1"]'); d2 = await pg.evaluate(st)
     check(d2['base'] != d['base'], 'الخيار التاني مختلف')
     check(await pg.evaluate("[0,1,2].every(i=>MZK.check(MZK.smartOptions({shape:'L',a:390,b:240,c:240},{open:[]},{})[i].design).every(x=>x.sev!=='bad'))"), 'الخيارات التلاتة بلا أخطاء منطقية')
+    bins = await pg.evaluate("[['I',520,[{t:'window',wall:'A',at:200,w:120}]],['L',390,[]],['U',300,[]]].map(c=>MZK.smartOptions({shape:c[0],a:c[1],b:240,c:240},{open:c[2]},{}).map(o=>{ const d=o.design, l=[]; MZK.runs(d).forEach(r=>d.base[r].forEach(m=>l.push(m.a))); const i=l.indexOf('sink'), n=l.filter(a=>MZK.BY[a].anim==='waste').length; return n+':'+(n===0||[l[i-1],l[i+1],l[i-2],l[i+2]].some(a=>a&&MZK.BY[a].anim==='waste')); }))")
+    check(all(x == '1:true' for x in bins[0]) and all(x in ('1:true', '0:true') for o in bins for x in o), 'سلة قمامة سحب جنب المغسلة إذا في مكان (مطبخ أبو محمد: بالتلات خيارات) ' + str(bins))
     await pg.click('#prefs [data-p="dish"]'); await pg.click('#prefs [data-p="tower"]'); await pg.click('#bDesign')
     ids = [m['a'] for r in (await pg.evaluate(st))['base'].values() for m in r]
     check('dish' not in ids and 'tower' in ids and 'hob' in ids, 'الأزرار بتغيّر التصميم (بلا جلاية، فرن بعمود) ' + str(ids))
