@@ -198,7 +198,38 @@ function corner(m,a,g,parts,w,h,d,y0){
       parts.push(function(t){ fr.position.z=ph(t,.3+dl,.65+dl)*(d-6)/100; bk.position.x=-sg*ph(t,.62,1)*(tw+3)/100; }); }
   });
 }
+/* 2026-12-20: الحيطان المرسومة (مع كسرات وأعمدة وأطوال بنص سنتي) بتنبني بمكانها الحقيقي بدل المستطيل.
+   حيط على طرف الغرفة بيطلع لبرّا (متل قبل) وحيط جوّا (كسرة/عمود) سماكته عالخط نفسه. */
+function roomOutline(d,ol){
+  var A=d.A, Wd=Math.max(ol.W,A), Hd=Math.max(ol.H,d.depth||0,150), T6=6, op=(d.room&&d.room.open)||[];
+  var fl=new T.Mesh(new T.PlaneGeometry(Wd/100+2.4,Hd/100+1.6),std(0xbfb6a8,0.85,0,1)); fl.rotation.x=-Math.PI/2; fl.position.set(Wd/200,-.001,Hd/200); fl.receiveShadow=true; rootG.add(fl);
+  var wm=std(0xece9e3,0.95,0,1), walls=ol.segs.filter(function(g){ return g.k==='wall'; });
+  function near(a,b){ return Math.abs(a[0]-b[0])<0.6&&Math.abs(a[1]-b[1])<0.6; }
+  function perpAt(g,pt){ var hor=g.v0===g.v1; return walls.some(function(o){ return o!==g && (o.v0===o.v1)!==hor && (near([o.u0,o.v0],pt)||near([o.u1,o.v1],pt)); }); }
+  walls.forEach(function(g){
+    var hor=g.v0===g.v1, out=g.side==='A'||g.side==='B'?-1:g.side==='C'||g.side==='D'?1:0, off=out<0?-T6-.3:out>0?.3:-T6/2, ext=out?T6+.3:T6/2;
+    var lo=hor?Math.min(g.u0,g.u1):Math.min(g.v0,g.v1), len=Math.abs(hor?g.u1-g.u0:g.v1-g.v0);
+    var p0=hor?(g.u0<g.u1?[g.u0,g.v0]:[g.u1,g.v1]):(g.v0<g.v1?[g.u0,g.v0]:[g.u1,g.v1]), p1=hor?(g.u0<g.u1?[g.u1,g.v1]:[g.u0,g.v0]):(g.v0<g.v1?[g.u1,g.v1]:[g.u0,g.v0]);
+    var e0=perpAt(g,p0)?ext:0, e1=perpAt(g,p1)?ext:0;
+    /* الحيطان يلي قدّام (مو ورا الكباين) مقصوصة لـ 100 سم متل المخططات، مشان ما تسكّر الشوفة عالمطبخ */
+    var ht=g.side==='A'||g.side==='B'||g.side==='C'?260:100;
+    if(hor) box(rootG,len+e0+e1,ht,T6,lo-e0,0,g.v0+off,wm); else box(rootG,T6,ht,len+e0+e1,g.u0+off,0,lo-e0,wm);
+  });
+  ol.segs.forEach(function(g){ if(g.k==='wall') return; var hor=g.v0===g.v1, w=Math.abs(hor?g.u1-g.u0:g.v1-g.v0), lo=hor?Math.min(g.u0,g.u1):Math.min(g.v0,g.v1);
+    var h=new T.Group(), y={door:0,window:100}[g.k], ht={door:215,window:120}[g.k], c={door:0x8a5a34,window:0xbfe0f5}[g.k];
+    box(h,w,ht,1,0,y,0,g.k==='window'?glow(c):std(c,.6,.1,1));
+    if(g.k==='window'){ var fm=std(0x45494f,.4,.6,1); [0,w/2-1.5,w-3].forEach(function(x){ box(h,3,ht,2,x,y,0,fm); }); box(h,w,3,2,0,y,0,fm); box(h,w,3,2,0,y+ht-3,0,fm); }
+    if(g.k==='door') box(h,3,3,4,w-10,100,1,STEEL());
+    if(hor) h.position.set(lo/100,0,g.v0/100+.004); else { h.rotation.y=Math.PI/2; h.position.set(g.u0/100+.004,0,(lo+w)/100); }
+    rootG.add(h); });
+  /* المي والغاز من المسقط متل قبل */
+  op.forEach(function(o){ if(o.t!=='water'&&o.t!=='gas'||o.wall==='D') return; var h=new T.Group(), c={water:0x2f7bd0,gas:0xd9822b}[o.t];
+    box(h,o.w,8,1,0,40,0,std(c,.6,.1,1));
+    if(o.wall==='A') h.position.set(o.at/100,0,.004); else if(o.wall==='B'){ h.rotation.y=Math.PI/2; h.position.set(.004,0,(o.at+o.w)/100); } else { h.rotation.y=-Math.PI/2; h.position.set(A/100-.004,0,o.at/100); }
+    rootG.add(h); });
+}
 function room(d){
+  var ol=window.MZKDraw&&window.MZKDraw.outline?window.MZKDraw.outline(d):null; if(ol) return roomOutline(d,ol);
   var fw=d.A/100, depth=Math.max(d.shape==='I'?260:d.B+60, d.shape==='U'?d.C+60:0)/100;
   var fl=new T.Mesh(new T.PlaneGeometry(fw+2.4,depth+1.6),std(0xbfb6a8,0.85,0,1)); fl.rotation.x=-Math.PI/2; fl.position.set(fw/2,-.001,depth/2); fl.receiveShadow=true; rootG.add(fl);
   var wm=std(0xece9e3,0.95,0,1); box(rootG,d.A+12,260,6,-6,0,-6.3,wm);
@@ -256,7 +287,13 @@ function frame(design, id){
     ctl.target.set(W/2,1.05,zc*.6); cam.position.set(W/2+(design.shape==='L'?dist2*.25:0),2.3,zc*.6+dist2); }
   ctl.update(); dirty=true;
 }
+/* 2026-12-20: إذا الجهاز ما بيشغّل ثري دي (WebGL) أو ما نزلت مكتبته، الصفحة بتضل شغالة: المسقط والرسم والحفظ بالعرض */
+var ok=false;
 function init(el,onPick){
+  try{ init3d(el,onPick); ok=true; }
+  catch(e){ console.warn('kitchen 3d off', e); ren=null; var m=document.createElement('div'); m.className='mz3dOff'; m.style.cssText='padding:24px;text-align:center;color:#555'; m.textContent='الثري دي ما اشتغل على هالجهاز. المسقط والرسم والحفظ بالعرض شغالين عادي.'; el.insertBefore(m,el.firstChild); }
+}
+function init3d(el,onPick){
   T=window.THREE;
   ren=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true}); ren.setPixelRatio(Math.min(2,window.devicePixelRatio||1)); ren.shadowMap.enabled=true; ren.outputEncoding=T.sRGBEncoding; el.appendChild(ren.domElement);
   scene=new T.Scene(); scene.background=new T.Color(0xdfe3e8);
@@ -275,8 +312,9 @@ function init(el,onPick){
     mods.forEach(function(o){ if(o.t!==o.target){ o.t=o.target>o.t?Math.min(o.target,o.t+dt/1.8):Math.max(o.target,o.t-dt/1.8); o.parts.forEach(function(f){f(o.t);}); dirty=true; } });
     if(dirty){ ren.render(scene,cam); dirty=false; } })(0);
 }
-window.MZK3D={init:init,rebuild:rebuild,select:select,toggle:toggle,openAll:openAll,frame:frame,
-  setOpen:function(id,t){ var o=find(id); o.t=o.target=t; o.parts.forEach(function(f){f(t);}); ren.render(scene,cam); },
+function on(f){ return function(){ if(!ok) return; return f.apply(null,arguments); }; }
+window.MZK3D={init:init,rebuild:on(rebuild),select:on(select),toggle:on(toggle),openAll:on(openAll),frame:on(frame),
+  setOpen:function(id,t){ if(!ok) return; var o=find(id); o.t=o.target=t; o.parts.forEach(function(f){f(t);}); ren.render(scene,cam); },
   isTinted:function(){ return tinted.length; },
   isOpen:function(id){ var o=find(id); return !!(o&&o.target); }, ids:function(){ return mods.map(function(o){return o.id;}); } };
 })();

@@ -9,8 +9,13 @@ function rectOf(d,w,at,l,th){ var D=depth(d); return w==='A'?[at,-th/2,l,th]:w==
 function R(r,fill,extra){ return '<rect x="'+r[0]+'" y="'+r[1]+'" width="'+r[2]+'" height="'+r[3]+'" fill="'+fill+'" '+(extra||'')+'/>'; }
 function T(x,y,s,size,rot,color){ return '<text x="'+x+'" y="'+y+'" font-size="'+(size||12)+'" fill="'+(color||'#333')+'" text-anchor="middle" dominant-baseline="middle"'+(rot?' transform="rotate('+rot+' '+x+' '+y+')"':'')+' style="pointer-events:none">'+s+'</text>'; }
 function svg(d, selected, selMod){
-  var W=d.A, D=depth(d), s='', fs=Math.max(11,W/32);
-  s+=R([0,0,W,D],'#fbfaf7','stroke="#444" stroke-width="6"');
+  var W=d.A, D=depth(d), s='', fs=Math.max(11,W/32), ol=window.MZKDraw&&window.MZKDraw.outline?window.MZKDraw.outline(d):null;
+  /* 2026-12-20: إذا الحيطان مرسومة (مع كسرات وأعمدة) بتنرسم متل ما هي بدل المستطيل */
+  s+=R([0,0,W,D],'#fbfaf7',ol?'':'stroke="#444" stroke-width="6"');
+  if(ol) ol.segs.forEach(function(g){ var col=g.k==='door'?COL.door:g.k==='window'?COL.window:'#444';
+    s+='<line x1="'+g.u0+'" y1="'+g.v0+'" x2="'+g.u1+'" y2="'+g.v1+'" stroke="'+col+'" stroke-width="'+(g.k==='wall'?6:4)+'" stroke-linecap="square"'+(g.k==='door'?' stroke-dasharray="6 4"':'')+' data-wall="1"/>';
+    var len=Math.round(Math.hypot(g.u1-g.u0,g.v1-g.v0)*10)/10, vert=g.u0===g.u1, mx=(g.u0+g.u1)/2, my=(g.v0+g.v1)/2;
+    s+=T(vert?mx-fs*1.1:mx, vert?my:my-fs*.9, len, fs*.75, vert?-90:0, '#555'); });
   K.runs(d).forEach(function(r){ var p=K.runStart(d,r); d.base[r].forEach(function(m,i){
     var w=K.footprint(m), id=r+':base:'+i, t=K.BY[m.a].where==='tall', dp=58;
     var rc=r==='A'?[p,0,w,dp]:r==='B'?[0,p,dp,w]:[W-dp,p,dp,w];
@@ -27,13 +32,13 @@ function svg(d, selected, selMod){
     var cx=rc[0]+rc[2]/2, cy=rc[1]+rc[3]/2, off=fs*1.1;
     s+=T(o.wall==='B'?cx+off:o.wall==='C'?cx-off:cx, o.wall==='A'?cy+off:o.wall==='D'?cy-off:cy, NS[o.t], fs*.8, 0, COL[o.t]);
   });
-  s+=T(W/2,-fs*1.4,Math.round(W)+' سم',fs)+T(-fs*1.6,D/2,Math.round(D)+' سم',fs,-90);
+  if(!ol) s+=T(W/2,-fs*1.4,Math.round(W)+' سم',fs)+T(-fs*1.6,D/2,Math.round(D)+' سم',fs,-90);
   /* مقابض السحب: عرض الغرفة وعمقها وأطوال أضلاع الكباين */
   /* بالإصبع ما في نقط سحب: بتعلق مع تمرير الشاشة، والمقاسات بتنكتب بالخانات */
   function H(x,y,n){ return touch()?'':'<circle cx="'+x+'" cy="'+y+'" r="'+Math.max(11,W/28)+'" fill="#0a84ff" fill-opacity=".85" data-h="'+n+'" style="cursor:grab"/>'; }
   s+=H(W,D,'room'); if(d.shape!=='I') s+=H(58,d.B,'B'); if(d.shape==='U') s+=H(W-58,d.C,'C');
-  var pad=Math.max(45,W/10);
-  return '<svg viewBox="'+(-pad)+' '+(-pad)+' '+(W+2*pad)+' '+(D+2*pad)+'" style="width:100%;max-height:70vh;touch-action:none;background:#fff" direction="rtl">'+s+'</svg>';
+  var pad=Math.max(45,W/10), VW=ol?Math.max(W,ol.W):W, VD=ol?Math.max(D,ol.H):D;
+  return '<svg viewBox="'+(-pad)+' '+(-pad)+' '+(VW+2*pad)+' '+(VD+2*pad)+'" style="width:100%;max-height:70vh;touch-action:none;background:#fff" direction="rtl">'+s+'</svg>';
 }
 function touch(){ return !!(window.matchMedia&&window.matchMedia('(pointer:coarse)').matches); }
 function mid(d,o){ return clamp(snap(len(d,o.wall)/2-o.w/2),0,Math.max(0,len(d,o.wall)-o.w)); }

@@ -3,11 +3,14 @@
 'use strict';
 /* الإحداثيات متل الشاشة (y لتحت). كل قطعة إلها بدايتها: {x,y,len,dir,kind:'wall'|'door'|'window',cab} */
 var V={0:[1,0],90:[0,-1],180:[-1,0],'-90':[0,1]};
-function end(s){ return [s.x+V[s.dir][0]*s.len, s.y+V[s.dir][1]*s.len]; }
+function end(s){ return [Math.round((s.x+V[s.dir][0]*s.len)*10)/10, Math.round((s.y+V[s.dir][1]*s.len)*10)/10]; }
 function place(sides){ var at=[0,0]; return sides.map(function(s){ var o={x:typeof s.x==='number'?s.x:at[0], y:typeof s.y==='number'?s.y:at[1], len:s.len, dir:s.dir, kind:s.kind==='door'||s.kind==='window'?s.kind:'wall', cab:!!s.cab&&s.kind!=='door'}; at=end(o); return o; }); }
 var EDGES=['top','right','bottom','left'], TOL=15;
-/* الرسمة → شكل المطبخ: A الحيط الأساسي، B يلي عشماله، C يلي عيمينه (وإنت واقف مقابيل A) + الأبواب والشبابيك */
-function toKitchen(sides){
+/* الرسمة → شكل المطبخ: A الحيط الأساسي، B يلي عشماله، C يلي عيمينه (وإنت واقف مقابيل A) + الأبواب والشبابيك
+   2026-12-20 (حمدي: مطبخ أبو محمد فيه كسرات وأعمدة و90.5): الحيطان يلي بلا كباين بتنرسم وين ما كانت (كسرة، عمود، درجة)
+   وبتطلع بالمسقط والثري دي بمكانها الحقيقي. بس الحيطان يلي عليها كباين لازم تكون على أطراف الغرفة. والأطوال بتقبل نص سنتي. */
+function r1(v){ return Math.round(v*10)/10; }
+function analyze(sides){
   var list=place(sides);
   if(!list.length) return {error:'ارسم حيط واحد عالأقل'};
   if(!list.some(function(s){return s.cab;})) return {error:'علّم حيط واحد عالأقل عليه كباين'};
@@ -15,8 +18,8 @@ function toKitchen(sides){
   var x0=Math.min.apply(null,xs), x1=Math.max.apply(null,xs), y0=Math.min.apply(null,ys), y1=Math.max.apply(null,ys);
   function edgeOf(s){ if(s.dir%180===0) return Math.abs(s.y-y0)<=TOL?'top':Math.abs(s.y-y1)<=TOL?'bottom':null; return Math.abs(s.x-x0)<=TOL?'left':Math.abs(s.x-x1)<=TOL?'right':null; }
   var cab={}, bad=false;
-  list.forEach(function(s){ s.edge=edgeOf(s); if(!s.edge) bad=true; else if(s.cab) cab[s.edge]=true; });
-  if(bad) return {error:'في حيط جوّا الغرفة: ارسم بس حيطان المطبخ الخارجية (بزوايا قايمة)'};
+  list.forEach(function(s){ s.edge=edgeOf(s); if(s.edge&&s.cab) cab[s.edge]=true; else if(!s.edge&&s.cab) bad=true; });
+  if(bad) return {error:'الحيط يلي عليه كباين لازم يكون على طرف الغرفة. الكسرات والأعمدة جوّا خليها بلا كباين'};
   var on=EDGES.filter(function(e){return cab[e];}), nxt=function(e,k){ return EDGES[(EDGES.indexOf(e)+k+4)%4]; }, a;
   if(on.length===4) return {error:'الكباين بتكون على 3 حيطان بالأكتر: كبوس عالحيط يلي بلا كباين وشيلها منه'};
   if(on.length===1) a=on[0];
@@ -25,22 +28,35 @@ function toKitchen(sides){
   /* u على طول A من شماله، v لبعيد عنه */
   function uv(x,y){ return a==='top'?[x-x0,y-y0]:a==='right'?[y-y0,x1-x]:a==='bottom'?[x1-x,y1-y]:[y1-y,x-x0]; }
   var W=a==='top'||a==='bottom'?x1-x0:y1-y0, H=a==='top'||a==='bottom'?y1-y0:x1-x0;
-  var B=nxt(a,-1), C=nxt(a,1), ln={B:0,C:0}, open=[];
+  var B=nxt(a,-1), C=nxt(a,1), ln={B:0,C:0}, open=[], segs=[], aHi=0;
   list.forEach(function(s){
-    var p=uv(s.x,s.y), e=end(s), q=uv(e[0],e[1]), letter=s.edge===a?'A':s.edge===B?'B':s.edge===C?'C':'D';
+    var p=uv(s.x,s.y), e=end(s), q=uv(e[0],e[1]);
+    segs.push({k:s.kind, u0:r1(p[0]), v0:r1(p[1]), u1:r1(q[0]), v1:r1(q[1]), side:!s.edge?'':s.edge===a?'A':s.edge===B?'B':s.edge===C?'C':'D'});
+    if(!s.edge) return;
+    var letter=s.edge===a?'A':s.edge===B?'B':s.edge===C?'C':'D';
     var along=letter==='A'||letter==='D'?0:1, lo=Math.min(p[along],q[along]), hi=Math.max(p[along],q[along]);
+    if(letter==='A') aHi=Math.max(aHi,hi);
     if(cab[s.edge] && (letter==='B'||letter==='C')) ln[letter]=Math.max(ln[letter],hi);
-    if(s.kind!=='wall') open.push({t:s.kind, wall:letter, at:Math.round(lo), w:Math.round(hi-lo)});
+    if(s.kind!=='wall') open.push({t:s.kind, wall:letter, at:r1(lo), w:r1(hi-lo)});
   });
-  var out={shape:on.length===1?'I':on.length===2?'L':'U', A:Math.round(W), B:on.length>1?Math.round(ln.B):0, C:on.length>2?Math.round(ln.C):0, open:open};
+  /* الحيط الأساسي بيوقف وين بيوقف آخر شي عليه (مثلاً عمود بالزاوية)، إلا بشكل U لأنو الضلع التالت عالطرف التاني */
+  var out={shape:on.length===1?'I':on.length===2?'L':'U', A:r1(on.length===3?W:Math.min(W,aHi||W)), B:on.length>1?r1(ln.B):0, C:on.length>2?r1(ln.C):0, open:open};
   if(out.A<120||out.A>900) return {error:'الحيط الأساسي لازم يكون بين 120 و 900 سم (طالع '+out.A+')'};
   if(out.shape!=='I' && (out.B<90||out.B>700)) return {error:'الحيط الجانبي لازم يكون بين 90 و 700 سم'};
   if(out.shape==='U' && (out.C<90||out.C>700)) return {error:'الحيط الجانبي لازم يكون بين 90 و 700 سم'};
   var dp=on.length===1?H:(H>Math.max(out.B,out.C)?H:0);
-  out.depth=dp>0?Math.max(150,Math.min(900,Math.round(dp))):0;
-  return out;
+  out.depth=dp>0?Math.max(150,Math.min(900,r1(dp))):0;
+  return {out:out, segs:segs, W:r1(W), H:r1(H)};
 }
-if(typeof document==='undefined'){ module.exports={toKitchen:toKitchen, place:place}; return; }
+function toKitchen(sides){ var r=analyze(sides); return r.error?{error:r.error}:r.out; }
+/* الحيطان المرسومة بإحداثيات المطبخ (u على طول A، v لبعيد عنه) - للمسقط والثري دي. بترجع null إذا الرسمة مو هي تبع هالتصميم */
+function outline(d){
+  if(!d||!Array.isArray(d.walls)||!d.walls.length) return null;
+  var r; try{ r=analyze(d.walls); }catch(e){ return null; }
+  if(r.error||r.out.shape!==d.shape||Math.abs(r.out.A-d.A)>0.05) return null;
+  return {segs:r.segs, W:r.W, H:r.H};
+}
+if(typeof document==='undefined'){ module.exports={toKitchen:toKitchen, place:place, outline:outline}; return; }
 
 var ov, st={sides:[],sel:-1,buf:'',undo:[],pen:[0,0],kind:'wall'}, view=null, done=null, drag=null;
 var ARROWS=[['⬆',90],['⬅',180],['⬇',-90],['➡',0]];
@@ -50,17 +66,17 @@ function ensure(){
   var css=document.createElement('style');
   css.textContent='#kdOv{position:fixed;inset:0;z-index:50;background:#f4f5f7;display:flex;flex-direction:column;height:100dvh}#kdOv .top{display:flex;gap:6px;align-items:center;padding:8px;background:#fff;border-bottom:1px solid #e3e5e9}'
    +'#kdStage{flex:1;min-height:150px;touch-action:none;background:#fff}#kdStage svg{width:100%;height:100%;display:block}#kdPad{padding:8px;background:#f4f5f7;max-height:58%;overflow:auto}'
-   +'#kdKeys{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;direction:ltr}#kdArrows{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;direction:ltr;margin-top:6px}#kdKeys button{padding:9px 4px;font-size:18px}#kdArrows button{padding:10px;font-size:22px;background:#16181c;color:#fff;border-color:#16181c}'
+   +'#kdKeys{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;direction:ltr}#kdArrows{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;direction:ltr;margin-top:6px}#kdKeys button{padding:9px 4px;font-size:18px}#kdArrows button{padding:10px;font-size:22px;background:#16181c;color:#fff;border-color:#16181c}'
    +'#kdInfo{font-size:13.5px;margin-bottom:6px;min-height:20px}@media(min-width:801px){#kdPad{max-width:520px;width:100%;margin:0 auto}}';
   document.head.appendChild(css);
   ov=document.createElement('div'); ov.id='kdOv';
   ov.innerHTML='<div class="top"><b style="flex:1">✏️ ارسم المطبخ (سم)</b><button id="kdUndo">↶ تراجع</button><button id="kdClear">امسح</button><button id="kdX">✕</button></div>'
    +'<div id="kdStage"></div><div id="kdPad"><div id="kdInfo"></div><div class="row chips" id="kdKind" style="margin-bottom:6px"></div><div class="row" id="kdSide" style="margin-bottom:6px"></div>'
-   +'<div id="kdKeys">'+['1','2','3','4','5','⌫','6','7','8','9','0','00'].map(function(k){return '<button data-k="'+k+'">'+k+'</button>';}).join('')+'</div>'
+   +'<div id="kdKeys">'+['1','2','3','4','5','6','⌫','7','8','9','0','00','.'].map(function(k){return '<button data-k="'+k+'">'+k+'</button>';}).join('')+'</div>'
    +'<div id="kdArrows">'+ARROWS.map(function(a){return '<button data-d="'+a[1]+'">'+a[0]+'</button>';}).join('')+'</div>'
    +'<button class="p" id="kdOk" style="width:100%;margin-top:8px;padding:11px;font-weight:700">التالي ←</button></div>';
   document.body.appendChild(ov);
-  Array.prototype.forEach.call(ov.querySelectorAll('[data-k]'),function(b){ b.onclick=function(){ var k=b.getAttribute('data-k'); if(k==='⌫') st.buf=st.buf.slice(0,-1); else if((st.buf+k).length<=4) st.buf=(st.buf+k).replace(/^0+/,''); render(); }; });
+  Array.prototype.forEach.call(ov.querySelectorAll('[data-k]'),function(b){ b.onclick=function(){ var k=b.getAttribute('data-k'); if(k==='⌫') st.buf=st.buf.slice(0,-1); else st.buf=key(st.buf,k); render(); }; });
   Array.prototype.forEach.call(ov.querySelectorAll('[data-d]'),function(b){ b.onclick=function(){ arrow(+b.getAttribute('data-d')); }; });
   q('kdUndo').onclick=function(){ if(st.undo.length){ var u=JSON.parse(st.undo.pop()); st.sides=u.sides; st.pen=u.pen; st.sel=-1; view=null; render(); } };
   q('kdClear').onclick=function(){ if(!st.sides.length) return; push(); st.sides=[]; st.pen=[0,0]; st.sel=-1; view=null; render(); };
@@ -81,6 +97,11 @@ function ensure(){
     render(); };
 }
 function q(id){ return document.getElementById(id); }
+/* لوحة الأرقام: نص سنتي برقم واحد بعد الفاصلة (90.5) */
+function key(b,k){ var dot=b.indexOf('.');
+  if(k==='.') return dot<0&&b.length&&b.length<=3?b+'.':b;
+  if(dot>=0) return b.length-dot-1<1?b+k.charAt(0):b;
+  return (b+k).length<=4?(b+k).replace(/^0+/,''):b; }
 function push(){ st.undo.push(JSON.stringify({sides:st.sides,pen:st.pen})); }
 function world(e){ var r=q('kdStage').getBoundingClientRect(); return [(e.clientX-r.left-view.ox)/view.s, (e.clientY-r.top-view.oy)/view.s]; }
 function ends(){ var out=[]; st.sides.forEach(function(s){ out.push([s.x,s.y], end(s)); }); return out; }
@@ -95,7 +116,8 @@ function snapPoint(w){
 }
 function add(len,dir){
   len=Math.min(900,len); push();
-  var s={x:st.pen[0], y:st.pen[1], len:len, dir:dir, kind:st.kind, cab:st.kind!=='door' && st.sides.filter(function(z){return z.cab;}).length<3};
+  /* القطع القصيرة (أقل من 60) غالباً كسرة أو عمود: بلا كباين من الأول */
+  var s={x:st.pen[0], y:st.pen[1], len:len, dir:dir, kind:st.kind, cab:st.kind!=='door' && len>=60 && st.sides.filter(function(z){return z.cab;}).length<3};
   st.sides.push(s); st.pen=end(s); st.kind='wall'; st.sel=-1; view=null; render();
 }
 /* تغيير طول قطعة بيسحب معها كل شي موصول بآخرها */
@@ -126,7 +148,7 @@ function render(){
     if(sd.kind==='window') h+='<line '+ln+' stroke="#fff" stroke-width="3"/>';
     var mx=(X(sd.x)+X(e[0]))/2, my=(Y(sd.y)+Y(e[1]))/2, vert=sd.dir%180!==0, label=(sd.kind==='door'?'باب ':sd.kind==='window'?'شباك ':'')+sd.len;
     h+='<text x="'+(mx+(vert?22:0))+'" y="'+(my+(vert?0:-14))+'" font-size="15" font-weight="700" text-anchor="middle" fill="'+c+'"'+(vert?' transform="rotate(-90 '+(mx+22)+' '+my+')"':'')+'>'+label+'</text>';
-    if(!sd.ghost) hit+='<line '+ln+' stroke="transparent" stroke-width="28" data-s="'+i+'"/>';
+    if(!sd.ghost) hit+='<line '+ln+' stroke="transparent" stroke-width="28" data-s="'+i+'" role="button" aria-label="'+label+(sd.cab?' عليه كباين':'')+'"/>';
   });
   ends().forEach(function(p){ h+='<circle cx="'+X(p[0])+'" cy="'+Y(p[1])+'" r="4" fill="#999"/>'; });
   h+=hit+'<circle cx="'+X(st.pen[0])+'" cy="'+Y(st.pen[1])+'" r="9" fill="none" stroke="#16181c" stroke-width="2.5"/><circle cx="'+X(st.pen[0])+'" cy="'+Y(st.pen[1])+'" r="3.5" fill="#16181c"/>';
@@ -145,5 +167,5 @@ function render(){
     q('kdDel').onclick=function(){ push(); st.pen=[sel.x,sel.y]; st.sides.splice(st.sel,1); st.sel=-1; view=null; render(); }; }
 }
 function close(){ if(ov) ov.style.display='none'; }
-root.MZKDraw={ toKitchen:toKitchen, place:place, open:function(sides,cb){ ensure(); done=cb; var list=place(sides||[]); st={sides:list,sel:-1,buf:'',undo:[],pen:list.length?end(list[list.length-1]):[0,0],kind:'wall'}; view=null; ov.style.display='flex'; render(); } };
+root.MZKDraw={ toKitchen:toKitchen, place:place, outline:outline, open:function(sides,cb){ ensure(); done=cb; var list=place(sides||[]); st={sides:list,sel:-1,buf:'',undo:[],pen:list.length?end(list[list.length-1]):[0,0],kind:'wall'}; view=null; ov.style.display='flex'; render(); } };
 })(typeof window!=='undefined'?window:this);
