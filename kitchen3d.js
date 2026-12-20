@@ -198,6 +198,22 @@ function corner(m,a,g,parts,w,h,d,y0){
       parts.push(function(t){ fr.position.z=ph(t,.3+dl,.65+dl)*(d-6)/100; bk.position.x=-sg*ph(t,.62,1)*(tw+3)/100; }); }
   });
 }
+/* 2026-12-20 (حمدي): الشباك والباب بطولهم ونوعهم (سحاب، مفصلي، قلاب، ثابت / مفصلي، سحاب، فتحة بلا باب) */
+function opening(o,w){
+  var h=new T.Group(), y=K.opY(o), ht=K.opH(o), k=K.opK(o);
+  if(o.t==='water'||o.t==='gas'){ box(h,w,8,1,0,40,0,std(o.t==='water'?0x2f7bd0:0xd9822b,.6,.1,1)); return h; }
+  if(o.t==='window'){ var fm=std(0x45494f,.4,.6,1), hd=STEEL();
+    box(h,w,ht,1,0,y,0,glow(0xbfe0f5)); box(h,w,3,2,0,y,0,fm); box(h,w,3,2,0,y+ht-3,0,fm);
+    var xs=k==='fixed'||k==='tilt'?[0,w-3]:[0,w/2-1.5,w-3]; xs.forEach(function(x){ box(h,3,ht,2,x,y,0,fm); });
+    if(k==='tilt'){ box(h,w,3,2,0,y+ht/2,0,fm); box(h,8,2,3,w/2-4,y+ht-10,1,hd); }
+    if(k==='hinge'){ box(h,2,10,3,w/2-6,y+ht/2-5,1,hd); box(h,2,10,3,w/2+4,y+ht/2-5,1,hd); }
+    if(k==='slide'){ box(h,w/2,ht-6,1.5,w/2-1.5,y+3,1.2,glow(0xa9d3ee)); box(h,2,12,3,w/2+3,y+ht/2-6,2,hd); }
+    return h; }
+  var wood=std(0x8a5a34,.6,.1,1);
+  if(k==='open'){ box(h,4,ht,8,0,0,0,wood); box(h,4,ht,8,w-4,0,0,wood); box(h,w,4,8,0,ht-4,0,wood); return h; }
+  if(k==='slide'){ box(h,w/2+2,ht,1,0,0,0,wood); box(h,w/2+2,ht,1,w/2-2,0,1.5,wood); box(h,2,20,3,w/2-8,100,2,STEEL()); box(h,2,20,3,w/2+6,100,3,STEEL()); return h; }
+  box(h,w,ht,1,0,0,0,wood); box(h,3,3,4,w-10,100,1,STEEL()); return h;
+}
 /* 2026-12-20: الحيطان المرسومة (مع كسرات وأعمدة وأطوال بنص سنتي) بتنبني بمكانها الحقيقي بدل المستطيل.
    حيط على طرف الغرفة بيطلع لبرّا (متل قبل) وحيط جوّا (كسرة/عمود) سماكته عالخط نفسه. */
 function roomOutline(d,ol){
@@ -222,10 +238,9 @@ function roomOutline(d,ol){
     if(g.k==='door') box(h,3,3,4,w-10,100,1,STEEL());
     if(hor) h.position.set(lo/100,0,g.v0/100+.004); else { h.rotation.y=Math.PI/2; h.position.set(g.u0/100+.004,0,(lo+w)/100); }
     rootG.add(h); });
-  /* المي والغاز من المسقط متل قبل */
-  op.forEach(function(o){ if(o.t!=='water'&&o.t!=='gas'||o.wall==='D') return; var h=new T.Group(), c={water:0x2f7bd0,gas:0xd9822b}[o.t];
-    box(h,o.w,8,1,0,40,0,std(c,.6,.1,1));
-    if(o.wall==='A') h.position.set(o.at/100,0,.004); else if(o.wall==='B'){ h.rotation.y=Math.PI/2; h.position.set(.004,0,(o.at+o.w)/100); } else { h.rotation.y=-Math.PI/2; h.position.set(A/100-.004,0,o.at/100); }
+  /* الباب والشباك والمي والغاز يلي انحطوا عالمسقط (الحيط اليمين عطرف الغرفة الحقيقي) */
+  op.forEach(function(o){ if(o.wall==='D') return; var h=opening(o,o.w);
+    if(o.wall==='A') h.position.set(o.at/100,0,.004); else if(o.wall==='B'){ h.rotation.y=Math.PI/2; h.position.set(.004,0,(o.at+o.w)/100); } else { h.rotation.y=-Math.PI/2; h.position.set(Wd/100-.004,0,o.at/100); }
     rootG.add(h); });
 }
 function room(d){
@@ -236,11 +251,7 @@ function room(d){
   var op=(d.room&&d.room.open)||[], dep=Math.max(d.depth||0,depth*100);
   if(d.shape!=='I' || op.some(function(o){return o.wall==='B';})) box(rootG,6,260,Math.max(d.B,dep,120),-6.3,0,-.3,wm);
   if(d.shape==='U' || op.some(function(o){return o.wall==='C';})) box(rootG,6,260,Math.max(d.C||0,dep,120),d.A+.3,0,-.3,wm);
-  op.forEach(function(o){ if(o.wall==='D') return; var h=new T.Group(), y={door:0,window:100,water:40,gas:40}[o.t], ht={door:215,window:120,water:8,gas:8}[o.t];
-    var c={door:0x8a5a34,window:0xbfe0f5,water:0x2f7bd0,gas:0xd9822b}[o.t];
-    box(h,o.w,ht,1,0,y,0,o.t==='window'?glow(c):std(c,.6,.1,1));
-    if(o.t==='window'){ var fm=std(0x45494f,.4,.6,1); [0,o.w/2-1.5,o.w-3].forEach(function(x){ box(h,3,ht,2,x,y,0,fm); }); box(h,o.w,3,2,0,y,0,fm); box(h,o.w,3,2,0,y+ht-3,0,fm); }
-    if(o.t==='door') box(h,3,3,4,o.w-10,100,1,STEEL());
+  op.forEach(function(o){ if(o.wall==='D') return; var h=opening(o,o.w);
     if(o.wall==='A') h.position.set(o.at/100,0,.004); else if(o.wall==='B'){ h.rotation.y=Math.PI/2; h.position.set(.004,0,(o.at+o.w)/100); } else { h.rotation.y=-Math.PI/2; h.position.set(d.A/100-.004,0,o.at/100); }
     rootG.add(h); });
 }

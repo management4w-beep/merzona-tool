@@ -11,6 +11,7 @@
 header{display:flex;align-items:center;gap:10px;padding:8px 14px;background:#fff;border-bottom:1px solid #e3e5e9} header img{height:30px} header h1{font-size:17px;margin:0}
 main{display:grid;grid-template-columns:1fr 390px;height:calc(100vh - 49px)}
 #view{position:relative;min-width:0;min-height:0} #view canvas{display:block;touch-action:none}
+#vbar [hidden]{display:none!important} #bOne{background:#ff7a00;color:#fff;border-color:#ff7a00;font-weight:700}
 #vbar{position:absolute;bottom:8px;right:8px;left:8px;display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
 #side{overflow:auto;padding:10px;background:#f4f5f7}
 .card{background:#fff;border:1px solid #e3e5e9;border-radius:12px;padding:10px;margin-bottom:10px} .card h2{font-size:15px;margin:0 0 8px}
@@ -34,7 +35,7 @@ textarea{font:inherit;font-size:14px;width:100%;border:1px solid #cfd3d9;border-
 <body>
 <header><img src="img/logo-mark.png" alt=""><h1>ميرزونا، تصميم مطبخك</h1><span style="flex:1"></span><button id="b3d">🙈 خبّي المجسم</button><button id="bSave" class="on" hidden>✅ احفظ بالعرض</button><button id="bBack" hidden>✕ رجوع</button></header>
 <main>
-<div id="view"><div id="vbar"><button id="bOpen">افتح الكل</button><button id="bClose">سكّر الكل</button><button id="bAll">كل المطبخ</button></div></div>
+<div id="view"><div id="vbar"><button id="bOpen">افتح الكل</button><button id="bClose">سكّر الكل</button><button id="bAll">كل المطبخ</button><button id="bOne" hidden></button></div></div>
 <div id="side">
   <div class="card" id="sel" hidden></div>
   <div class="card">
@@ -136,20 +137,21 @@ function update(refit){
   renderSel(); window.MZKPlan.draw(); renderChk(); renderRuns(); renderList(); renderWhy(); if(!CLIENT&&!EMBED) set(KEY,pack());
 }
 function renderSel(){
-  var box=$('sel'); if(!sel){ box.hidden=true; return; }
-  var p=sel.split(':'), m=mod(sel); if(!m){ sel=null; box.hidden=true; return; }
+  var box=$('sel'), one=$('bOne'); one.hidden=!sel; if(sel) one.textContent=V.isOpen(sel)?'سكّر المختار':'افتح المختار';
+  if(!sel){ box.hidden=true; return; }
+  var p=sel.split(':'), m=mod(sel); if(!m){ sel=null; box.hidden=true; one.hidden=true; return; }
   var a=K.BY[m.a], level=p[1];
   var usedIds={}; K.runs(design).forEach(function(r){ design[level][r].forEach(function(x){ usedIds[x.a]=1; }); });
   var opts=options(level,m).map(function(o){ var on=o.id===m.a, fits=o.ws.indexOf(m.w)>=0; return '<button data-acc="'+o.id+'" class="'+(on?'on':usedIds[o.id]?'used':'')+'">'+(on?'● ':usedIds[o.id]?'✓ ':'')+esc(label(o))+(fits?'':' (عرض '+o.ws[0]+')')+'</button>'; }).join('');
   var ws=a.ws.map(function(w){ return '<option'+(w===m.w?' selected':'')+'>'+w+'</option>'; }).join(''); if(a.ws.indexOf(m.w)<0) ws+='<option selected>'+m.w+'</option>';
   var info = m.a==='gap'||m.a==='fridge' ? '' : 'عرض الكبينة '+m.w+' سم، <b>الداخلي '+K.inner(m.w)+' سم</b> (خشب 18 مم)';
   var warn=[]; if(!a.sure) warn.push('مقاس التركيب لازم يتأكد من المورد قبل القص'); if(a.note) warn.push(a.note);
-  if(a.ws.indexOf(m.w)<0 && m.a!=='gap') warn.push('هالقطعة ما بتركب على هالعرض');
+  if(a.ws.indexOf(m.w)<0 && m.a!=='gap' && !K.freeW(m.a)) warn.push('هالقطعة ما بتركب على هالعرض');
   if(look.door!=='wood' && ['swing','lemans','topen','trot','waste'].indexOf(a.anim)>=0) warn.push('مع درفة الألمنيوم نتأكد من تثبيت القطعة والمفصلة');
   var addons=K.addonsFor(m).map(function(c){ return '<button data-x="'+c+'" class="'+(m.x.indexOf(c)>=0?'on':'')+'">'+esc(K.ADDONS[c][1])+'</button>'; }).join('');
   var tops=K.topFor(m).map(function(c){ return '<button data-x="'+c+'" class="'+(m.x.indexOf(c)>=0?'on':'')+'">'+esc(K.TOP[c])+'</button>'; }).join('');
   box.hidden=false;
-  box.innerHTML='<h2>'+RN[p[0]]+'، '+LV[level]+': '+esc(a.name)+'</h2><div class="muted" style="margin-bottom:4px">شو بدك هون: <b style="color:#ff7a00">● البرتقالي هو المختار</b> · <span style="color:#1b7f3a">✓ الأخضر مستعمل بمطرح تاني</span></div><div id="picks">'+opts+'</div><div class="g"><label>العرض<select id="sW">'+ws+'</select></label></div>'
+  box.innerHTML='<h2>'+RN[p[0]]+'، '+LV[level]+': '+esc(a.name)+'</h2><div class="muted" style="margin-bottom:4px">شو بدك هون: <b style="color:#ff7a00">● البرتقالي هو المختار</b> · <span style="color:#1b7f3a">✓ الأخضر مستعمل بمطرح تاني</span></div><div id="picks">'+opts+'</div><div class="g"><label>العرض<select id="sW">'+ws+'</select></label><label>أو مقاس خاص (سم)<input type="number" id="sWc" inputmode="decimal" step="0.5" min="3" max="200" placeholder="مثلاً 92" value="'+(a.ws.indexOf(m.w)<0?m.w:'')+'"></label></div>'
     +'<div class="row"><button class="p" id="sOpen">'+(V.isOpen(sel)?'سكّر':'افتح')+'</button><button id="sFocus">قرّب</button><button id="sPrev">قدّم</button><button id="sNext">أخّر</button><button id="sDel">شيل</button><button id="sX">✕</button></div>'
     +(addons?'<div class="muted" style="margin-top:8px">تقطيعات جوا الدرج:</div><div class="row chips">'+addons+'</div>':'')
     +(tops?'<div class="muted" style="margin-top:8px">أجهزة وأغراض هون:</div><div class="row chips">'+tops+'</div>':'')
@@ -157,6 +159,7 @@ function renderSel(){
   Array.prototype.forEach.call(box.querySelectorAll('[data-acc]'),function(btn){ btn.onclick=function(){ var o=K.BY[btn.getAttribute('data-acc')]; m.a=o.id; if(o.ws.indexOf(m.w)<0) m.w=o.ws[0]; m.x=[]; V.toggle(sel,0); update(); }; });
   var cur=box.querySelector('#picks .on'); if(cur) $('picks').scrollTop=Math.max(0,cur.offsetTop-$('picks').offsetTop-40);
   $('sW').onchange=function(){ m.w=+this.value; m.x=[]; update(); };
+  $('sWc').onchange=function(){ var v=Math.round(Number(this.value)*10)/10; if(!(v>=3&&v<=200)){ this.value=''; return; } m.w=v; m.x=[]; update(); };
   $('sOpen').onclick=function(){ V.toggle(sel); renderSel(); };
   $('sFocus').onclick=function(){ V.frame(design,sel); };
   $('sDel').onclick=function(){ design[level][p[0]].splice(+p[2],1); sel=null; V.openAll(0); update(); };
@@ -195,9 +198,11 @@ function renderWhy(){
 function renderPrefs(){
   function B(k,v,label){ var on=v===undefined?PREF[k]:PREF[k]===v; return '<button data-p="'+k+'"'+(v===undefined?'':' data-v="'+v+'"')+(on?' class="on"':'')+'>'+label+'</button>'; }
   $('prefs').innerHTML='<div class="row chips">'+B('dish',undefined,'جلاية')+B('washer',undefined,'غسالة')+B('tower',undefined,'فرن بعمود')+B('pantry',undefined,'خزانة مونة')+B('micro',undefined,'ميكرويف')+'</div>'
-   +'<div class="row chips" style="margin-top:6px"><span class="muted">البراد:</span>'+B('fridge','std','عادي')+B('fridge','two','بابين')+B('fridge','bi','مخفي')+B('fridge','none','برا المطبخ')+'</div>'
+   +'<div class="row chips" style="margin-top:6px"><span class="muted">البراد:</span>'+B('fridge','std','عادي')+B('fridge','two','بابين')+B('fridge','bi','مخفي')+B('fridge','none','برا المطبخ')+(PREF.fridge==='none'?'':'<label style="display:inline-flex;align-items:center;gap:4px" class="muted">مقاسه<input type="number" id="pFW" inputmode="decimal" step="0.5" min="40" max="150" placeholder="'+({two:90,bi:60}[PREF.fridge]||70)+'" value="'+(PREF.fridgeW||'')+'" style="width:70px"> سم</label>')+'</div>'
    +'<div class="row chips" style="margin-top:6px"><span class="muted">المستوى:</span>'+B('style','full','كل الإكسسوارات')+B('style','drawers','أدراج')+B('style','eco','اقتصادي')+'</div>';
   Array.prototype.forEach.call($('prefs').querySelectorAll('[data-p]'),function(b){ b.onclick=function(){ var k=b.getAttribute('data-p'), v=b.getAttribute('data-v'); PREF[k]=v===null?!PREF[k]:v; renderPrefs(); }; });
+  /* 2026-12-20 (حمدي): مقاس براد خاص متل 92 */
+  var fwI=$('pFW'); if(fwI) fwI.onchange=function(){ var v=K.fridgeW(this.value); PREF.fridgeW=v||''; if(this.value&&!v) note='مقاس البراد لازم يكون بين 40 و150 سم'; this.value=PREF.fridgeW; renderWhy(); };
 }
 /* المصمم المجاني: 3 خيارات من جوا الصفحة */
 function smartList(){ return K.smartOptions({shape:design.shape, a:design.A, b:design.B||240, c:design.C||240}, design.room, PREF); }
@@ -229,7 +234,7 @@ function smartDesign(){
   function local(msg){ opts=smartList(); optI=0; var o=JSON.parse(JSON.stringify(opts[0])); o.design.room=design.room; apply(o,msg); }
   if(CLIENT||!token()){ local('تصميم Claude بيشتغل من جهازك المسجّل بالسيستم. حطّيتلك تصميم المصمم المجاني.'); return; }
   busy=true; note=''; renderWhy();
-  var wants=[PREF.dish?'جلاية':'بلا جلاية', PREF.washer?'غسالة':'', PREF.tower?'فرن بعمود':'', PREF.pantry?'خزانة مونة':'', PREF.fridge==='none'?'البراد برا المطبخ':PREF.fridge==='two'?'براد بابين':PREF.fridge==='bi'?'براد مخفي':'', 'المستوى: '+K_STYLE[PREF.style]].filter(Boolean).join('، ');
+  var wants=[PREF.dish?'جلاية':'بلا جلاية', PREF.washer?'غسالة':'', PREF.tower?'فرن بعمود':'', PREF.pantry?'خزانة مونة':'', PREF.fridge==='none'?'البراد برا المطبخ':PREF.fridge==='two'?'براد بابين':PREF.fridge==='bi'?'براد مخفي':'', PREF.fridge!=='none'&&PREF.fridgeW?'عرض البراد '+PREF.fridgeW+' سم':'', 'المستوى: '+K_STYLE[PREF.style]].filter(Boolean).join('، ');
   var body={shape:fit.shape, A:fit.a, B:fit.b, C:fit.c, depth:window.MZKPlan.depth(design), open:room.open, wish:(($('wish').value||'')+' | '+wants).slice(0,400), catalog:K.smartCatalog()};
   var started=design;
   function done(r,res){ var d=res.design; d.A=full.a; d.B=fit.b; d.C=fit.c; d.src='claude'; finish(d,r.why||[],''); }
@@ -273,7 +278,9 @@ function renderCost(){
 function clientUrl(){ var w=design.why, wl=design.walls; design.why=[]; design.walls=[]; var p=pack(); design.why=w; design.walls=wl; return location.origin+location.pathname+'?c=1&b='+BRANCH+'#d='+encodeURIComponent(p); }
 function copy(u){ var done=function(){ alert('انتسخ رابط الزبون'); }; if(navigator.clipboard) navigator.clipboard.writeText(u).then(done,function(){ prompt('الرابط:',u); }); else prompt('الرابط:',u); }
 function pick(id,focus){ sel=id; V.select(sel); renderSel(); window.MZKPlan.draw(); renderRuns(); renderList(); if(focus) V.frame(design,id); }
-V.init($('view'), function(id){ if(sel===id){ V.toggle(id); renderSel(); } else pick(id,false); });
+/* 2026-12-20 (حمدي): كبسة على قطعة بالمجسم بتختارها وبتفتحها لحالها، والكبسة التانية بتسكّرها */
+V.init($('view'), function(id){ if(sel!==id) pick(id,false); V.toggle(id); renderSel(); });
+$('bOne').onclick=function(){ if(sel){ V.toggle(sel); renderSel(); } };
 MZKPlan.init($('plan'),{ design:function(){ return design; }, selected:function(){ return sel; }, pick:function(id){ pick(id,true); },
   /* true = تغيّرت الفتحات، 'size' = تغيّرت المقاسات (منعيد التوزيع)، false = رسم بس */
   commit:function(what){
