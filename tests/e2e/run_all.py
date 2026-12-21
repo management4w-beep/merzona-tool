@@ -4669,6 +4669,34 @@ async def t_proc_products(p, b, port):
     await ctx.close()
 
 
+async def t_proc_bars(p, b, port):
+    """✂️ 2026-12-21 قضبان المشروع كامل: قضيب 6 م، هدر 10% (بيتعدل لكل مشروع)، مع الخصميات وبدونها، قفل + مقابل + عجلتين لكل درفة، فيكس = كادر + بار كلوزر"""
+    print('• ✂️ المشتريات: عدد القضبان للمشروع كامل')
+    ctx = await new_ctx(p, b)
+    await ctx.route(SRV + '/procurement-rules**', lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps({'rev': 3, 'rules': {'barLength': 6.4, 'wasteLinearPct': 0}}) if r.request.method == 'GET' else json.dumps({'ok': True, 'rev': 4})))
+    pg = await ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200])); pg.on('dialog', lambda d: asyncio.ensure_future(d.accept()))
+    await pg.goto(f'http://127.0.0.1:{port}/procurement.html'); await pg.wait_for_timeout(3000)
+    r = await pg.evaluate("() => { const T = window.__mzProcTest; return [T.rules().barLength, T.rules().wasteLinearPct, document.getElementById('barLength').value, document.getElementById('wastePct').value]; }")
+    check(r == [6, 10, '6', '10'], 'قواعد السيرفر القديمة (6.4 م بلا هدر) ← قضيب 6 م وهدر 10% ' + str(r))
+    await pg.evaluate("""() => { const L = (w, h, f, v) => ({ type: 'leaf', w, h, [f]: v });
+      const S = (id, W, H, q) => ({ id, type: 'sliding', name: id, qty: q, fixParts: [], refCode: '', tree: { type: 'split', dir: 'v', a: L(W/2, H, 'sliding', true), b: L(W/2, H, 'sliding', true) } });
+      const F = (id, W, H, q) => ({ id, type: 'curtainwall', name: id, qty: q, refCode: '', tree: L(W, H, 'openable', false) });
+      window.__mzProcTest.setItems([S('S1', 2, 2, 1), S('S2', 1.5, 1.2, 3), S('S3', 3, 2.4, 1), F('F1', 2, 2, 1), F('F2', 1, 0.6, 4)]); }""")
+    await pg.click("button[data-tab='boq']"); await pg.wait_for_timeout(500)
+    rows = await pg.evaluate("Array.from(document.querySelectorAll('#boqSummary tbody tr')).map(tr => Array.from(tr.children).map(td => td.textContent))")
+    lin = [[x[2], x[3], x[4], x[5]] for x in rows if x[1] == 'متر طولي']
+    check(lin == [['38.5', '7', '38.29', '7'], ['38.5', '7', '38.29', '7'], ['17.6', '3', '17.49', '3'], ['22.88', '4', '22.66', '4'], ['22.88', '4', '22.66', '4']], 'جدول ملخص المشروع: الإطار 7 قضبان، الشتر 7، المسكّر 3، كادر الفيكس 4، بار كلوزر 4 ' + str(lin))
+    pcs = {x[0][:8]: x[2] for x in rows if x[1] == 'قطعة'}
+    check(pcs.get('قفل سحّا') == '10' and pcs.get('مقابل ال') == '10' and pcs.get('عجلات (ر') == '20', 'أقفال 10، مقابل 10، عجلات 20 (5 شبابيك سحاب × درفتين) ' + str(pcs))
+    tot = await pg.evaluate("document.getElementById('boqBarsTotal').textContent")
+    check('25 قضيب' in tot, 'مجموع القضبان ' + tot)
+    await pg.fill('#wastePct', '0'); await pg.dispatch_event('#wastePct', 'change'); await pg.wait_for_timeout(300)
+    first = await pg.evaluate("Array.from(document.querySelector('#boqSummary tbody tr').children).map(td => td.textContent)")
+    check(first[2:4] == ['35', '6'], 'هدر صفر لهالمشروع: الإطار 35 م ← 6 قضبان ' + str(first))
+    check(not errs, 'بلا أخطاء ' + str(errs[:2]))
+    await ctx.close()
+
+
 async def t_collections(p, b, port):
     """💰 المرحلة ٣: تذكير الدفعات + كشف حساب العقد بالواتساب + سعر الصرف يوم الاستلام + كشف المحاسبة"""
     print('• 💰 التحصيل: تذكير الدفعات وكشف الحساب')
@@ -5312,6 +5340,23 @@ async def t_kitchen_smart(p, b, port):
     check(k4 == [True, True, True], 'فراغ مكشوف عالزاوية الجوّا أو آخر الصف المقابل بيطلع غلط ' + str(k4))
     nk = await pg.eval_on_selector('#plan [data-nook]', 'e=>[+e.getAttribute("x"),+e.getAttribute("y"),+e.getAttribute("width"),+e.getAttribute("height")]')
     check(nk == [0, 211, 22, 11], 'الكسرة ورا فيلر الزاوية مغطاية رخامة بالمسقط ' + str(nk))
+    # 2026-12-21 (حمدي): زر الشاشة الكاملة للثري دي، والشباك بيفتح، وزر «صوّر المطبخ» بيطلّع فيديو جولة
+    await pg.click('#bFull'); await pg.wait_for_timeout(300)
+    fs = await pg.evaluate("(()=>{ const v=document.getElementById('view'), c=v.querySelector('canvas'); return [v.classList.contains('full'), Math.abs(c.clientWidth-innerWidth)<3, Math.abs(c.clientHeight-innerHeight)<3, document.getElementById('bFull').textContent]; })()")
+    await pg.click('#bFull'); await pg.wait_for_timeout(300)
+    fs.append(await pg.evaluate("document.getElementById('view').classList.contains('full')"))
+    check(fs[:3] == [True, True, True] and 'صغّر' in fs[3] and fs[4] is False, 'زر الشاشة الكاملة بيكبّر الثري دي لكل الشاشة وبيرجعها ' + str(fs))
+    await pg.evaluate("MZK3D.window(1)"); await pg.wait_for_function("MZK3D.winOpen()>0.2", timeout=15000); await pg.evaluate("MZK3D.window(0)")
+    check(True, 'الشباك بيفتح بالثري دي')
+    tr = await pg.evaluate("""(async()=>{ const d=%s; const want=[]; ['A','B','D'].forEach(r=>['base','up'].forEach(l=>(d[l][r]||[]).forEach(m=>{ if(!/^(gap|filler|window)$/.test(m.a)) want.push(MZK.BY[m.a].name); })));
+        const ids=MZK3D.ids(); const r=await MZK3D.tour({speed:40}); const caps=r.steps.join('|');
+        return {miss:want.filter(n=>caps.indexOf(n)<0), plan:caps.indexOf('المسقط')>=0, win:caps.indexOf('الشباك: همر سحاب 120 × 120')>=0, all:caps.indexOf('من كل الجهات')>=0, size:r.blob?r.blob.size:0, canRec:MZK3D.canRecord(), touring:MZK3D.touring(), shut:ids.every(i=>!MZK3D.isOpen(i)), win0:MZK3D.winOpen()}; })()""" % _j.dumps(d))
+    check(tr['miss'] == [] and tr['plan'] and tr['win'] and tr['all'] and (tr['size'] > 1000 or not tr['canRec']) and tr['touring'] is False and tr['shut'] and tr['win0'] == 0, 'جولة التصوير: كل الجهات، المسقط، الشباك، وكل قطعة باسمها، وطلع فيديو، وبعدها كل شي مسكّر ' + str(tr))
+    await pg.click('#bTour'); await pg.wait_for_selector('#tStop', timeout=15000); await pg.wait_for_timeout(1500); await pg.click('#tStop')
+    await pg.wait_for_function("/وقّفت/.test(document.getElementById('tourBox').textContent)", timeout=20000)
+    tb = await pg.evaluate("[document.getElementById('tourBox').textContent, !!document.querySelector('#tourBox a#tDl'), (document.querySelector('#tourBox a#tDl')||{}).download||'']")
+    check(('وقّفت' in tb[0]) and (tb[1] or 'ما بيسجّل' in tb[0]) and (not tb[1] or tb[2].startswith('مطبخ-ميرزونا.')), 'زر «صوّر المطبخ» وزر الوقف: بيطلع رابط تنزيل الفيديو ' + str(tb))
+    await pg.click('#tourBox .x'); check(await pg.evaluate("document.getElementById('tourBox').hidden"), 'صندوق التصوير بيتسكّر')
     rc = await pg.eval_on_selector('#plan [data-mod="D:base:0"]', 'e=>[+e.getAttribute("x"),+e.getAttribute("width")]')
     check(rc == [22, 90], 'الزاوية العمياء بمكانها بالمسقط ' + str(rc))
     check(await pg.evaluate("MZK3D.ids().filter(i=>i.indexOf('D:base:')===0).length") == len(d['base']['D']), 'الصف المقابل بالثري دي')
@@ -5433,7 +5478,7 @@ async def main():
         b = await p.chromium.launch()
         only = sys.argv[sys.argv.index('--only') + 1].split(',') if '--only' in sys.argv else None
         for fn, args in [(t_types_and_roundtrip, ()), (t_slow_diag, ()), (t_item_keypick, ()), (t_old_misguessed, ()), (t_handrail_plan, ()), (t_handrail_template, ()), (t_note_pdf_import, ()), (t_supply_item_change, ()), (t_syria_wording, ()), (t_quote_options, ()), (t_glass_partition, ()), (t_dup_quote_new_client, ()), (t_glass_on_sketch, ()), (t_hr_print_total, ()), (t_row_insert_below, ()), (t_items_manager_audit, ()), (t_print_hides_toasts, ()), (t_plan_any_item, ()), (t_wd_header_toggle, ()), (t_shower_mount, ()), (t_design_partial_ref, ()), (t_handrail_draw, (False,)), (t_handrail_draw, (True,)), (t_edit_panel, (False,)), (t_edit_panel, (True,)), (t_catalog, ()), (t_drive_proxy, ()),
-                         (t_share_pdf, ()), (t_deck3d, ()), (t_acct_partners, ()), (t_share_pick, ()), (t_cad_import, ()), (t_quotes_server, ()), (t_company, ()), (t_fx_bar, ()), (t_acct_ai, ()), (t_acct_en, ()), (t_acct_review, ()), (t_dash_en, ()), (t_auth_headers, ()), (t_payroll_auto, ()), (t_warranty_template, ()), (t_hr3d_toolbar, ()), (t_print_titles, ()), (t_dash_accountant, ()), (t_quote_status, ()), (t_tickets, ()), (t_sliding_ids, ()), (t_view_version, ()), (t_shower_wall, ()), (t_camera_quad, ()), (t_house3d, ()), (t_room3d_scenes, ()), (t_room_open_seg, ()), (t_room_giy3d, ()), (t_house3d_items, ()), (t_louver_roof, ()), (t_merge_rows, ()), (t_guillotine, ()), (t_real3d, ()), (t_real3d_pergola, ()), (t_pergola_posts, ()), (t_hr_sizes_steppers, ()), (t_survey, ()), (t_cutplan, ()), (t_install_checklist, ()), (t_techcat, ()), (t_catalog_manage, ()), (t_techcat_video_edit, ()), (t_drafts_back, ()), (t_back_button, ()), (t_design_new_item_confirm, ()), (t_mobile_delete_item, ()), (t_refresh_restore, ()), (t_items_sync, ()), (t_dash_items_mgr, ()), (t_activity_log, ()), (t_proc_products, ()), (t_collections, ()), (t_acct_statement_wa, ()), (t_acct_syp_invoice, ()), (t_owner_stale_session, ()), (t_dash_seed_load, ()), (t_users_columns, ()), (t_save_speed, ()), (t_fast_save, ()), (t_fast_save_real_pdf, ()), (t_wa_quote_draft, ()), (t_wa_pdf, ()), (t_price_sync, ()), (t_kitchen, ()), (t_kitchen_smart, ()), (t_kitchen_quote, ()), (t_sufiya_site, (tmp,))]:
+                         (t_share_pdf, ()), (t_deck3d, ()), (t_acct_partners, ()), (t_share_pick, ()), (t_cad_import, ()), (t_quotes_server, ()), (t_company, ()), (t_fx_bar, ()), (t_acct_ai, ()), (t_acct_en, ()), (t_acct_review, ()), (t_dash_en, ()), (t_auth_headers, ()), (t_payroll_auto, ()), (t_warranty_template, ()), (t_hr3d_toolbar, ()), (t_print_titles, ()), (t_dash_accountant, ()), (t_quote_status, ()), (t_tickets, ()), (t_sliding_ids, ()), (t_view_version, ()), (t_shower_wall, ()), (t_camera_quad, ()), (t_house3d, ()), (t_room3d_scenes, ()), (t_room_open_seg, ()), (t_room_giy3d, ()), (t_house3d_items, ()), (t_louver_roof, ()), (t_merge_rows, ()), (t_guillotine, ()), (t_real3d, ()), (t_real3d_pergola, ()), (t_pergola_posts, ()), (t_hr_sizes_steppers, ()), (t_survey, ()), (t_cutplan, ()), (t_install_checklist, ()), (t_techcat, ()), (t_catalog_manage, ()), (t_techcat_video_edit, ()), (t_drafts_back, ()), (t_back_button, ()), (t_design_new_item_confirm, ()), (t_mobile_delete_item, ()), (t_refresh_restore, ()), (t_items_sync, ()), (t_dash_items_mgr, ()), (t_activity_log, ()), (t_proc_products, ()), (t_proc_bars, ()), (t_collections, ()), (t_acct_statement_wa, ()), (t_acct_syp_invoice, ()), (t_owner_stale_session, ()), (t_dash_seed_load, ()), (t_users_columns, ()), (t_save_speed, ()), (t_fast_save, ()), (t_fast_save_real_pdf, ()), (t_wa_quote_draft, ()), (t_wa_pdf, ()), (t_price_sync, ()), (t_kitchen, ()), (t_kitchen_smart, ()), (t_kitchen_quote, ()), (t_sufiya_site, (tmp,))]:
             if only and fn.__name__ not in only: continue
             await fn(p, b, port, *args)
         await b.close()
