@@ -477,6 +477,9 @@ function fillD(d,style,way,micro){ if(!d.D||!(d.D.len>=30)){ delete d.D; if(d.ba
     if(w===1 && !eco && BY.bifold.ws.indexOf(m.w)>=0) return M('bifold',m.w);
     return m; });
   d.dWay=w; d.dCorner=blind?base[0].a:''; if(!blind) delete d.dCorner; return d; }
+/* وصف الصف المقابل من قطعه الحقيقية (لما يبلّش بزاوية عمياء، الطرق الجاهزة ما بتنطبق حرفياً) */
+function dText(d){ var nm=function(l){ return l.filter(function(m){ return m.a!=='gap'&&m.a!=='filler'; }).map(function(m){ return BY[m.a].name; }).filter(function(x,i,a){ return a.indexOf(x)===i; }).join(' و'); };
+  var up=nm(d.up.D||[]); return 'الحيط المقابل ('+d.D.len+' سم): '+nm(d.base.D||[])+(up?'، وفوق '+up:'')+'.'; }
 function runs(d){ var l=d.shape==='I'?['A']:d.shape==='L'?['A','B']:['A','B','C']; if(hasD(d)) l.push('D'); return l; }
 /* قائمة القطع. hw = مفصلات/سكك/أرجل (الكمية تقديرية حسب القاعدة العامة) */
 function bom(d, opt){
@@ -504,6 +507,6 @@ function bom(d, opt){
   return q;
 }
 root.MZK={D_WAYS:D_WAYS, hasD:hasD, dWall:dWall, fillD:fillD, OPK:OPK, opH:opH, opY:opY, opK:opK, fridgeW:fridgeW, freeW:freeW, fromAI:fromAI, smartOptions:smartOptions, facts:facts, smartCatalog:smartCatalog, uppersFor:uppersFor, sheetSVG:sheetSVG,check:check,checkRoom:checkRoom,applyRoom:applyRoom,fitCfg:fitCfg,occupied:occupied,BOARD:BOARD,ACC:ACC,BY:BY,VIRTUAL:VIRTUAL,ADDONS:ADDONS,addonsFor:addonsFor,TOP:TOP,topFor:topFor,APPL:APPL,appliances:appliances,inner:inner,M:M,generate:generate,STYLES:STYLES,
- footprint:footprint,used:used,runLen:runLen,runStart:runStart,runs:runs,bom:bom,CORNER_GAP:CORNER_GAP,SIDE_START:SIDE_START};
+ footprint:footprint,dText:dText,used:used,runLen:runLen,runStart:runStart,runs:runs,bom:bom,CORNER_GAP:CORNER_GAP,SIDE_START:SIDE_START};
 if(typeof module!=='undefined') module.exports=root.MZK;
 })(typeof window!=='undefined'?window:globalThis);
