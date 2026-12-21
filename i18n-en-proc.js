@@ -96,6 +96,6 @@
     'مقابل القفل': 'Lock keeper', 'مقابل قفل لكل درفة': 'Keepers per sash', 'أقفال لكل درفة': 'Locks per sash', 'عجلات (رولات) لكل درفة': 'Wheels (rollers) per sash', 'مسكات لكل درفة': 'Handles per sash',
     'عجلات (رولات) سحّاب': 'Sliding wheels (rollers)', 'قفل سحّاب': 'Sliding lock', 'بار كلوزر الفيكس (حول الزجاج الثابت من الأربع جهات)': 'Fixed window bar closer (around fixed glass, all four sides)', 'نوع الشباك': 'Window type', 'شباك فيكس': 'Fixed window',
     'فيكس (كادر تكنال + بار كلوزر)': 'Fixed (Technal frame + bar closer)', 'كرتن وول (بلا بار كلوزر)': 'Curtain wall (no bar closer)',
-    'كادر الشباك (كادر تكنال للفيكس) / تيوب كرتن وول — محيط + تقسيمات': 'Window frame (Technal frame for fixed) / curtain wall tube — perimeter + divisions', 'شباك (فيكس / كرتن وول)': 'Window (fixed / curtain wall)',
+    'كادر الشباك الفيكس (كادر تكنال) — محيط + تقسيمات': 'Fixed window frame (Technal frame) — perimeter + divisions', 'شباك (فيكس / كرتن وول)': 'Window (fixed / curtain wall)',
   });
 })();

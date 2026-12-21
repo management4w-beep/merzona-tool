@@ -39,8 +39,8 @@ eq(T.summary().filter(g => g.unit === 'متر طولي').map(g => [g.bars, g.bar
 
 /* فيكس 2×2 = كادر 8 م + بار كلوزر 8 م */
 let f = fixed('F1', 2, 2);
-eq(byKey(T.boq(f)), { main_tube: 8.8, bar_closer: 8.8, glass: 4 }, 'فيكس 2×2: كادر + بار كلوزر محيط كامل');
-eq(byKey(T.boq(f, { deduct: true })), { main_tube: 8.76, bar_closer: 8.76, glass: 3.96 }, 'فيكس 2×2 مع الخصميات');
+eq(byKey(T.boq(f)), { fix_frame: 8.8, bar_closer: 8.8, glass: 4 }, 'فيكس 2×2: كادر + بار كلوزر محيط كامل');
+eq(byKey(T.boq(f, { deduct: true })), { fix_frame: 8.76, bar_closer: 8.76, glass: 3.96 }, 'فيكس 2×2 مع الخصميات');
 
 /* كرتن وول (اسمه بعرض السعر فيه كرتن/curtain) ← بلا بار كلوزر؛ وإذا اخترت "فيكس" بيرجع البار كلوزر */
 let cw = fixed('cw', 2, 2); cw.name = 'Glass Curtain wall';
@@ -48,6 +48,11 @@ eq(byKey(T.boq(cw)), { main_tube: 8.8, glass: 4 }, 'كرتن وول: بلا با
 cw.name = 'نافذة الكرتن وول مقاس 10.5'; eq(Object.keys(byKey(T.boq(cw))).includes('bar_closer'), false, 'كرتن وول بالعربي: بلا بار كلوزر');
 cw.frameKind = 'fix'; eq(byKey(T.boq(cw)).bar_closer, 8.8, 'اخترت فيكس للبند ← بار كلوزر 8.8');
 let fk = fixed('F9', 2, 2); fk.frameKind = 'cw'; eq(byKey(T.boq(fk)).bar_closer, undefined, 'اخترت كرتن وول للبند ← بلا بار كلوزر');
+
+/* فيكس وكرتن وول بنفس المشروع: بروفايلين مختلفين ← سطرين، ما بينجمعوا على نفس القضبان */
+let cw2 = fixed('cw2', 3, 3); cw2.name = 'Glass Curtain wall';
+T.setItems([fixed('F1', 2, 2), cw2]);
+eq(T.summary().filter(g => g.unit === 'متر طولي').map(g => [g.material.slice(0, 10), g.qty, g.bars]), [['كادر الشبا', 8.8, 2], ['بار كلوزر ', 8.8, 2], ['تيوب كرتن ', 13.2, 3]], 'كادر الفيكس 8.8 ← 2، بار كلوزر 2، تيوب الكرتن وول 13.2 ← 3 (لحاله)');
 
 /* مشروع فيه عدة فتحات: كل البروفايل بينجمع سوا وبعدين قضبان */
 T.setItems([sliding('S1', 2, 2), sliding('S2', 1.5, 1.2, 3), sliding('S3', 3, 2.4), fixed('F1', 2, 2), fixed('F2', 1, 0.6, 4)]);

@@ -1234,7 +1234,8 @@ if (typeof module !== 'undefined') {
   };
   var EXTRA_TYPES = { curtainwall: 'كرتن وول', sliding: 'سحاب', hinged: 'أبواب مفصلية', generic: 'فولدينغ/شاور/هاندريل' };
   var LABEL_DEFS = {
-    'curtainwall:main_tube': 'كادر الشباك (كادر تكنال للفيكس) / تيوب كرتن وول — محيط + تقسيمات',
+    'curtainwall:main_tube': 'تيوب كرتن وول (رئيسي + تقسيمات)',
+    'curtainwall:fix_frame': 'كادر الشباك الفيكس (كادر تكنال) — محيط + تقسيمات',
     'curtainwall:bar_closer': 'بار كلوزر الفيكس (حول الزجاج الثابت من الأربع جهات)',
     'curtainwall:open_frame': 'فريم فتحة متحركة',
     'curtainwall:open_shutter': 'شتر فتحة متحركة',
@@ -2081,8 +2082,10 @@ if (typeof module !== 'undefined') {
       var size = getNodeSize(cwTree);
       var r = computeCurtainWall(cwTree, size.w, size.h);
       leavesPU = r.openCount;
-      add('main_tube', r.mainTubeLength, 'متر طولي');
-      if (r.barCloserLength > 0 && !isCurtainWallKind(item)) add('bar_closer', r.barCloserLength, 'متر طولي');
+      // الكرتن وول والفيكس بروفايلين مختلفين ← كل واحد بسطر لحاله (ما بينجمعوا على نفس القضبان)
+      var isCW = isCurtainWallKind(item);
+      add(isCW ? 'main_tube' : 'fix_frame', r.mainTubeLength, 'متر طولي');
+      if (r.barCloserLength > 0 && !isCW) add('bar_closer', r.barCloserLength, 'متر طولي');
       if (r.openCount > 0) {
         add('open_frame', r.openFrameLength, 'متر طولي');
         add('open_shutter', r.openShutterLength, 'متر طولي');
