@@ -157,7 +157,7 @@
   // ===== فحص تلقائي لآخر نسخة منشورة (يحل مشكلة "المتصفح عم يعرض نسخة قديمة مخزنة") =====
   // 🔔 لازم تتحدث CURRENT_VERSION هون كل مرة يصير فيها تعديل جديد على هاد الملف، بنفس الوقت يلي
   // بينحدث فيه رقم النسخة تبع "procurement" جوا ملف version.json (لازم يترفع مع كل تحديث كمان).
-  var CURRENT_VERSION = '2026-12-21.2';
+  var CURRENT_VERSION = '2026-12-21.3';
   window.__mzVersion = CURRENT_VERSION;
   var TOOL_KEY = 'procurement';
   var VERSION_URL = 'version.json';
@@ -1110,7 +1110,9 @@ function computeSlidingTree(root, W, H) {
 function computeHinged(width, height, qty, fixParts) {
   fixParts = fixParts || [];
   const doorFixFrameLength = qty * (width + 2 * height);
-  const shutterZLength = qty * 2 * (width + height);
+  // 🆕 2026-12-21 - حمدي: "الباب عبارة عن زد وكادر، الكادر بيركب عالحيط والزد هوي يللي بيتحرك... وغالباً هدول بكونوا قد بعض"
+  // ← الزد بيمشي متل الكادر (فوق + جنبين)، مو محيط كامل.
+  const shutterZLength = qty * (width + 2 * height);
   const doorBarCloserLength = qty * 2 * (width + height);
   const hinges = qty * 3;
   const locks = qty;

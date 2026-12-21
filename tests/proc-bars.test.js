@@ -81,5 +81,10 @@ let allFix = { id: 'F0', type: 'sliding', name: 'F0', qty: 1, fixParts: [], refC
 eq(byKey(T.boq(allFix)), { outer_frame: 4.4, shutter: 4.4, lock: 1, keeper: 1, slide_handle: 1, glass: 1 }, 'سحاب كله قسم ثابت = درفة ثابتة وحدة بلا عجلات');
 eq(half.tree.b.sliding, false, 'الشجرة الأصلية ما بتتغيّر');
 
+/* 🆕 حمدي: الباب = كادر عالحيط + زد بيتحرك، والزد غالباً قد الكادر */
+let door = { id: 'D1', type: 'hinged', name: 'D1', qty: 1, width: 1, height: 2, fixParts: [], refCode: '' };
+let db = byKey(T.boq(door));
+eq([db.door_fix_frame, db.shutter_z], [5.5, 5.5], 'باب 1×2: الكادر 5 م (فوق + جنبين) والزد قده، +10% هدر');
+
 console.log(fail ? '✗ ' + fail + ' فشل، ' + pass + ' نجح' : '✓ كل فحوصات قضبان المشتريات نجحت (' + pass + ')');
 process.exit(fail ? 1 : 0);
