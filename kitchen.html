@@ -111,7 +111,7 @@ function clean(o){
   ((d.room&&d.room.open)||[]).slice(0,20).forEach(function(x){ if(['door','window','water','gas'].indexOf(x.t)>=0&&['A','B','C','D'].indexOf(x.wall)>=0) var y={t:x.t,wall:x.wall,at:num(x.at,0,900),w:num(x.w,10,600)}; if((x.t==='door'||x.t==='window')&&K.OPK[x.t].some(function(k){return k[0]===x.k;})) y.k=x.k; if((x.t==='door'||x.t==='window')&&Number(x.h)>0) y.h=num(x.h,20,350); if(x.t==='window'&&x.y!==undefined&&x.y!==null&&x.y!==''&&isFinite(Number(x.y))) y.y=num(x.y,0,300); out.room.open.push(y); });
   if(d.D&&Number(d.D.len)>=30) out.D={at:num(d.D.at,0,900), len:num(d.D.len,30,900), v:num(d.D.v,150,900)};
   ['base','up'].forEach(function(k){ ['A','B','C','D'].forEach(function(r){ if(r==='D'&&!out.D) return; out[k][r]=(d[k][r]||[]).slice(0,30).filter(function(m){return Object.prototype.hasOwnProperty.call(K.BY,m.a);})
-    .map(function(m){ return {a:m.a, w:num(m.w,3,200), x:(m.x||[]).filter(function(c){return Object.prototype.hasOwnProperty.call(K.ADDONS,c)||Object.prototype.hasOwnProperty.call(K.TOP,c);})}; }); }); });
+    .map(function(m){ var o={a:m.a, w:num(m.w,3,200), x:(m.x||[]).filter(function(c){return Object.prototype.hasOwnProperty.call(K.ADDONS,c)||Object.prototype.hasOwnProperty.call(K.TOP,c);})}; if(m.ng&&K.BY[m.a].where==='corner') o.ng=1; return o; }); }); });
   var l=o.l||{}, lk={}; LOOKS.forEach(function(k){ var v=Array.prototype.map.call($(k).options,function(x){return x.value;}); lk[k]=v.indexOf(l[k])>=0?l[k]:look[k]; }); return {d:out, l:lk};
 }
 function num(v,a,b){ v=Number(v); return isFinite(v)?Math.max(a,Math.min(b,v)):a; }
@@ -121,7 +121,7 @@ function load(){
   make('full');
 }
 function cfg(){ return {shape:$('shape').value, a:num($('a').value,120,900), b:num($('b').value,90,700), c:num($('c').value,90,700)}; }
-function make(st){ var rail=!!(design&&design.rail), room=(design&&design.room)||{open:[]}, dep=design&&design.depth, full=cfg(), fit=K.fitCfg(full,room), Dw=full.shape==='I'&&design&&design.D;
+function make(st){ var rail=!!(design&&design.rail), room=(design&&design.room)||{open:[]}, dep=design&&design.depth, full=cfg(), fit=K.fitCfg(full,room), Dw=(full.shape==='I'||full.shape==='L')&&design&&design.D;
   design=K.generate(fit,st); design.A=full.a; design.B=fit.b; design.C=fit.c; design.room=room; design.depth=dep; design.rail=rail; design.style=st; if(Dw){ design.D=Dw; K.fillD(design,st); } K.applyRoom(design); sel=null; note=''; }
 function mod(id){ var p=id.split(':'); return design[p[1]][p[0]][+p[2]]; }
 var RN={A:'الحيط الأساسي',B:'الضلع التاني',C:'الضلع التالت',D:'الحيط المقابل'}, LV={base:'تحت',up:'فوق'};
@@ -228,7 +228,7 @@ function ask(body){
 }
 function finish(d,why,msg){
   d.rail=design.rail; d.depth=design.depth; d.walls=design.walls; d.why=why; busy=false;
-  if(design.D&&d.shape==='I'){ d.D=design.D; K.fillD(d,d.style||'full',d.src==='claude'?0:optI,PREF.micro); K.applyRoom(d); d.why=(d.why||[]).concat(['الحيط المقابل ('+d.D.len+' سم): '+K.D_WAYS[d.dWay]+'.']); } V.openAll(0); sel=null; design=d; note=msg;
+  if(design.D&&(d.shape==='I'||d.shape==='L')){ d.D=design.D; K.fillD(d,d.style||'full',d.src==='claude'?0:optI,PREF.micro); K.applyRoom(d); d.why=(d.why||[]).concat([d.dCorner?K.dText(d):'الحيط المقابل ('+d.D.len+' سم): '+K.D_WAYS[d.dWay]+'.'],d.dCorner?['زاوية الحيط المقابل: '+K.BY[d.dCorner].name+'، جزءها الأعمى ورا كباين الضلع وبابها عالممر.']:[]); } V.openAll(0); sel=null; design=d; note=msg;
   show3d(true); update(true); window.scrollTo(0,0);
 }
 function smartDesign(){

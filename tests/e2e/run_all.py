@@ -5285,6 +5285,31 @@ async def t_kitchen_smart(p, b, port):
     await pg.reload(); await pg.wait_for_function("window.MZK && document.querySelector('#runs button')")
     w = [o for o in (await pg.evaluate(st))['room']['open'] if o['t'] == 'window'][0]
     check((w.get('k'), w.get('h'), w.get('y')) == ('tilt', 140, 95.5), 'نوع وطول الشباك بيضلّوا بعد إعادة الفتح ' + str(w))
+    # 2026-12-21 (حمدي): الشباك عالحيط 222 وتحته كباين: L (520 + 222) مع صف مقابل 155 بزاوية عمياء بأوله
+    g = await pg.evaluate("""()=>{ const k=[{x:0,y:0,len:520,dir:0,cab:1},{x:0,y:0,len:222,dir:-90,cab:1},{len:22,dir:0},{len:49,dir:-90},{len:155,dir:0,cab:1},{len:59.6,dir:90},{len:128.5,dir:0},{x:520,y:0,len:24,dir:-90},{len:25,dir:0},{len:90.5,dir:-90}];
+        const u=MZKDraw.toKitchen([{x:0,y:0,len:300,dir:0,cab:1},{len:250,dir:-90,cab:1},{len:300,dir:180,cab:1},{len:250,dir:90}]);
+        const o=JSON.parse(decodeURIComponent(escape(atob(localStorage.getItem('mz-kitchen-design'))))); o.d.walls=k; o.d.room.open=[{t:'window',wall:'B',at:80,w:120,k:'hummer',h:120,y:100}];
+        localStorage.setItem('mz-kitchen-design', btoa(unescape(encodeURIComponent(JSON.stringify(o))))); return [MZKDraw.toKitchen(k), u]; }""")
+    check((g[0]['shape'], g[0]['A'], g[0]['B'], g[0]['D']) == ('L', 520, 206, {'at': 22, 'len': 155, 'v': 271}), 'تلات حيطان والنص فيه درجة ← L مع صف مقابل، والضلع لحد قدّام الصف ' + str(g[0]))
+    check((g[1]['shape'], g[1]['A']) == ('U', 250), 'شكل U عادي ما تغيّر ' + str(g[1]))
+    await pg.reload(); await pg.wait_for_function("window.MZK && document.querySelector('#runs button')")
+    await pg.click('#bDraw'); await pg.click('#kdOk'); await pg.wait_for_timeout(200)
+    await pg.evaluate("(()=>{ const o=JSON.parse(decodeURIComponent(escape(atob(localStorage.getItem('mz-kitchen-design'))))); o.d.room.open=[{t:'window',wall:'B',at:80,w:120,k:'hummer',h:120,y:100}]; localStorage.setItem('mz-kitchen-design', btoa(unescape(encodeURIComponent(JSON.stringify(o))))); })()")
+    await pg.reload(); await pg.wait_for_function("window.MZK && document.querySelector('#runs')")
+    await pg.click('#bDesign'); await pg.wait_for_function("document.querySelector('#why ul')")
+    d = await pg.evaluate(st)
+    dc = d['base']['D'][0]
+    check(d['shape'] == 'L' and d['base']['B'] and dc.get('ng') == 1 and dc['w'] == 90, 'كباين تحت الشباك والصف المقابل بيبلّش بزاوية عمياء ' + str((d['base']['B'], d['base']['D'])))
+    k2 = await pg.evaluate("(()=>{ const d=%s; return [MZK.check(d).filter(c=>c.sev==='bad').length, MZK.footprint(d.base.D[0]), d.up.D.reduce((s,m)=>s+MZK.footprint(m),0)>=150, (d.up.B||[]).every(m=>m.a==='gap'||m.a==='filler')]; })()" % _j.dumps(d))
+    check(k2 == [0, 90, True, True], 'بلا غلطات، الزاوية العمياء بلا فراغ 15، وما في علوي قدام الشباك ' + str(k2))
+    k3 = await pg.evaluate("(()=>{ const d=%s; const m=x=>MZK.check(x).filter(c=>c.sev==='bad').map(c=>c.msg).join('|'); const a=JSON.parse(JSON.stringify(d)); a.base.B.push(MZK.M('door',5)); const b=JSON.parse(JSON.stringify(d)); b.base.B.push(MZK.M('door',40)); const c=JSON.parse(JSON.stringify(d)); c.base.D[0]=MZK.M('drawers',90); return [m(a).indexOf('لزق الصف المقابل')>=0, m(b).indexOf('داخل بالصف المقابل')>=0, m(c).indexOf('ورا كباين الضلع')>=0]; })()" % _j.dumps(d))
+    check(k3 == [True, True, True], 'فحص الزاوية الجوّا: كبينة لزق الصف المقابل، أو داخلة فيه، أو كبينة عادية ورا الضلع ' + str(k3))
+    rc = await pg.eval_on_selector('#plan [data-mod="D:base:0"]', 'e=>[+e.getAttribute("x"),+e.getAttribute("width")]')
+    check(rc == [22, 90], 'الزاوية العمياء بمكانها بالمسقط ' + str(rc))
+    check(await pg.evaluate("MZK3D.ids().filter(i=>i.indexOf('D:base:')===0).length") == len(d['base']['D']), 'الصف المقابل بالثري دي')
+    await pg.reload(); await pg.wait_for_function("window.MZK && document.querySelector('#runs button')")
+    d2 = await pg.evaluate(st)
+    check(d2['base']['D'][0].get('ng') == 1 and d2['shape'] == 'L', 'الزاوية العمياء بتضل بعد إعادة الفتح ' + str(d2['base']['D'][:1]))
     await pg.screenshot(path=os.environ.get('KSHOT', os.devnull) or os.devnull, type='png') if os.environ.get('KSHOT') else None
     check(not errs, 'بلا أخطاء ' + str(errs[:2]))
     await ctx.close()

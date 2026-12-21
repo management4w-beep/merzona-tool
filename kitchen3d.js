@@ -86,7 +86,7 @@ function build(m,level){
   var isUp=level==='up', isTall=a.where==='tall';
   var y0=isUp?H.wallY:H.plinth, h=isUp?H.wall:(isTall?H.tall:H.base), d=isUp?H.wd:H.bd, iw=w-2*t, z=d;
   var mirror=/R$/.test(m.a)||['101082','101056','304182','304184'].indexOf(m.a)>=0;
-  if(a.where==='corner'){ splash(g,0,w+K.CORNER_GAP); var gx=m.flip?w:0, cx=m.flip?0:K.CORNER_GAP; box(g,K.CORNER_GAP,h,1.8,gx,y0,d-1.8,WOOD()); box(g,K.CORNER_GAP,H.top,d+3,gx,H.plinth+H.base,0,TOPMAT());
+  if(a.where==='corner'){ var gp=m.ng?0:K.CORNER_GAP; splash(g,0,w+gp); var gx=m.flip?w:0, cx=m.flip||m.ng?0:K.CORNER_GAP; if(gp){ box(g,gp,h,1.8,gx,y0,d-1.8,WOOD()); box(g,gp,H.top,d+3,gx,H.plinth+H.base,0,TOPMAT()); }
     var c=new T.Group(); c.position.x=cx/100; g.add(c); corner(m,a,c,parts,w,h,d,y0); deco(m,c,w,y0,h,d); return {g:g,parts:parts}; }
   var done={g:g,parts:parts};
   if(!isUp && !isTall) splash(g,0,w);
@@ -222,13 +222,18 @@ function roomOutline(d,ol){
   var wm=std(0xece9e3,0.95,0,1), walls=ol.segs.filter(function(g){ return g.k==='wall'; });
   function near(a,b){ return Math.abs(a[0]-b[0])<0.6&&Math.abs(a[1]-b[1])<0.6; }
   function perpAt(g,pt){ var hor=g.v0===g.v1; return walls.some(function(o){ return o!==g && (o.v0===o.v1)!==hor && (near([o.u0,o.v0],pt)||near([o.u1,o.v1],pt)); }); }
+  /* 2026-12-21 (حمدي): حيط الصف المقابل والكسرات يلي حواليه بطول السقف (عليه خزاين فوق)، الحيطان القدام الباقية مقصوصة */
+  var tall=walls.filter(function(g){ return g.side==='A'||g.side==='B'||g.side==='C'||(g.side==='D'&&K.hasD(d)); });
+  function ends(g){ return [[g.u0,g.v0],[g.u1,g.v1]]; } function touch(g,list){ return ends(g).map(function(p){ return list.some(function(o){ return o!==g && ends(o).some(function(q){ return near(p,q); }); }); }); }
+  if(K.hasD(d)){ var dw=walls.filter(function(g){ return g.side==='D'; }); walls.forEach(function(g){ if(!g.side && touch(g,dw).some(Boolean)) tall.push(g); });
+    walls.forEach(function(g){ if(!g.side && tall.indexOf(g)<0 && touch(g,tall).every(Boolean)) tall.push(g); }); }
   walls.forEach(function(g){
     var hor=g.v0===g.v1, out=g.side==='A'||g.side==='B'?-1:g.side==='C'||g.side==='D'?1:0, off=out<0?-T6-.3:out>0?.3:-T6/2, ext=out?T6+.3:T6/2;
     var lo=hor?Math.min(g.u0,g.u1):Math.min(g.v0,g.v1), len=Math.abs(hor?g.u1-g.u0:g.v1-g.v0);
     var p0=hor?(g.u0<g.u1?[g.u0,g.v0]:[g.u1,g.v1]):(g.v0<g.v1?[g.u0,g.v0]:[g.u1,g.v1]), p1=hor?(g.u0<g.u1?[g.u1,g.v1]:[g.u0,g.v0]):(g.v0<g.v1?[g.u1,g.v1]:[g.u0,g.v0]);
     var e0=perpAt(g,p0)?ext:0, e1=perpAt(g,p1)?ext:0;
     /* الحيطان يلي قدّام (مو ورا الكباين) مقصوصة لـ 100 سم متل المخططات، مشان ما تسكّر الشوفة عالمطبخ */
-    var ht=g.side==='A'||g.side==='B'||g.side==='C'?260:100;
+    var ht=tall.indexOf(g)>=0?260:100;
     if(hor) box(rootG,len+e0+e1,ht,T6,lo-e0,0,g.v0+off,wm); else box(rootG,T6,ht,len+e0+e1,g.u0+off,0,lo-e0,wm);
   });
   ol.segs.forEach(function(g){ if(g.k==='wall') return; var hor=g.v0===g.v1, w=Math.abs(hor?g.u1-g.u0:g.v1-g.v0), lo=hor?Math.min(g.u0,g.u1):Math.min(g.v0,g.v1);
@@ -264,7 +269,7 @@ function rebuild(design, look){
       var pos=K.runStart(design,r);
       design[level][r].forEach(function(m,i){
         var fp=K.footprint(m), mm=m;
-        if(K.BY[m.a].where==='corner') mm={a:m.a,w:m.w,x:m.x,flip: r==='A' && design.shape==='U' && i===design.base.A.length-1};
+        if(K.BY[m.a].where==='corner') mm={a:m.a,w:m.w,x:m.x,ng:m.ng,flip: r==='D' || r==='A' && design.shape==='U' && i===design.base.A.length-1};
         var b=build(mm,level), holder=new T.Group(); holder.add(b.g);
         if(r==='A'){ holder.position.set(pos/100,0,0); }
         else if(r==='B'){ holder.rotation.y=Math.PI/2; holder.position.set(0,0,(pos+fp)/100); }

@@ -26,7 +26,11 @@ function analyze(sides){
   else if(on.length===2){ a=on.filter(function(e){ return cab[nxt(e,-1)]; })[0];
     /* 2026-12-20 (حمدي): حيطين مقابيل بعض = مطبخ ممر: الأطول هو الأساسي والتاني صف كباين مقابله */
     if(!a){ a=(clen[on[1]]||0)>(clen[on[0]]||0)?on[1]:on[0]; galley=true; } }
-  else a=on.filter(function(e){ return cab[nxt(e,-1)]&&cab[nxt(e,1)]; })[0];
+  else { a=on.filter(function(e){ return cab[nxt(e,-1)]&&cab[nxt(e,1)]; })[0];
+    /* 2026-12-21 (حمدي، أبو محمد): التلات حيطان والنص فيه درجة (الصف المقابل بيبلّش بعدها) = شكل L مع صف مقابل:
+       الأساسي هو الطويل، الحيط يلي بالنص ضلع شمال (B) لحد قدّام الصف المقابل، والتالت صف مقابل (D) بزاوية عمياء */
+    var mid=a, spanMid=mid==='top'||mid==='bottom'?x1-x0:y1-y0, main=nxt(mid,1);
+    if((clen[mid]||0)<spanMid-TOL && (clen[main]||0)>=(clen[nxt(mid,-1)]||0)){ a=main; galley=true; } }
   /* u على طول A من شماله، v لبعيد عنه */
   function uv(x,y){ return a==='top'?[x-x0,y-y0]:a==='right'?[y-y0,x1-x]:a==='bottom'?[x1-x,y1-y]:[y1-y,x-x0]; }
   var W=a==='top'||a==='bottom'?x1-x0:y1-y0, H=a==='top'||a==='bottom'?y1-y0:x1-x0;
@@ -43,12 +47,13 @@ function analyze(sides){
     if(s.kind!=='wall') open.push({t:s.kind, wall:letter, at:r1(lo), w:r1(hi-lo)});
   });
   /* الحيط الأساسي بيوقف وين بيوقف آخر شي عليه (مثلاً عمود بالزاوية)، إلا بشكل U لأنو الضلع التالت عالطرف التاني */
-  var out={shape:on.length===1||galley?'I':on.length===2?'L':'U', A:r1(on.length===3?W:Math.min(W,aHi||W)), B:on.length>1?r1(ln.B):0, C:on.length>2?r1(ln.C):0, open:open};
+  var lD=galley&&on.length===3, out={shape:on.length===1||galley&&!lD?'I':on.length===2||lD?'L':'U', A:r1(on.length===3&&!lD?W:Math.min(W,aHi||W)), B:on.length>1?r1(lD?Math.min(ln.B,H-65):ln.B):0, C:on.length>2&&!lD?r1(ln.C):0, open:open};
   if(out.A<120||out.A>900) return {error:'الحيط الأساسي لازم يكون بين 120 و 900 سم (طالع '+out.A+')'};
   if(out.shape!=='I' && (out.B<90||out.B>700)) return {error:'الحيط الجانبي لازم يكون بين 90 و 700 سم'};
   if(out.shape==='U' && (out.C<90||out.C>700)) return {error:'الحيط الجانبي لازم يكون بين 90 و 700 سم'};
   if(galley){ if(dHi-dLo<30) return {error:'الحيط المقابل قصير: لازم 30 سم عالأقل للكباين'}; out.D={at:r1(dLo), len:r1(dHi-dLo), v:r1(H)}; }
   var dp=on.length===1||galley?H:(H>Math.max(out.B,out.C)?H:0);
+  if(lD) out.C=0;
   out.depth=dp>0?Math.max(150,Math.min(900,r1(dp))):0;
   return {out:out, segs:segs, W:r1(W), H:r1(H)};
 }
