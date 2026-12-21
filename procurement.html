@@ -1235,7 +1235,7 @@ if (typeof module !== 'undefined') {
   var EXTRA_TYPES = { curtainwall: 'كرتن وول', sliding: 'سحاب', hinged: 'أبواب مفصلية', generic: 'فولدينغ/شاور/هاندريل' };
   var LABEL_DEFS = {
     'curtainwall:main_tube': 'كادر الشباك (كادر تكنال للفيكس) / تيوب كرتن وول — محيط + تقسيمات',
-    'curtainwall:bar_closer': 'بار كلوزر (حول الزجاج الثابت من الأربع جهات)',
+    'curtainwall:bar_closer': 'بار كلوزر الفيكس (حول الزجاج الثابت من الأربع جهات)',
     'curtainwall:open_frame': 'فريم فتحة متحركة',
     'curtainwall:open_shutter': 'شتر فتحة متحركة',
     'curtainwall:stay_arm': 'ذراع تحريك (Stay Arm)',
@@ -1597,10 +1597,17 @@ if (typeof module !== 'undefined') {
     return { id: uid('hg'), type: 'hinged', name: 'باب مفصلي ' + n, width: 0.9, height: 2.1, qty: 1, fixParts: [], refCode: '' };
   }
 
+  // 🆕 2026-12-21: البند من نوع "شباك" يا فيكس (كادر تكنال + بار كلوزر) يا كرتن وول (ضغاطة + غطا + براغي، بلا بار كلوزر).
+  // إذا ما اخترت، منعرف من اسم البند بعرض السعر: فيه "كرتن/curtain" ← كرتن وول، غير هيك ← فيكس.
+  function isCurtainWallKind(item) {
+    if (item.frameKind === 'cw') return true;
+    if (item.frameKind === 'fix') return false;
+    return /curtain|كرتن/i.test(String(item.name || '') + ' ' + String(item.genericLabel || ''));
+  }
   function typeLabel(x) {
     var type = (x && typeof x === 'object') ? x.type : x;
     if (type === 'generic') return (x && x.genericLabel) || 'بند آخر';
-    return type === 'curtainwall' ? 'شباك (فيكس / كرتن وول)' : type === 'sliding' ? 'أبواب/نوافذ سحاب' : 'أبواب مفصلية';
+    return type === 'curtainwall' ? ((x && typeof x === 'object') ? (isCurtainWallKind(x) ? 'كرتن وول' : 'شباك فيكس') : 'شباك (فيكس / كرتن وول)') : type === 'sliding' ? 'أبواب/نوافذ سحاب' : 'أبواب مفصلية';
   }
 
   // ---------------- DOM helpers ----------------
@@ -1770,6 +1777,19 @@ if (typeof module !== 'undefined') {
 
   // ---------------- Curtain wall editor ----------------
   function renderCurtainWallEditor(item, box) {
+    var kRow = el('div', { class: 'editor-ref' });
+    kRow.appendChild(el('label', { text: 'نوع الشباك: ' }));
+    var kSel = el('select', { id: 'frameKindSel' });
+    [['fix', 'فيكس (كادر تكنال + بار كلوزر)'], ['cw', 'كرتن وول (بلا بار كلوزر)']].forEach(function (o) {
+      var op = el('option', { value: o[0], text: o[1] }); if ((isCurtainWallKind(item) ? 'cw' : 'fix') === o[0]) op.selected = true; kSel.appendChild(op);
+    });
+    kSel.addEventListener('change', function () {
+      item.frameKind = kSel.value;
+      if (item.autoSynced && item.sourceDesignId != null) { itemOv.kind = itemOv.kind || {}; itemOv.kind[item.sourceDesignId] = kSel.value; saveItemOv(); }
+      renderApp();
+    });
+    kRow.appendChild(kSel);
+    box.appendChild(kRow);
     renderTreeEditor(item, box, {
       flagField: 'openable',
       hint: 'الأزرار الصغيرة أعلى كل قسم: ⇔ تقسيم عمودي (يفصل القسم لجزئين جنب بعض يمين/يسار)، ⇕ تقسيم أفقي (يفصله لفوق وتحت)، وزر "▲/✕" لتفعيل أو إلغاء "فتحة متحركة" (يُحسب لها فريم + شتر + 3 أذرع تحريك + مسكة). اضغط على الخط الفاصل بين أي قسمين لتعديل موقع القسمة، وزر "−" الدائري عليه يدمج القسمين برجوعهما قسم واحد.',
@@ -2062,7 +2082,7 @@ if (typeof module !== 'undefined') {
       var r = computeCurtainWall(cwTree, size.w, size.h);
       leavesPU = r.openCount;
       add('main_tube', r.mainTubeLength, 'متر طولي');
-      if (r.barCloserLength > 0) add('bar_closer', r.barCloserLength, 'متر طولي');
+      if (r.barCloserLength > 0 && !isCurtainWallKind(item)) add('bar_closer', r.barCloserLength, 'متر طولي');
       if (r.openCount > 0) {
         add('open_frame', r.openFrameLength, 'متر طولي');
         add('open_shutter', r.openShutterLength, 'متر طولي');
@@ -2865,6 +2885,7 @@ if (typeof module !== 'undefined') {
       if (existing) converted.id = existing.id; // نفس رقم البند -> تعديلات الكميات اليدوية بتضل
       converted.autoSynced = true;
       converted.sourceDesignId = designId;
+      if (converted.type === 'curtainwall' && itemOv.kind && itemOv.kind[designId]) converted.frameKind = itemOv.kind[designId];
       newAutoItems.push(converted);
     });
 
