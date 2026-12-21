@@ -166,7 +166,7 @@
   // ===== فحص تلقائي لآخر نسخة منشورة (يحل مشكلة "المتصفح عم يعرض نسخة قديمة مخزنة") =====
   // 🔔 لازم تتحدث CURRENT_VERSION هون كل مرة يصير فيها تعديل جديد على هاد الملف، بنفس الوقت يلي
   // بينحدث فيه رقم النسخة تبع "index" جوا ملف version.json (لازم يترفع مع كل تحديث كمان).
-  var CURRENT_VERSION = '2026-12-14.1';
+  var CURRENT_VERSION = '2026-12-21.1';
   window.__mzVersion = CURRENT_VERSION;
   // 🆕 2026-09-25: باغ خطير لقيناه بطلب حمدي "لما بفتح تصميم من الداشبورد بيفتحلي عرض السعر، ولا تغيير
   // بيضبط الموضوع" - السبب الحقيقي: فحص "آخر نسخة منشورة" تحت (checkForUpdate) بيصير أحيانًا (خصوصًا
@@ -754,6 +754,17 @@
   .row-drag-handle{ width:100%; cursor:grab; font-size:13px; padding:1px 4px; margin-bottom:2px; letter-spacing:1px; }
   .row-drag-handle:active{ cursor:grabbing; }
   #qty-rows tr.row-dragging{ opacity:.35; }
+  /* Σ 2026-12-21 المجموع الجزئي تحت بند: شريط تحت السطر (بالشاشة والطباعة والـPDF) - ما بيدخل بأي مجموع */
+  #qty-rows tr.mz-sub-anchor > td{ position:relative; padding-bottom:calc(var(--mz-sub-n, 1) * 28px + 6px) !important; }
+  #qty-rows .mz-sub-bg{ position:absolute; left:0; right:0; height:28px; background:#e6f0f7; border-top:1.5px solid #0a5f93; pointer-events:none; z-index:2; }
+  #qty-rows .mz-sub-lbl{ position:absolute; left:4px; height:28px; display:flex; align-items:center; gap:6px; white-space:nowrap; z-index:3; font-size:13px; font-weight:800; color:#0a3d5f; }
+  #qty-rows .mz-sub-amt{ position:absolute; left:0; right:0; height:28px; line-height:28px; text-align:center; white-space:nowrap; z-index:3; font-size:14px; font-weight:800; color:#0a3d5f; }
+  #qty-rows .mz-sub-btns button{ font-size:10.5px; padding:1px 5px; }
+  #qty-rows .mz-sub-btns{ display:inline-flex; gap:3px; }
+  button.row-sub{ display:block; width:100%; margin-top:2px; font-size:11px; padding:1px 2px; color:#0a5f93; border-color:#9cc3dd; font-weight:700; }
+  button.row-sub.on{ background:#0a5f93; color:#fff; }
+  @media print{ button.row-sub, #qty-rows .mz-sub-btns{ display:none !important; } }
+  body.pdf-capturing button.row-sub, body.pdf-capturing #qty-rows .mz-sub-btns{ display:none !important; }
   /* 🧩 2026-12-05 دمج البنود */
   #qty-rows tr.mz-grp-hidden{ display:none !important; }
   #qty-rows tr.mz-grp-lead-c td > .item-input, #qty-rows tr.mz-grp-lead-c td > .w-input, #qty-rows tr.mz-grp-lead-c td > .h-input,
@@ -2902,6 +2913,7 @@ function removeQtyRow(btn){
       }
     }
   }
+  try{ mzSubCarryOnRemove(tr); }catch(e){}
   if(tr) tr.remove();
   renumber();
   recalc();
@@ -2917,6 +2929,7 @@ function removeQtyRowByUid(rowUid){
   const tr = document.querySelector('#qty-rows tr[data-row-uid="'+rowUid+'"]');
   if(!tr) return false;
   const itemName = tr.dataset.itemName || '';
+  try{ mzSubCarryOnRemove(tr); }catch(e){}
   tr.remove();
   renumber();
   recalc();
@@ -3990,6 +4003,117 @@ function mzGrpOpenDialog(){
 }
 window.mzGrpOpenDialog = mzGrpOpenDialog; window.mzGrpToggle = mzGrpToggle; window.mzGrpRename = mzGrpRename; window.mzGrpUnmerge = mzGrpUnmerge; window.mzGrpMerge = mzGrpMerge; window.mzGrpRender = mzGrpRender;
 
+/* Σ 2026-12-21 (حمدي: "بدي يكون في عندي خيار اسفل كل بند اني ضيف توتال للبنود اللي فوقه... بس ما لازم يأثر على المجموع العام"):
+   مجموع جزئي تحت أي بند = مجموع البنود من بعد آخر مجموع جزئي (أو من أول الجدول) لحد هالبند، هو ضمناً.
+   - المعلومة على السطر نفسه (data-mz-sub="1" + data-mz-sub-name للاسم المخصص) فبتنحفظ مع العرض. ما في أي سطر جديد بالجدول.
+   - بينرسم كشريط تحت البند (بالشاشة والطباعة والـPDF). الشريط نفسه بينشال من النسخة المحفوظة وبيرجع ينرسم عند الفتح.
+   - مجموع العرض والخصم والضريبة وعدد البنود والمشتريات ما بيتأثروا أبداً: الشريط عرض بس، ما فيه أي خانة .line-total.
+   - حذف البند يلي تحته المجموع: المجموع بينتقل للبند يلي فوقه (إذا ما عندو واحد). */
+const MZ_SUB_ORD = ['الأول','الثاني','الثالث','الرابع','الخامس','السادس','السابع','الثامن','التاسع','العاشر','الحادي عشر','الثاني عشر'];
+const MZ_SUB_H = 28;
+function mzSubDefaultName(n){ return 'Subtotal ' + n + ' - مجموع القسم ' + (MZ_SUB_ORD[n - 1] || n); }
+// كل المجاميع الجزئية بالترتيب: { tr, n, sum, name }
+function mzSubList(){
+  const out = []; let run = 0, n = 0;
+  document.querySelectorAll('#qty-rows tr').forEach(tr => {
+    run += parseMoney((tr.querySelector('.line-total') || {}).value) || 0;
+    if(tr.dataset.mzSub === '1'){ n++; out.push({ tr, n, sum: round2(run), name: tr.dataset.mzSubName || mzSubDefaultName(n) }); run = 0; }
+  });
+  return out;
+}
+// السطر يلي بينرسم تحته الشريط: البند نفسه، أو (إذا مخفي جوا دمج مسكّر) سطر الدمج الظاهر
+function mzSubHost(tr){
+  if(tr.classList.contains('mz-grp-hidden') && tr.dataset.mzGrp){
+    const lead = Array.from(document.querySelectorAll('#qty-rows tr[data-mz-grp]')).find(r => r.dataset.mzGrp === tr.dataset.mzGrp && !r.classList.contains('mz-grp-hidden'));
+    if(lead) return lead;
+  }
+  return tr;
+}
+function mzSubClear(root){
+  root = root || document.getElementById('qty-rows'); if(!root) return;
+  root.querySelectorAll('.mz-sub-bg, .mz-sub-lbl, .mz-sub-amt').forEach(e => e.remove());
+  root.querySelectorAll('tr.mz-sub-anchor').forEach(tr => { tr.classList.remove('mz-sub-anchor'); tr.style.removeProperty('--mz-sub-n'); if(!tr.getAttribute('style')) tr.removeAttribute('style'); });
+}
+function mzSubEnsureBtns(){
+  document.querySelectorAll('#qty-rows tr').forEach(tr => {
+    const del = tr.querySelector('button.row-remove'); if(!del) return;
+    let b = tr.querySelector('button.row-sub');
+    if(!b){
+      b = document.createElement('button'); b.type = 'button'; b.className = 'small row-sub no-print';
+      b.setAttribute('onclick', 'mzSubToggle(this)');
+      const wrap = del.closest('.row-ins-del') || del.parentNode; wrap.parentNode.insertBefore(b, wrap.nextSibling);
+    }
+    const on = tr.dataset.mzSub === '1';
+    b.textContent = on ? 'Σ✓' : 'Σ';
+    b.classList.toggle('on', on);
+    b.title = on ? 'شيل المجموع الجزئي من تحت هالبند' : 'ضيف مجموع جزئي تحت هالبند (بيجمع البنود من آخر مجموع جزئي لهون) - ما بيأثر على المجموع العام';
+  });
+}
+function mzSubRender(){
+  mzSubClear();
+  try{ mzSubEnsureBtns(); }catch(e){}
+  const list = mzSubList(); if(!list.length) return;
+  const byHost = new Map();
+  list.forEach(s => { const h = mzSubHost(s.tr); if(!byHost.has(h)) byHost.set(h, []); byHost.get(h).push(s); });
+  byHost.forEach((subs, host) => {
+    host.classList.add('mz-sub-anchor'); host.style.setProperty('--mz-sub-n', subs.length);
+    const tds = Array.from(host.children).filter(td => td.tagName === 'TD' && !td.classList.contains('elevation-cell'));
+    const itIn = host.querySelector('.item-input'), totIn = host.querySelector('.line-total');
+    const itemTd = itIn ? itIn.closest('td') : null, totTd = totIn ? totIn.closest('td') : null;
+    subs.forEach((s, i) => {
+      const bottom = (subs.length - 1 - i) * MZ_SUB_H;
+      tds.forEach(td => { const d = document.createElement('div'); d.className = 'mz-sub-bg'; d.style.bottom = bottom + 'px'; td.appendChild(d); });
+      if(itemTd){
+        const l = document.createElement('div'); l.className = 'mz-sub-lbl'; l.style.bottom = bottom + 'px'; l.setAttribute('data-no-i18n', '1');
+        l.innerHTML = `<span class="mz-sub-name" dir="auto">${mzGrpEsc(s.name)}</span><span class="no-print mz-sub-btns"><button type="button" class="small" onclick="mzSubRename(${s.n})" title="غيّر اسم المجموع">✏️</button><button type="button" class="small danger" onclick="mzSubRemove(${s.n})" title="شيل المجموع الجزئي">✕</button></span>`;
+        itemTd.appendChild(l);
+      }
+      if(totTd){
+        const a = document.createElement('div'); a.className = 'mz-sub-amt'; a.style.bottom = bottom + 'px'; a.setAttribute('data-no-i18n', '1'); a.dataset.mzSubN = s.n;
+        a.textContent = fmtMoney(s.sum); totTd.appendChild(a);
+      }
+    });
+  });
+}
+// تحديث الأرقام بس (بكل تعديل سعر/مقاس) - بدون ما نعيد بناء الشرايط
+function mzSubRenderTotals(){
+  const amts = document.querySelectorAll('#qty-rows .mz-sub-amt'); if(!amts.length) return;
+  const by = {}; mzSubList().forEach(s => { by[s.n] = s.sum; });
+  amts.forEach(a => { if(by[a.dataset.mzSubN] != null) a.textContent = fmtMoney(by[a.dataset.mzSubN]); });
+}
+function mzSubAfterChange(){ try{ renumber(); recalc(); }catch(e){} try{ if(typeof scheduleQuotationHistorySnapshot === 'function') scheduleQuotationHistorySnapshot(); }catch(e){} try{ if(typeof scheduleDesignSave === 'function') scheduleDesignSave(); }catch(e){} }
+function mzSubSet(tr, on, name){
+  if(!tr) return;
+  if(on){ tr.dataset.mzSub = '1'; if(name && String(name).trim()) tr.dataset.mzSubName = String(name).trim(); else delete tr.dataset.mzSubName; }
+  else { delete tr.dataset.mzSub; delete tr.dataset.mzSubName; }
+  mzSubAfterChange();
+}
+function mzSubToggle(btn){
+  const tr = btn && btn.closest('tr'); if(!tr) return;
+  if(tr.dataset.mzSub === '1'){ mzSubSet(tr, false); return; }
+  mzSubSet(tr, true);
+}
+function mzSubRename(n){
+  const s = mzSubList().find(x => x.n === +n); if(!s) return;
+  const v = prompt('اسم المجموع الجزئي (فاضي = الاسم التلقائي):', s.tr.dataset.mzSubName || s.name);
+  if(v == null) return;
+  if(v.trim() && v.trim() !== mzSubDefaultName(s.n)) s.tr.dataset.mzSubName = v.trim(); else delete s.tr.dataset.mzSubName;
+  mzSubAfterChange();
+}
+function mzSubRemove(n){ const s = mzSubList().find(x => x.n === +n); if(s) mzSubSet(s.tr, false); }
+// قبل حذف بند عليه مجموع جزئي: المجموع بينتقل للبند يلي فوقه (حتى ما يضيع)، إلا إذا هداك عندو واحد أصلاً
+function mzSubCarryOnRemove(tr){
+  if(!tr || tr.dataset.mzSub !== '1') return;
+  const prev = tr.previousElementSibling;
+  if(prev && prev.tagName === 'TR' && prev.dataset.mzSub !== '1'){ prev.dataset.mzSub = '1'; if(tr.dataset.mzSubName) prev.dataset.mzSubName = tr.dataset.mzSubName; }
+}
+// النسخة المحفوظة: بس العلامة على السطر، بدون الشرايط المرسومة
+function mzSubCleanHtml(html){
+  if(typeof html !== 'string' || html.indexOf('mz-sub-') < 0) return html;
+  try{ const t = document.createElement('template'); t.innerHTML = '<table><tbody>' + html + '</tbody></table>'; const tb = t.content.querySelector('tbody'); mzSubClear(tb); return tb.innerHTML; }catch(e){ return html; }
+}
+window.mzSubToggle = mzSubToggle; window.mzSubRename = mzSubRename; window.mzSubRemove = mzSubRemove; window.mzSubSet = mzSubSet; window.mzSubList = mzSubList; window.mzSubRender = mzSubRender; window.mzSubCleanHtml = mzSubCleanHtml;
+
 function renumber(){
   try{ mzEnsureRowInsertBtns(); }catch(e){}
   const rows=document.querySelectorAll('#qty-rows tr');
@@ -4019,6 +4143,7 @@ function renumber(){
   qtyCount = rows.length;
   renderElevationColumn();
   try{ mzGrpRender(); }catch(e){ console.warn('[دمج البنود]', e); }
+  try{ mzSubRender(); }catch(e){ console.warn('[المجموع الجزئي]', e); }
 }
 
 // أي جهة (واجهة) بينتمي إلها كل بند بجدول عرض السعر - أمامية/يمنى/خلفية/يسرى، أو اسم مخصص (ملحق/مطبخ/سطح...)
@@ -4391,6 +4516,7 @@ function recalc(){
 
 function recalcSummary(){
   try{ mzGrpRenderTotals(); }catch(e){}
+  try{ mzSubRenderTotals(); }catch(e){}
   let total=0;
   document.querySelectorAll('#qty-rows tr .line-total').forEach(t=>{
     total += parseMoney(t.value);
@@ -5308,7 +5434,7 @@ function captureFullQuotationData(){
     if(el) data.rows[cid] = el.innerHTML;
   });
   const qtyBody = document.getElementById('qty-rows');
-  if(qtyBody) data.qtyRowsHtml = qtyBody.innerHTML;
+  if(qtyBody) data.qtyRowsHtml = mzSubCleanHtml(qtyBody.innerHTML); // Σ الشرايط المرسومة ما بتنحفظ، بس علامة المجموع الجزئي على السطر
   data.discountManual = (document.getElementById('discount-amount')||{dataset:{}}).dataset.manual === '1';
   data.areaExtraThird = mzAreaExtraThirdForSave();
   try{
@@ -7666,7 +7792,7 @@ function mzMarkClean(){
 // 🛠️ 2026-10-06: فلتر الأمان كان بيشيل *كل* أوامر on* من السطور المحفوظة، فالسطور المفتوحة من مسودة/درايف/تحديث
 // الصفحة كانت تفقد الإنتر وتعديل السعر وزر الحذف. هلق منسمح بس بنصوص الأوامر الحرفية يلي بنولّدها إحنا (قائمة بيضاء
 // بالضبط - أي أمر تاني أو معدّل بيتشال متل قبل).
-const MZ_SAFE_HANDLERS = new Set(["onclick=insertQtyRowBelow(this)", "onblur=autoTranslateRow(this)", "onblur=autoTranslateRow(this); propagateRowEditToItems(this)", "onblur=evalSumExpression(this)", "onchange=onAlumColorChange()", "onchange=onElevationChange(this)", "onchange=onGlassTypeChange()", "onchange=toggleQuoteSection('alum-section', this.checked)", "onchange=toggleQuoteSection('glass-section', this.checked)", "onclick=addBiRow('acc-rows','Accessory / guarantee (English)','التفصيل بالعربي')", "onclick=addPayRow('Payment label (English)','نسبة الدفعة بالعربي','')", "onclick=addQtyRow()", "onclick=addSystemStatementRow()", "onclick=moveQtyRowDown(this)", "onclick=moveQtyRowUp(this)", "onclick=removeQtyRow(this)", "onclick=this.closest('.bi-row').remove()", "onclick=this.closest('.notes-item').remove()", "onclick=this.closest('.pay-row').remove()", "ondragend=onQtyRowDragEnd(event)", "ondragover=onQtyRowDragOver(event)", "ondragstart=onQtyRowDragStart(event)", "ondrop=onQtyRowDrop(event)", "oninput=onDimensionInput(this)", "oninput=onDiscountAmountInput(this)", "oninput=onDiscountPctInput(this)", "oninput=onItemTextInput(this)", "oninput=onManualTotalInput(this)", "oninput=onPriceInput(this)", "oninput=restrictToNumbersAndPlus(this); onDimensionInput(this)", "onkeydown=handleRowEnter(event)"]);
+const MZ_SAFE_HANDLERS = new Set(["onclick=insertQtyRowBelow(this)", "onblur=autoTranslateRow(this)", "onblur=autoTranslateRow(this); propagateRowEditToItems(this)", "onblur=evalSumExpression(this)", "onchange=onAlumColorChange()", "onchange=onElevationChange(this)", "onchange=onGlassTypeChange()", "onchange=toggleQuoteSection('alum-section', this.checked)", "onchange=toggleQuoteSection('glass-section', this.checked)", "onclick=addBiRow('acc-rows','Accessory / guarantee (English)','التفصيل بالعربي')", "onclick=addPayRow('Payment label (English)','نسبة الدفعة بالعربي','')", "onclick=addQtyRow()", "onclick=addSystemStatementRow()", "onclick=moveQtyRowDown(this)", "onclick=moveQtyRowUp(this)", "onclick=mzSubToggle(this)", "onclick=removeQtyRow(this)", "onclick=this.closest('.bi-row').remove()", "onclick=this.closest('.notes-item').remove()", "onclick=this.closest('.pay-row').remove()", "ondragend=onQtyRowDragEnd(event)", "ondragover=onQtyRowDragOver(event)", "ondragstart=onQtyRowDragStart(event)", "ondrop=onQtyRowDrop(event)", "oninput=onDimensionInput(this)", "oninput=onDiscountAmountInput(this)", "oninput=onDiscountPctInput(this)", "oninput=onItemTextInput(this)", "oninput=onManualTotalInput(this)", "oninput=onPriceInput(this)", "oninput=restrictToNumbersAndPlus(this); onDimensionInput(this)", "onkeydown=handleRowEnter(event)"]);
 function mzSanitizeHtml(html){
   try{
     const t = document.createElement('template');
@@ -7696,6 +7822,7 @@ const MZ_HANDLER_RULES = [
   ['button.row-drag-handle', { ondragstart:'onQtyRowDragStart(event)', ondragend:'onQtyRowDragEnd(event)' }],
   ['button.row-move-up', { onclick:'moveQtyRowUp(this)' }],
   ['button.row-move-down', { onclick:'moveQtyRowDown(this)' }],
+  ['button.row-sub', { onclick:'mzSubToggle(this)' }],
   ['tr button.row-remove', { onclick:'removeQtyRow(this)' }],
   ['.pay-row > input', { onblur:'autoTranslateRow(this)' }],
   ['.pay-row button.row-remove', { onclick:"this.closest('.pay-row').remove()" }],
