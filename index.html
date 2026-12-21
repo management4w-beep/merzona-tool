@@ -15,7 +15,7 @@
   try{ var io = indexedDB.open.bind(indexedDB); indexedDB.open = function(){ throw new Error('view-only'); }; }catch(e){}
 })();
 </script>
-<script src="kitchen-core.js?v=2026-12-21.2"></script><script src="company.js?v=2026-12-15.1"></script><script src="guillotine.js?v=2026-12-06.3"></script><script src="deck3d.js?v=2026-12-13.1"></script><!-- 🪵 أرضية خارجية (WPC Decking) --><!-- 🪟 غيوتن (شباك المقصلة) --><!-- 🏢 إعدادات الشركة (اسم، لوغو، عنوان، بنك...) -->
+<script src="mz-offline.js?v=2026-12-21.1"></script><script src="kitchen-core.js?v=2026-12-21.2"></script><script src="company.js?v=2026-12-15.1"></script><script src="guillotine.js?v=2026-12-06.3"></script><script src="deck3d.js?v=2026-12-13.1"></script><!-- 🪵 أرضية خارجية (WPC Decking) --><!-- 🪟 غيوتن (شباك المقصلة) --><!-- 🏢 إعدادات الشركة (اسم، لوغو، عنوان، بنك...) -->
 <!-- ===== MERZONA ACCESS GATE - START (لا تحذف هاد القسم إلا إذا بديت تستخدم حماية أقوى متل Cloudflare Access) ===== -->
 <style id="mz-gate-style">body{display:none!important;}</style>
 <script id="mz-error-reporter">
@@ -166,7 +166,7 @@
   // ===== فحص تلقائي لآخر نسخة منشورة (يحل مشكلة "المتصفح عم يعرض نسخة قديمة مخزنة") =====
   // 🔔 لازم تتحدث CURRENT_VERSION هون كل مرة يصير فيها تعديل جديد على هاد الملف، بنفس الوقت يلي
   // بينحدث فيه رقم النسخة تبع "index" جوا ملف version.json (لازم يترفع مع كل تحديث كمان).
-  var CURRENT_VERSION = '2026-12-21.1';
+  var CURRENT_VERSION = '2026-12-21.2';
   window.__mzVersion = CURRENT_VERSION;
   // 🆕 2026-09-25: باغ خطير لقيناه بطلب حمدي "لما بفتح تصميم من الداشبورد بيفتحلي عرض السعر، ولا تغيير
   // بيضبط الموضوع" - السبب الحقيقي: فحص "آخر نسخة منشورة" تحت (checkForUpdate) بيصير أحيانًا (خصوصًا
@@ -7848,11 +7848,37 @@ function mzRestoreHandlers(root){
 window.mzSanitizeHtml = mzSanitizeHtml;
 window.mzRestoreHandlers = mzRestoreHandlers;
 
+/* 📴 2026-12-21 (حمدي: السيستم يشتغل بلا نت ويزامن لحالو): بلا نت المسودة بتنحفظ على هالجهاز (mz-offline.js)
+   بنفس الشكل يلي بينحفظ عالدرايف بالضبط، وبتنرفع على مجلد _Drafts تبع فرعها لحالها أول ما يرجع النت. */
+function mzIsNetErr(e){ const m = String((e && (e.message || e.name)) || e || ''); return !navigator.onLine || (e && (e.name === 'TypeError' || e.name === 'AbortError')) || /Failed to fetch|NetworkError|network|Load failed|timeout|مهلة|اتصال/i.test(m); }
+async function mzSaveDraftOffline(btn, originalLabel, silent){
+  if(!(window.MZOff && MZOff.quotes)) throw new Error('الحفظ على الجهاز مش متاح بهالمتصفح');
+  { const __r = normalizeRefForCompare(document.getElementById('m-ref') && document.getElementById('m-ref').value);
+    if(currentDraftId && window.__mzDraftBoundRef && window.__mzDraftBoundRef !== __r) currentDraftId = null;
+    if(!currentDraftId) currentDraftId = generateDraftId();
+    window.__mzDraftBoundRef = __r; }
+  const data = captureFullQuotationData();
+  const refRaw = (data.fields && data.fields['m-ref']) || '';
+  const clientName = (data.fields && data.fields['m-client']) || '';
+  const branch = getBranchFromRef(refRaw);
+  const label = refRaw || clientName || 'مسودة بدون رقم مرجعي';
+  const envelope = { schema: 'merzona-draft-v1', draftId: currentDraftId, label, ref: refRaw || null, client: clientName || null, branch, savedAt: Date.now(), data, savedOffline: true };
+  await MZOff.quotes.save(envelope, getDriveRootFolderIdForBranch(branch));
+  mzMarkClean();
+  window.__mzLastOfflineDraft = { at: Date.now(), draftId: currentDraftId };
+  if(btn){ btn.textContent = '📴 انحفظت على الجهاز'; setTimeout(()=>{ if(btn){ btn.textContent = originalLabel; btn.disabled = false; } }, 2200); }
+  if(!silent || Date.now() - __mzAutoLastToast > 600000){ __mzAutoLastToast = Date.now(); showMerzonaToast('📴 ما في نت - انحفظت المسودة على هالجهاز، وبتنرفع على الدرايف لحالها أول ما يرجع النت.', true); }
+  return true;
+}
 async function saveDraftToDrive(evt, opts){
   const silent = !!(opts && opts.silent === true);
   const btn = evt && evt.target;
   const originalLabel = btn ? btn.textContent : null;
   if(btn){ btn.disabled = true; btn.textContent = '⏳ عم نحفظ المسودة...'; }
+  if(!navigator.onLine && window.MZOff && MZOff.quotes){
+    try{ return await mzSaveDraftOffline(btn, originalLabel, silent); }
+    catch(e){ if(!silent) alert('تعذّر حفظ المسودة على الجهاز: ' + ((e && e.message) || e)); if(btn){ btn.textContent = originalLabel; btn.disabled = false; } return false; }
+  }
   try{
     const token = silent ? await getGoogleAccessToken(true) : await getGoogleAccessToken();
     { const __r = normalizeRefForCompare(document.getElementById('m-ref') && document.getElementById('m-ref').value);
@@ -7878,6 +7904,7 @@ async function saveDraftToDrive(evt, opts){
     }
   }catch(e){
     console.error('[حفظ كمسودة] فشل:', e);
+    if(window.MZOff && MZOff.quotes && mzIsNetErr(e)){ try{ return await mzSaveDraftOffline(btn, originalLabel, silent); }catch(e2){ console.error('[حفظ كمسودة على الجهاز] فشل:', e2); } }
     if(silent && opts && opts.autosave){
       if(Date.now() - __mzAutoLastToast > 600000){ __mzAutoLastToast = Date.now(); showMerzonaToast('⚠️ الحفظ التلقائي للمسودة على جوجل درايف فشل (' + ((e && e.message) || e) + ') — اضغط "💾 حفظ كمسودة" يدويًا. المسودة ما عاد إلها نسخة دائمة بالمتصفح.', false); }
     }
@@ -7889,6 +7916,7 @@ async function saveDraftToDrive(evt, opts){
   return true;
 }
 window.saveDraftToDrive = saveDraftToDrive;
+if(window.MZOff && MZOff.quotes) MZOff.quotes.helpers = { token: () => getGoogleAccessToken(true) };
 
 // بتنحذف (تنترحّل - trashed:true، مش حذف نهائي) المسودة المرتبطة تلقائيًا بعد ما العرض ينحفظ بشكل
 // نهائي عالدرايف (خلص شغلها - ما عاد داعي تضل ظاهرة بسجل "المسودات" بالداشبورد). ما منوقف عملية
@@ -8279,6 +8307,12 @@ window.cancelGoogleDriveSave = cancelGoogleDriveSave;
 
 async function saveToGoogleDrive(evt){
   const btn = evt && evt.target;
+  // 📴 الحفظ النهائي (رقم العرض، الـPDF، الدرايف، سجل العروض) بدو نت - بلا نت منحفظ مسودة على الجهاز وبتنرفع لحالها
+  if(!driveSaveInProgress && !navigator.onLine && window.MZOff && MZOff.quotes){
+    try{ await mzSaveDraftOffline(null, null, true); alert('📴 ما في نت هلق.\n\nالحفظ النهائي للعرض (الـ PDF وسجل العروض) بدو نت، فحفظتلك العرض كمسودة على هالجهاز - بتنرفع على الدرايف لحالها أول ما يرجع النت، وبعدها بتعمل الحفظ النهائي.'); }
+    catch(e){ alert('📴 ما في نت، وما قدرت إحفظ المسودة على الجهاز: ' + ((e && e.message) || e)); }
+    return;
+  }
   if(driveSaveInProgress){
     // العملية شغالة أصلًا - كبسة تانية عالزر نفسه = إلغاء فوري (متل ما توقّع المستخدم بالضبط)
     console.log('[Drive Save] المستخدم ألغى بإعادة الضغط عالزر -', new Date().toLocaleTimeString());
