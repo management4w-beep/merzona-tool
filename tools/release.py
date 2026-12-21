@@ -14,7 +14,10 @@ import os, re, sys, json, shutil, subprocess, tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PAGES = ['Dashboard.html', 'index.html', 'accounting.html', 'procurement.html', 'designer.html', 'salary.html', 'sign.html', 'survey.html', 'survey-sw.js', 'techcat.html', 'techcat-sec.js',
-         'catalog.html', 'about.html', 'privacy.html', 'acct-core.js', 'company.js', 'cad-import.js', 'house3d.js', 'guillotine.js', 'deck3d.js', 'real3d.js', 'kitchen.html', 'kitchen-core.js', 'kitchen3d.js', 'kitchen-plan.js', 'kitchen-draw.js', 'pdf-text.js', 'dwg-read.js', 'mz-i18n.js', 'i18n-en-acct.js', 'i18n-en-dash.js', 'i18n-en-proc.js', 'version.json']
+         'catalog.html', 'about.html', 'privacy.html', 'acct-core.js', 'company.js', 'cad-import.js', 'house3d.js', 'guillotine.js', 'deck3d.js', 'real3d.js', 'kitchen.html', 'kitchen-core.js', 'kitchen3d.js', 'kitchen-plan.js', 'kitchen-draw.js', 'pdf-text.js', 'dwg-read.js', 'mz-i18n.js', 'i18n-en-acct.js', 'i18n-en-dash.js', 'i18n-en-proc.js', 'version.json',
+         # 📱 2026-12-21: التطبيق بلا نت
+         'sw.js', 'mz-offline.js', 'manifest.webmanifest', 'img/app-icon-180.png', 'img/app-icon-192.png', 'img/app-icon-512.png', 'img/app-icon-maskable-512.png']
+BINARY = ('.png', '.jpg', '.jpeg', '.webp', '.ico')
 PROD_EXTRA_DIRS = ['tests', 'tools', 'fonts', 'catalog-images/tc']
 BASE = 'https://management4w-beep.github.io/merzona-tool/'
 BANNER = ('<div id="mzBetaRibbon" style="position:fixed;left:8px;bottom:8px;z-index:2147483000;background:#c0392b;color:#fff;'
@@ -106,6 +109,8 @@ def sufiya_transform(name, text, profile):
                          ('MERZONA', profile['nameEn'].upper()), ('Merzona', profile['nameEn']), ('ميرزونا', profile['nameAr']), ('مرزونا', profile['nameAr'])]:
                 text = text.replace(x, y)
         text = text.replace('<title>M-Q-260</title>', '<title>' + profile['branches']['syria'].get('refPrefix', 'S') + '-Q-260</title>', 1)
+    if name == 'manifest.webmanifest':  # 📱 اسم التطبيق على الموبايل
+        text = text.replace('ميرزونا', profile['nameAr']).replace('Merzona', profile['nameEn'])
     return text
 
 def build_sufiya(dest):
@@ -113,7 +118,7 @@ def build_sufiya(dest):
     profile = json.load(open(os.path.join(sd, 'profile.json'), encoding='utf8'))
     for f in PAGES:
         src = os.path.join(ROOT, f)
-        if f in SUFIYA['skip'] or not os.path.exists(src): continue
+        if f in SUFIYA['skip'] or not os.path.exists(src) or f.lower().endswith(BINARY): continue  # الصور: صور صوفيه تحت
         t = open(src, encoding='utf8').read()
         open(os.path.join(dest, f), 'w', encoding='utf8').write(sufiya_transform(f, t, profile))
     for d in ['fonts', 'catalog-images']:
@@ -125,6 +130,14 @@ def build_sufiya(dest):
     for n in ['logo-mark.png', 'logo-light-mark.png']: shutil.copy(os.path.join(sd, 'logo-vertical.png'), os.path.join(img, n))
     shutil.copy(os.path.join(sd, 'icon.png'), os.path.join(img, 'catalog-icon.png'))
     shutil.copy(os.path.join(sd, 'icon.png'), os.path.join(img, 'sufiya-icon.png'))
+    # 📱 أيقونات التطبيق (manifest) = أيقونة صوفيه
+    try:
+        from PIL import Image
+        ic = Image.open(os.path.join(sd, 'icon.png')).convert('RGB')
+        for n, sz in [('app-icon-180.png', 180), ('app-icon-192.png', 192), ('app-icon-512.png', 512), ('app-icon-maskable-512.png', 512)]:
+            ic.resize((sz, sz), Image.LANCZOS).save(os.path.join(img, n))
+    except Exception:
+        for n in ['app-icon-180.png', 'app-icon-192.png', 'app-icon-512.png', 'app-icon-maskable-512.png']: shutil.copy(os.path.join(sd, 'icon.png'), os.path.join(img, n))
     open(os.path.join(dest, '.nojekyll'), 'w').close()
     return profile
 
@@ -172,7 +185,7 @@ def main():
             dest = os.path.join(tmp, 'beta'); os.makedirs(dest, exist_ok=True)
             for f in PAGES:
                 src = os.path.join(ROOT, f)
-                if not os.path.exists(src): continue
+                if not os.path.exists(src) or f.lower().endswith(BINARY): continue  # الصور بتنتسخ مع img تحت
                 t = open(src, encoding='utf8').read()
                 open(os.path.join(dest, f), 'w', encoding='utf8').write(beta_transform(f, t))
             shutil.rmtree(os.path.join(dest, 'img'), ignore_errors=True)

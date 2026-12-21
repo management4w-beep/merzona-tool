@@ -29,7 +29,7 @@ def prepare():
     tmp = tempfile.mkdtemp(prefix='mz-e2e-')
     for f in os.listdir(SRC):
         p = os.path.join(SRC, f)
-        if os.path.isfile(p) and (f.endswith('.html') or f.endswith('.js') or f.endswith('.json')): shutil.copy(p, tmp)
+        if os.path.isfile(p) and (f.endswith('.html') or f.endswith('.js') or f.endswith('.json') or f.endswith('.webmanifest')): shutil.copy(p, tmp)
     img = os.path.join(SRC, 'img') if os.path.isdir(os.path.join(SRC, 'img')) else os.path.join(ROOT, 'img')
     if os.path.isdir(img): shutil.copytree(img, os.path.join(tmp, 'img'))
     tc = os.path.join(SRC, 'catalog-images', 'tc') if os.path.isdir(os.path.join(SRC, 'catalog-images', 'tc')) else os.path.join(ROOT, 'catalog-images', 'tc')
@@ -5574,14 +5574,291 @@ async def t_slow_diag(p, b, port):
     check(not errs, 'بلا أخطاء ' + str(errs[:3]))
     await ctx.close()
 
+# ───────── 📴 2026-12-21: التطبيق بلا نت (PWA) + صف انتظار المحاسبة + مسودات العروض ─────────
+def _acct_http(aport, method, path, body=None, dev='OWNERDEV', sess=''):
+    import urllib.request
+    h = {'Content-Type': 'application/json', 'x-device': dev}
+    if sess: h['x-session'] = sess
+    r = urllib.request.Request(f'http://127.0.0.1:{aport}' + path, data=json.dumps(body).encode() if body is not None else None, headers=h, method=method)
+    try:
+        with urllib.request.urlopen(r) as resp: return resp.status, json.loads(resp.read() or b'{}')
+    except urllib.error.HTTPError as e: return e.code, json.loads(e.read() or b'{}')
+
+async def t_offline_app(p, b, port):
+    """📱 التطبيق: manifest بأيقونات ميرزونا، sw.js بيتسجّل، والشاشات بتفتح بلا نت (الداشبورد، المحاسبة، عرض السعر)"""
+    print('• 📱 التطبيق بلا نت (manifest + sw.js)')
+    ctx = await b.new_context(viewport={"width": 1300, "height": 900}, service_workers='allow')
+    await ctx.add_init_script("localStorage.setItem('merzona-device-token','dev1');localStorage.setItem('merzona-access-status','approved');localStorage.setItem('merzona-session-token','s1');")
+    async def srv(route):
+        u = route.request.url
+        body = {'status': 'approved', 'isOwner': True} if '/access/status' in u else ({'isOwnerDevice': True} if '/users/status' in u else {})
+        await route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
+    await ctx.route(SRV + '/**', srv)
+    await ctx.route('https://www.googleapis.com/**', lambda r: r.fulfill(status=401, body='{}'))
+    pg = await ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200])); pg.on('dialog', lambda d: asyncio.ensure_future(d.accept()))
+    try:
+        await pg.goto(f'http://127.0.0.1:{port}/Dashboard.html'); await pg.wait_for_timeout(3000)
+        man = await pg.evaluate("(async()=>{ const l = document.querySelector('link[rel=manifest]'); const r = await fetch(l.href); const j = await r.json(); const ok = []; for(const i of j.icons){ const x = await fetch(new URL(i.src, l.href)); ok.push(x.ok && (x.headers.get('content-type')||'').indexOf('image/png') === 0); } return { name: j.short_name, display: j.display, start: j.start_url, icons: j.icons.map(i => i.sizes + ':' + i.purpose), iconsOk: ok, dir: j.dir }; })()")
+        check(man['name'] == 'ميرزونا' and man['display'] == 'standalone' and man['dir'] == 'rtl' and all(man['iconsOk']) and '512x512:maskable' in man['icons'] and '192x192:any' in man['icons'], 'ملف التطبيق: اسم ميرزونا، بيفتح كتطبيق، أيقونات 192/512/maskable موجودة ' + str(man))
+        sw = await pg.evaluate("Promise.race([navigator.serviceWorker.ready.then(r => !!r.active && r.scope), new Promise(r => setTimeout(() => r('timeout'), 15000))])")
+        check(isinstance(sw, str) and sw.endswith(f'127.0.0.1:{port}/'), 'sw.js اتسجّل على كل الموقع: ' + str(sw))
+        await pg.wait_for_timeout(2500)
+        cached = await pg.evaluate("(async()=>{ const ks = await caches.keys(); const out = {}; for(const k of ks){ const c = await caches.open(k); out[k] = (await c.keys()).map(r => new URL(r.url).pathname.replace(/^\\//, '')); } return out; })()")
+        allc = sum(cached.values(), [])
+        check(all(x in allc for x in ['Dashboard.html', 'index.html', 'accounting.html', 'acct-core.js', 'mz-offline.js']) and not any('version.json' in x for x in allc), 'الشاشات انحفظت على الجهاز (وversion.json لا) ' + str(sorted(cached.keys())))
+        check(all(k.startswith('mzapp:/:') for k in cached.keys()), 'اسم المخزن فيه مسار الموقع (ميرزونا وصوفيه ما بيختلطوا) ' + str(list(cached.keys())))
+        # بلا نت: الشاشات بتفتح من الجهاز
+        await ctx.set_offline(True)
+        await pg.reload(); await pg.wait_for_timeout(3500)
+        t = await pg.evaluate("document.title + '|' + (document.body ? document.body.innerText.length : 0)")
+        check(t.startswith('Merzona|') and int(t.split('|')[1]) > 200, 'الداشبورد فتح بلا نت ' + t)
+        pill = await pg.evaluate("(document.getElementById('mzOffPill')||{}).textContent || ''")
+        check('بلا نت' in pill, 'شارة «📴 بلا نت» ظاهرة: ' + pill)
+        p2 = await ctx.new_page(); p2.on('pageerror', lambda e: errs.append(str(e)[:200]))
+        await p2.goto(f'http://127.0.0.1:{port}/accounting.html'); await p2.wait_for_timeout(3000)
+        at = await p2.evaluate("document.title + '|' + (document.getElementById('app') ? document.getElementById('app').innerText.slice(0, 200) : 'NOAPP')")
+        check('المحاسبة' in at and 'ما في نسخة محفوظة' in at, 'المحاسبة فتحت بلا نت (وبتقول بوضوح إنو ما في نسخة محفوظة لهالمستخدم) ' + at[:160])
+        p3 = await ctx.new_page(); p3.on('pageerror', lambda e: errs.append('Q:' + str(e)[:200])); p3.on('dialog', lambda d: asyncio.ensure_future(d.accept()))
+        await p3.goto(f'http://127.0.0.1:{port}/index.html'); await p3.wait_for_timeout(4000)
+        qt = await p3.evaluate("!!document.getElementById('m-client') && typeof addQtyRow === 'function'")
+        check(qt, 'عرض السعر فتح بلا نت')
+        # مسودة عرض بلا نت ← بتنحفظ على الجهاز، وبتظهر بالداشبورد
+        await p3.fill('#m-client', 'زبون بلا نت'); await p3.dispatch_event('#m-client', 'input')
+        await p3.evaluate("addQtyRow(1500, 1200, 2, '', 0)")
+        ok = await p3.evaluate("saveDraftToDrive(null, {})")
+        q = await p3.evaluate("MZOff.quotes.list().then(l => l.map(x => [x.env.client, x.root ? 1 : 0, x.env.data && x.env.data.fields ? x.env.data.fields['m-client'] : '']))")
+        check(ok is True and len(q) == 1 and q[0][0] == 'زبون بلا نت' and q[0][1] == 1, 'مسودة العرض انحفظت على الجهاز بلا نت ' + str(q))
+        await pg.evaluate("mzRenderLocalDrafts()"); await pg.wait_for_timeout(600)
+        ld = await pg.evaluate("(document.getElementById('localDraftsArea')||{}).innerText || ''")
+        check('زبون بلا نت' in ld and 'لسا ما انرفعت' in ld, 'الداشبورد بيبيّن المسودة يلي على الجهاز')
+        # «حفظ نهائي» بلا نت ← رسالة واضحة + مسودة (ما بيعلق)
+        await p3.evaluate("window.__al = []; window.alert = function(m){ window.__al.push(String(m)); }")
+        await p3.evaluate("saveToGoogleDrive(null)")
+        al = await p3.evaluate("window.__al.join('|')")
+        check('بدو نت' in al and 'مسودة على هالجهاز' in al, 'الحفظ النهائي بلا نت: رسالة واضحة وانحفظت مسودة ' + al[:120])
+        # النت رجع ← المسودة بتنرفع على _Drafts بالدرايف (عن طريق السيرفر) وبتنشال من الجهاز
+        up = []
+        async def gfake(route):
+            u = route.request.url; m = route.request.method
+            if '/gdrive/drive/v3/files?' in u and m == 'GET': return await route.fulfill(status=200, content_type='application/json', body=json.dumps({'files': [{'id': 'FOLDER1', 'name': '_Drafts'}] if 'folder' in urllib.parse.unquote(u) else []}))
+            if '/gdrive/upload/drive/v3/files' in u and m == 'POST':
+                up.append(route.request.post_data_buffer.decode('utf8', 'ignore')); return await route.fulfill(status=200, content_type='application/json', body='{"id":"NEW1"}')
+            body = {'status': 'approved', 'isOwner': True} if '/access/status' in u else ({'isOwnerDevice': True} if '/users/status' in u else {})
+            await route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
+        await ctx.unroute(SRV + '/**'); await ctx.route(SRV + '/**', gfake)
+        await ctx.set_offline(False)
+        await pg.wait_for_timeout(5000)
+        left = await pg.evaluate("MZOff.quotes.list().then(l => l.length)")
+        up = [x for x in up if '_state.json' not in x]  # (الداشبورد بيكتب ملف حالة المهملات تبعو - مش من شغلنا)
+        check(left == 0 and len(up) == 1 and 'FOLDER1' in up[0] and 'زبون بلا نت' in up[0], 'رجع النت: المسودة انرفعت على _Drafts وانشالت من الجهاز (رفعات: %d، باقي: %d)' % (len(up), left))
+        check(not errs, 'بلا أخطاء جافاسكربت ' + str(errs[:3]))
+    finally:
+        await ctx.close()
+
+async def t_offline_acct(p, b, port):
+    """📒 المحاسبة بلا نت: نسخة الدفتر على الجهاز لكل مستخدم، قيود برقم مؤقت، مزامنة بالترتيب بأرقام السيرفر، بلا تكرار، تعارض، رفض، وفصل المستخدمين"""
+    print('• 📒 المحاسبة بلا نت + المزامنة')
+    import subprocess
+    sdir = os.environ.get('MZ_SERVER_DIR') or os.path.join(os.path.dirname(ROOT), 'merzona-server')
+    proc = subprocess.Popen(['node', os.path.join(ROOT, 'tests', 'e2e', 'fake_acct.js'), sdir], stdout=subprocess.PIPE, text=True)
+    aport = int(proc.stdout.readline().split()[1])
+    net = {'off': False, 'lose_reply': 0, 'books_only_syria': False, 'posts': []}
+    ctx = await b.new_context(viewport={"width": 1300, "height": 900}, service_workers='allow')
+    await ctx.add_init_script("try{ if(!localStorage.getItem('merzona-device-token')) localStorage.setItem('merzona-device-token','OWNERDEV'); localStorage.setItem('merzona-access-status','approved'); if(!localStorage.getItem('merzona-acct-book')) localStorage.setItem('merzona-acct-book','syria'); }catch(e){}")
+    async def fwd(route):
+        u = route.request.url
+        if '/access/status' in u: return await route.fulfill(status=200, content_type='application/json', body=json.dumps({'status': 'approved', 'isOwner': True}))
+        if '/users/status' in u: return await route.fulfill(status=200, content_type='application/json', body=json.dumps({'isOwnerDevice': True}))
+        if '/acct/' in u:
+            if net['off']: return await route.abort('internetdisconnected')  # (route.fetch ما بيتأثر بـ set_offline)
+            resp = await route.fetch(url=u.replace(SRV, f'http://127.0.0.1:{aport}'))
+            if route.request.method == 'POST' and net.get('abort_posts', 0) > 0:  # نت ضعيف: الطلب ما وصل أصلاً
+                net['abort_posts'] -= 1; return await route.abort('connectionreset')
+            if route.request.method == 'POST':
+                net['posts'].append(json.loads(route.request.post_data or '{}'))
+                if net['lose_reply'] > 0:  # الطلب وصل السيرفر وانحفظ، بس الرد ضاع بالطريق
+                    net['lose_reply'] -= 1; return await route.abort('connectionreset')
+            if route.request.method == 'GET' and net['books_only_syria'] and u.split('?')[0].rstrip('/').endswith('/acct/syria'):
+                j = await resp.json(); j['me']['books'] = ['syria']
+                return await route.fulfill(response=resp, body=json.dumps(j))
+            return await route.fulfill(response=resp)
+        await route.fulfill(status=200, content_type='application/json', body='{}')
+    await ctx.route(SRV + '/**', fwd)
+    pg = await ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200])); pg.on('dialog', lambda d: asyncio.ensure_future(d.accept()))
+    async def setoff(v):
+        net['off'] = v; await ctx.set_offline(v)
+    S = "window.__acctT.S()"
+    def srvbook():
+        st, j = _acct_http(aport, 'GET', '/acct/syria'); return j['book']
+    try:
+        b0 = srvbook()
+        cash0 = None
+        await pg.goto(f'http://127.0.0.1:{port}/accounting.html'); await pg.wait_for_timeout(3000)
+        await pg.evaluate("navigator.serviceWorker.ready"); await pg.wait_for_timeout(1500)
+        await pg.reload(); await pg.wait_for_timeout(2500)
+        on0 = await pg.evaluate(S + ".offline === false && !!" + S + ".book")
+        check(on0, 'الدفتر فتح من السيرفر')
+        cash0 = await pg.evaluate("AcctCore.balances(" + S + ".srvBook, {})['1000'] ? AcctCore.balances(" + S + ".srvBook, {})['1000'].net : 0")
+        cnt = await pg.evaluate("MZOff.acct.readCache('syria').then(c => !!(c && c.v && c.v.book && c.v.me))")
+        check(cnt, 'نسخة من الدفتر انحفظت على الجهاز (لهالمستخدم)')
+        # ── بلا نت ──
+        await setoff(True)
+        await pg.reload(); await pg.wait_for_timeout(3500)
+        st = await pg.evaluate(S + ".offline + '|' + document.getElementById('offBar').innerText")
+        check(st.startswith('true|') and 'بلا نت' in st, 'بلا نت: الدفتر فتح من الجهاز مع شريط «بلا نت» ' + st[:80])
+        # مصروف من الشاشة (نفس نموذج الحفظ العادي)
+        await pg.click("button[data-tab='purch']"); await pg.wait_for_timeout(400)
+        await pg.click("button[data-new='expense']"); await pg.wait_for_timeout(600)
+        await pg.evaluate("""() => { document.getElementById('fA').value = '1000'; const tr = document.querySelector('.lines tbody tr'); const ins = tr.querySelectorAll('input'); ins[0].value = 'مازوت للمولدة'; ins[0].dispatchEvent(new Event('input', {bubbles:true}));
+          const sel = tr.querySelector('select'); sel.value = '6300'; sel.dispatchEvent(new Event('change', {bubbles:true})); const n = tr.querySelector('input.num'); n.value = '37.5'; n.dispatchEvent(new Event('input', {bubbles:true})); }""")
+        await pg.click('.mf .pri'); await pg.wait_for_timeout(1200)
+        e1 = await pg.evaluate("Object.values(" + S + ".book.docs).filter(d => d.__pending && d.type === 'expense').map(d => [d.no, d.lines[0].amount, d.__pending.status])")
+        check(len(e1) == 1 and e1[0][0] == 'مؤقت-1' and e1[0][1] == 37.5 and e1[0][2] == 'pending', 'مصروف بلا نت انحفظ برقم مؤقت ' + str(e1))
+        await pg.evaluate("document.querySelectorAll('.modal-bg').forEach(m => m.remove())")
+        # زبون جديد + فاتورة + سند قبض مطبّق عليها - كلهن بلا نت ومربوطين ببعض بأرقام مؤقتة
+        r = await pg.evaluate("window.__acctT.op('saveParty', { name: 'زبون بلا نت', kind: 'customer' })")
+        pid = r['party']['id']
+        check(r.get('queued') and pid.startswith('tmp_'), 'زبون جديد بلا نت (رقم مؤقت) ' + pid)
+        r = await pg.evaluate("(pid) => window.__acctT.op('saveDoc', { type: 'invoice', date: '2026-12-20', partyId: pid, currency: 'USD', project: 'فيلا بلا نت', lines: [{ desc: 'شباك سحاب', acct: '4000', qty: 2, price: 450.25, tax: false }] })", pid)
+        inv = r['doc']['id']; inv_no = r['doc']['no']
+        r2 = await pg.evaluate("(a) => window.__acctT.op('saveDoc', { type: 'receipt', date: '2026-12-21', partyId: a[0], currency: 'USD', acct: '1000', amount: 500, applies: [{ docId: a[1], amount: 500 }] })", [pid, inv])
+        check(inv_no == 'مؤقت-3' and r2['doc']['no'] == 'مؤقت-4' and r2['doc']['applies'][0]['docId'] == inv, 'فاتورة وسند قبض مربوطين بأرقام مؤقتة ' + inv_no + ' / ' + r2['doc']['no'])
+        ob = await pg.evaluate("[AcctCore.openBalanceOf(" + S + ".book, '" + inv + "'), AcctCore.balances(" + S + ".book, {})['1000'].net]")
+        check(abs(ob[0] - 400.5) < 1e-9 and abs(ob[1] - (cash0 - 37.5 + 500)) < 1e-9, 'الحسابات بلا نت مظبوطة: باقي الفاتورة 400.5 والصندوق ' + str(ob))
+        # تعديل حركة لسا بالصف ← بتتبدّل (ما بتتكرر)
+        exp_tmp = await pg.evaluate("Object.values(" + S + ".book.docs).find(d => d.no === 'مؤقت-1').id")
+        await pg.evaluate("(id) => { const d = JSON.parse(JSON.stringify(" + S + ".book.docs[id])); d.lines[0].amount = 40; delete d.__pending; return window.__acctT.op('saveDoc', d); }", exp_tmp)
+        q = await pg.evaluate("MZOff.acct.list('syria').then(l => l.map(x => [x.op, x.tmpNo || '', x.data.lines ? x.data.lines[0].amount : null]))")
+        check(len(q) == 4 and q[0] == ['saveDoc', 'مؤقت-1', 40], 'تعديل المصروف المؤقت بدّلو بالصف (4 حركات) ' + str(q))
+        # مرفق على المصروف المؤقت
+        await pg.evaluate("(id) => window.__acctT.upload(id, [new File([new Uint8Array([37,80,68,70,45,49])], 'fatora.pdf', { type: 'application/pdf' })])", exp_tmp)
+        q = await pg.evaluate("MZOff.acct.list('syria').then(l => l.map(x => x.op))")
+        check(q == ['saveDoc', 'saveParty', 'saveDoc', 'saveDoc', 'addDocFile'], 'المرفق انحفظ بالصف بعد الحركات ' + str(q))
+        # إلغاء مستند موجود بالسيرفر بلا نت
+        # (منعمل مستند بالسيرفر من جهاز تاني أول)
+        st_, j = _acct_http(aport, 'POST', '/acct/syria/op', {'op': 'saveDoc', 'data': {'type': 'expense', 'date': '2026-12-19', 'currency': 'USD', 'acct': '1000', 'lines': [{'desc': 'قرطاسية', 'acct': '6300', 'amount': 12}]}})
+        other = j['doc']
+        # السيرفر بعدو ما شاف ولا حركة من هالجهاز
+        cnt_srv = len([d for d in srvbook()['docs'].values() if d.get('createdBy') == 'المالك'])
+        check(cnt_srv == len([d for d in b0['docs'].values() if d.get('createdBy') == 'المالك']) + 1, 'بلا نت ما وصل ولا شي للسيرفر')
+        # ── رجع النت ──
+        await setoff(False)
+        await pg.wait_for_timeout(6000)
+        q = await pg.evaluate("MZOff.acct.list('syria').then(l => l.length)")
+        B = srvbook()
+        mine = [d for d in B['docs'].values() if d.get('project') == 'فيلا بلا نت' or (d.get('lines') and d['lines'][0].get('desc') == 'مازوت للمولدة') or (d.get('type') == 'receipt' and d.get('amount') == 500)]
+        nos = sorted(d['no'] for d in mine)
+        check(q == 0 and len(mine) == 3 and all(n.startswith('S-') for n in nos), 'رجع النت: كل الصف انبعت بأرقام السيرفر الحقيقية ' + str(nos))
+        party = [x for x in B['parties'].values() if x['name'] == 'زبون بلا نت']
+        inv_s = [d for d in mine if d['type'] == 'invoice'][0]; rc_s = [d for d in mine if d['type'] == 'receipt'][0]; ex_s = [d for d in mine if d['type'] == 'expense'][0]
+        check(len(party) == 1 and inv_s['partyId'] == party[0]['id'] and rc_s['applies'][0]['docId'] == inv_s['id'] and rc_s['partyId'] == party[0]['id'], 'الأرقام المؤقتة انربطت صح: الزبون ← الفاتورة ← السند')
+        check(ex_s['lines'][0]['amount'] == 40 and len(ex_s.get('files') or []) == 1 and ex_s['files'][0]['name'] == 'fatora.pdf', 'المصروف بالتعديل (40) ومعو المرفق ' + str(ex_s.get('files')))
+        await pg.wait_for_timeout(1500)
+        view = await pg.evaluate("[" + S + ".offline, " + S + ".queue.length, AcctCore.balances(" + S + ".book, {})['1000'].net, Object.values(" + S + ".book.docs).some(d => d.__pending)]")
+        check(view[0] is False and view[1] == 0 and abs(view[2] - (cash0 - 40 + 500 - 12)) < 1e-9 and view[3] is False, 'الصفحة رجعت للسيرفر: الصندوق مطابق 100% ' + str(view) + ' متوقع ' + str(cash0 - 40 + 500 - 12))
+        # ── الرد ضاع (الطلب وصل وانحفظ) ← بينعاد من الصف بنفس رقم العملية والسيرفر ما بيحفظو مرتين ──
+        net['lose_reply'] = 1; net['posts'] = []
+        r = await pg.evaluate("window.__acctT.op('saveDoc', { type: 'expense', date: '2026-12-21', currency: 'USD', acct: '1000', lines: [{ desc: 'رد ضايع', acct: '6300', amount: 9 }] })")
+        check(r.get('queued') is True, 'الرد ضاع ← الحركة راحت عالصف بنفس رقم العملية')
+        await pg.wait_for_timeout(3500)
+        lost = [d for d in srvbook()['docs'].values() if d.get('lines') and d['lines'][0].get('desc') == 'رد ضايع']
+        cops = [x.get('clientOpId') for x in net['posts'] if x.get('data', {}).get('lines', [{}])[0].get('desc') == 'رد ضايع']
+        check(len(lost) == 1 and len(cops) == 2 and cops[0] == cops[1], 'انبعتت مرتين بنفس الرقم والسيرفر حفظها مرة وحدة بس (%d)' % len(lost))
+        # ── نت ضعيف ومزامنة متكررة: 3 حركات بلا نت، النت بيرجع ويقطع بنص الإرسال، وكبسات «ابعت» كتير من نافذتين ──
+        await setoff(True); await pg.wait_for_timeout(300)
+        for k in range(3):
+            await pg.evaluate("(k) => window.__acctT.op('saveDoc', { type: 'expense', date: '2026-12-21', currency: 'USD', acct: '1000', lines: [{ desc: 'نت ضعيف ' + k, acct: '6300', amount: 1 + k }] })", k)
+        net['abort_posts'] = 1; net['posts'] = []
+        await setoff(False); await pg.wait_for_timeout(2500)
+        mid = await pg.evaluate("MZOff.acct.list('syria').then(l => l.length)")
+        pg2 = await ctx.new_page(); pg2.on('pageerror', lambda e: errs.append('P2:' + str(e)[:200]))
+        await pg2.goto(f'http://127.0.0.1:{port}/accounting.html'); await pg2.wait_for_timeout(2000)
+        await asyncio.gather(pg.evaluate("Promise.all([MZOff.acct.sync(), MZOff.acct.sync(), MZOff.acct.sync()])"), pg2.evaluate("Promise.all([MZOff.acct.sync(), MZOff.acct.sync()])"))
+        await pg.wait_for_timeout(1500)
+        weak = sorted([d for d in srvbook()['docs'].values() if d.get('lines') and str(d['lines'][0].get('desc', '')).startswith('نت ضعيف')], key=lambda d: d['no'])
+        sent_ = [x for x in net['posts'] if str(x.get('data', {}).get('lines', [{}])[0].get('desc', '')).startswith('نت ضعيف')]
+        check(len(weak) == 3 and [d['lines'][0]['desc'] for d in weak] == ['نت ضعيف 0', 'نت ضعيف 1', 'نت ضعيف 2'] and len(sent_) == 3, 'نت بيقطع + 5 كبسات «ابعت» من نافذتين: 3 حركات بالترتيب، كل وحدة انبعتت مرة (بعد الانقطاع ضل بالصف %d) ' % mid + str([d['no'] for d in weak]))
+        await pg2.close()
+        # ── تعارض: عدّلت مستند بلا نت، وحدا تاني عدّلو بالسيرفر بنفس الوقت ──
+        await pg.evaluate(S + ".srvBook && 0"); await pg.evaluate("window.__acctT.load()"); await pg.wait_for_timeout(1200)
+        await setoff(True); await pg.wait_for_timeout(300)
+        await pg.evaluate("(id) => { const d = JSON.parse(JSON.stringify(" + S + ".book.docs[id])); d.lines[0].amount = 15; d.baseVersion = d.updatedAt || d.createdAt; return window.__acctT.op('saveDoc', d); }", other['id'])
+        cur = srvbook()['docs'][other['id']]
+        _acct_http(aport, 'POST', '/acct/syria/op', {'op': 'saveDoc', 'data': dict(cur, lines=[{'desc': 'قرطاسية', 'acct': '6300', 'amount': 13}], baseVersion=cur.get('updatedAt') or cur.get('createdAt'))})
+        await setoff(False); await pg.wait_for_timeout(5000)
+        cf = await pg.evaluate("MZOff.acct.list('syria').then(l => l.map(x => x.status))")
+        check(cf == ['conflict'] and srvbook()['docs'][other['id']]['lines'][0]['amount'] == 13, 'تعارض: ما انكتب فوق تعديل الغير، وصار «تعارض» ' + str(cf))
+        await pg.evaluate("window.__acctT.view('" + other['id'] + "')"); await pg.wait_for_timeout(500)
+        box = await pg.evaluate("document.querySelector('.modal').innerText")
+        check('تعارض' in box or 'عدّلو' in box or 'غيرك' in box or 'حدا تاني' in box, 'نافذة الحركة بتشرح التعارض وبتعطي خيارين')
+        await pg.click("[data-qact='force']"); await pg.wait_for_timeout(4000)
+        cf = await pg.evaluate("MZOff.acct.list('syria').then(l => l.length)")
+        check(cf == 0 and srvbook()['docs'][other['id']]['lines'][0]['amount'] == 15, 'اختار «تعديلي فوق الجديد» ← انحفظ تعديلو (15)')
+        # ── رفض من السيرفر: فترة انقفلت وهو بلا نت ← «ما انقبل» والحركة المربوطة فيها بتستنى ──
+        await pg.evaluate("window.__acctT.load()"); await pg.wait_for_timeout(1000)
+        await setoff(True); await pg.wait_for_timeout(300)
+        r = await pg.evaluate("window.__acctT.op('saveDoc', { type: 'invoice', date: '2026-12-01', partyId: '" + party[0]['id'] + "', currency: 'USD', lines: [{ desc: 'قديم', acct: '4000', qty: 1, price: 100 }] })")
+        old_inv = r['doc']['id']
+        await pg.evaluate("(id) => window.__acctT.op('saveDoc', { type: 'receipt', date: '2026-12-21', partyId: '" + party[0]['id'] + "', currency: 'USD', acct: '1000', amount: 100, applies: [{ docId: id, amount: 100 }] })", old_inv)
+        settings = srvbook()['settings']
+        _acct_http(aport, 'POST', '/acct/syria/op', {'op': 'saveSettings', 'data': dict(settings, lockDate='2026-12-10')})
+        await setoff(False); await pg.wait_for_timeout(5000)
+        sts = await pg.evaluate("MZOff.acct.list('syria').then(l => l.map(x => x.status))")
+        check(sts == ['error', 'blocked'], 'الفاتورة المرفوضة «ما انقبلت» والسند المربوط فيها بيستنى (ما انبعت لحالو) ' + str(sts))
+        bar = await pg.evaluate("document.getElementById('offBar').innerText")
+        check('بدها مراجعة' in bar, 'الشريط بيبيّن إنو في حركات بدها مراجعة')
+        # بيشيلهن من الجهاز (إلغاء الحركة المؤقتة = بتنشال)
+        rc_tmp = await pg.evaluate("MZOff.acct.list('syria').then(l => l[1].tmpId)")
+        await pg.evaluate("(id) => window.__acctT.op('voidDoc', { id: id, reason: 'x' })", rc_tmp)
+        await pg.evaluate("(id) => window.__acctT.op('voidDoc', { id: id, reason: 'x' })", old_inv)
+        left = await pg.evaluate("MZOff.acct.list('syria').then(l => l.length)")
+        check(left == 0, 'إلغاء حركات ما انبعتت = انشالت من الجهاز')
+        _acct_http(aport, 'POST', '/acct/syria/op', {'op': 'saveSettings', 'data': dict(settings, lockDate='')})
+        # ── عمليات بدها نت (إعدادات) بلا نت ← رسالة واضحة، ما بتنحط بالصف ──
+        await setoff(True); await pg.wait_for_timeout(300)
+        r = await pg.evaluate("window.__acctT.op('saveSettings', { companyName: 'x' })")
+        check(r and r.get('errors') and 'بدها نت' in r['errors'][0], 'الإعدادات بلا نت: «هالعملية بدها نت»')
+        await setoff(False); await pg.wait_for_timeout(1500)
+        # ── فصل المستخدمين على نفس الجهاز ──
+        # 1) سامي (حساب موظف) بيفتح الدفتر ← نسختو لحالها
+        await pg.evaluate("localStorage.setItem('merzona-device-token','STAFFDEV'); localStorage.setItem('merzona-session-token','S1')")
+        net['books_only_syria'] = True
+        await pg.reload(); await pg.wait_for_timeout(3000)
+        await setoff(True); await pg.wait_for_timeout(300)
+        r = await pg.evaluate("window.__acctT.op('saveDoc', { type: 'expense', date: '2026-12-21', currency: 'USD', acct: '1000', lines: [{ desc: 'مصروف سامي', acct: '6300', amount: 5 }] })")
+        check(r.get('queued') and r['doc']['createdBy'] == 'sami', 'سامي: حركة بلا نت باسمو ' + str(r['doc'].get('createdBy')))
+        chips = await pg.evaluate("document.getElementById('bookChips').innerText")
+        check('الإمارات' not in chips, 'دفتر الإمارات مش ظاهر للمستخدم المحصور بسوريا (حتى بلا نت) ' + chips)
+        uae = await pg.evaluate("MZOff.acct.readCache('uae').then(c => !!c)")
+        check(uae is False, 'ولا نسخة من دفتر الإمارات محفوظة عندو')
+        # 2) عبد الرحمن على نفس الجهاز بلا نت: ما بيشوف نسخة سامي ولا حركاتو
+        await pg.evaluate("localStorage.setItem('merzona-session-token','S2')")
+        await pg.reload(); await pg.wait_for_timeout(3000)
+        ab = await pg.evaluate("[" + S + ".book ? 'BOOK' : 'NOBOOK', document.getElementById('app').innerText.slice(0, 160)]")
+        check(ab[0] == 'NOBOOK' and 'ما في نسخة محفوظة' in ab[1], 'مستخدم تاني على نفس الجهاز بلا نت: ما بيشوف نسخة غيرو ' + str(ab))
+        aq = await pg.evaluate("MZOff.acct.list().then(l => l.length)")
+        check(aq == 0, 'وما بيشوف صف انتظار غيرو')
+        # 3) سامي رجع + النت رجع ← حركتو انبعتت باسمو (مش باسم عبد الرحمن)
+        await pg.evaluate("localStorage.setItem('merzona-session-token','S1')")
+        await setoff(False)
+        await pg.reload(); await pg.wait_for_timeout(5000)
+        sd = [d for d in srvbook()['docs'].values() if d.get('lines') and d['lines'][0].get('desc') == 'مصروف سامي']
+        check(len(sd) == 1 and sd[0]['createdBy'] == 'sami', 'حركة سامي انبعتت بجلستو هو ' + str([d.get('createdBy') for d in sd]))
+        # فحص سلامة الدفتر بالسيرفر بعد كل هالشي
+        probs = await pg.evaluate("(b) => AcctCore.integrity(b)", srvbook())
+        check(probs == [], 'دفتر السيرفر سليم 100% (ميزان المراجعة والميزانية) ' + str(probs[:3]))
+        check(not errs, 'بلا أخطاء جافاسكربت ' + str(errs[:3]))
+    finally:
+        await ctx.close(); proc.kill()
+
 async def main():
     tmp = prepare(); httpd = serve(tmp); port = httpd.server_address[1]
     print('فحص:', SRC)
     async with async_playwright() as p:
-        b = await p.chromium.launch()
+        b = await p.chromium.launch(**({'executable_path': os.environ['MZ_CHROMIUM'], 'args': ['--no-sandbox']} if os.environ.get('MZ_CHROMIUM') else {}))
         only = sys.argv[sys.argv.index('--only') + 1].split(',') if '--only' in sys.argv else None
         for fn, args in [(t_types_and_roundtrip, ()), (t_slow_diag, ()), (t_item_keypick, ()), (t_old_misguessed, ()), (t_handrail_plan, ()), (t_handrail_template, ()), (t_note_pdf_import, ()), (t_supply_item_change, ()), (t_syria_wording, ()), (t_quote_options, ()), (t_glass_partition, ()), (t_dup_quote_new_client, ()), (t_glass_on_sketch, ()), (t_hr_print_total, ()), (t_row_insert_below, ()), (t_items_manager_audit, ()), (t_print_hides_toasts, ()), (t_plan_any_item, ()), (t_wd_header_toggle, ()), (t_shower_mount, ()), (t_design_partial_ref, ()), (t_handrail_draw, (False,)), (t_handrail_draw, (True,)), (t_edit_panel, (False,)), (t_edit_panel, (True,)), (t_catalog, ()), (t_drive_proxy, ()),
-                         (t_share_pdf, ()), (t_deck3d, ()), (t_acct_partners, ()), (t_share_pick, ()), (t_cad_import, ()), (t_quotes_server, ()), (t_company, ()), (t_fx_bar, ()), (t_acct_ai, ()), (t_acct_en, ()), (t_acct_review, ()), (t_dash_en, ()), (t_auth_headers, ()), (t_payroll_auto, ()), (t_warranty_template, ()), (t_hr3d_toolbar, ()), (t_print_titles, ()), (t_dash_accountant, ()), (t_quote_status, ()), (t_tickets, ()), (t_sliding_ids, ()), (t_view_version, ()), (t_shower_wall, ()), (t_camera_quad, ()), (t_house3d, ()), (t_room3d_scenes, ()), (t_room_open_seg, ()), (t_room_giy3d, ()), (t_house3d_items, ()), (t_louver_roof, ()), (t_merge_rows, ()), (t_subtotals, ()), (t_guillotine, ()), (t_real3d, ()), (t_real3d_pergola, ()), (t_pergola_posts, ()), (t_hr_sizes_steppers, ()), (t_survey, ()), (t_cutplan, ()), (t_install_checklist, ()), (t_techcat, ()), (t_catalog_manage, ()), (t_techcat_video_edit, ()), (t_drafts_back, ()), (t_back_button, ()), (t_design_new_item_confirm, ()), (t_mobile_delete_item, ()), (t_refresh_restore, ()), (t_items_sync, ()), (t_dash_items_mgr, ()), (t_activity_log, ()), (t_proc_products, ()), (t_proc_bars, ()), (t_collections, ()), (t_acct_statement_wa, ()), (t_acct_syp_invoice, ()), (t_owner_stale_session, ()), (t_dash_seed_load, ()), (t_users_columns, ()), (t_save_speed, ()), (t_fast_save, ()), (t_fast_save_real_pdf, ()), (t_wa_quote_draft, ()), (t_wa_pdf, ()), (t_price_sync, ()), (t_kitchen, ()), (t_kitchen_smart, ()), (t_kitchen_quote, ()), (t_sufiya_site, (tmp,))]:
+                         (t_share_pdf, ()), (t_deck3d, ()), (t_acct_partners, ()), (t_share_pick, ()), (t_cad_import, ()), (t_quotes_server, ()), (t_company, ()), (t_fx_bar, ()), (t_acct_ai, ()), (t_acct_en, ()), (t_acct_review, ()), (t_dash_en, ()), (t_auth_headers, ()), (t_payroll_auto, ()), (t_warranty_template, ()), (t_hr3d_toolbar, ()), (t_print_titles, ()), (t_dash_accountant, ()), (t_quote_status, ()), (t_tickets, ()), (t_sliding_ids, ()), (t_view_version, ()), (t_shower_wall, ()), (t_camera_quad, ()), (t_house3d, ()), (t_room3d_scenes, ()), (t_room_open_seg, ()), (t_room_giy3d, ()), (t_house3d_items, ()), (t_louver_roof, ()), (t_merge_rows, ()), (t_subtotals, ()), (t_guillotine, ()), (t_real3d, ()), (t_real3d_pergola, ()), (t_pergola_posts, ()), (t_hr_sizes_steppers, ()), (t_survey, ()), (t_cutplan, ()), (t_install_checklist, ()), (t_techcat, ()), (t_catalog_manage, ()), (t_techcat_video_edit, ()), (t_drafts_back, ()), (t_back_button, ()), (t_design_new_item_confirm, ()), (t_mobile_delete_item, ()), (t_refresh_restore, ()), (t_items_sync, ()), (t_dash_items_mgr, ()), (t_activity_log, ()), (t_proc_products, ()), (t_proc_bars, ()), (t_collections, ()), (t_acct_statement_wa, ()), (t_acct_syp_invoice, ()), (t_owner_stale_session, ()), (t_dash_seed_load, ()), (t_users_columns, ()), (t_save_speed, ()), (t_fast_save, ()), (t_fast_save_real_pdf, ()), (t_wa_quote_draft, ()), (t_wa_pdf, ()), (t_price_sync, ()), (t_kitchen, ()), (t_kitchen_smart, ()), (t_kitchen_quote, ()), (t_offline_app, ()), (t_offline_acct, ()), (t_sufiya_site, (tmp,))]:
             if only and fn.__name__ not in only: continue
             await fn(p, b, port, *args)
         await b.close()

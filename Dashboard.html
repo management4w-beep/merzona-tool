@@ -156,7 +156,7 @@
   // ===== فحص تلقائي لآخر نسخة منشورة (يحل مشكلة "المتصفح عم يعرض نسخة قديمة مخزنة") =====
   // 🔔 لازم تتحدث CURRENT_VERSION هون كل مرة يصير فيها تعديل جديد على هاد الملف، بنفس الوقت يلي
   // بينحدث فيه رقم النسخة تبع "dashboard" جوا ملف version.json (لازم يترفع مع كل تحديث كمان).
-  var CURRENT_VERSION = '2026-12-14.1';
+  var CURRENT_VERSION = '2026-12-21.1';
   window.__mzVersion = CURRENT_VERSION;
   var TOOL_KEY = 'dashboard';
   var VERSION_URL = 'version.json';
@@ -593,6 +593,11 @@
 
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Merzona</title>
+<!-- 📱 2026-12-21: السيستم بينزل كتطبيق ويشتغل بلا نت (manifest + sw.js + mz-offline.js) -->
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0f6fb3">
+<link rel="apple-touch-icon" href="img/app-icon-180.png">
+<script src="mz-offline.js?v=2026-12-21.1"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com/">
 <link rel="preconnect" href="https://fonts.gstatic.com/" crossorigin="">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -2456,6 +2461,7 @@ table.settlement-sign td b{ display:block; margin-bottom:6px; font-size:13px; }
       <p style="font-size:12px;color:var(--muted);margin:6px 0 12px;">
         عروض أسعار حفظتها كمسودة ("💾 حفظ كمسودة" جوا أداة عرض السعر) قبل ما تخلص فيها - افتحها من هون لتكملها. بمجرد ما تحفظ العرض حفظًا نهائيًا، بتنشال تلقائيًا من هالقائمة.
       </p>
+      <div id="localDraftsArea"></div>
       <div id="draftsListArea"><p style="font-size:12.5px;color:var(--muted);">اضغط "🔄 تحديث" لجلب المسودات من جوجل درايف.</p></div>
     </div>
 
@@ -6905,7 +6911,41 @@ async function scanDriveSubfolderAcrossBranches(token, subfolderName){
 // الحل: فرّقنا بين النداء التلقائي (تلقائي = صامت، prompt:none، بدون أي نافذة - إذا ما في توكن جاهز
 // هلق منعرض رسالة بسيطة "اضغط تحديث" بدل ما نعلق) والنداء اليدوي من زر "🔄 تحديث" (تفاعلي حقيقي،
 // مسموح يفتح نافذة جوجل لو احتاج).
+/* 📴 2026-12-21: مسودات عروض انحفظت على هالجهاز بلا نت - بتنرفع على الدرايف لحالها لما يرجع النت (mz-offline.js) */
+function mzRenderLocalDrafts(){
+  const area = document.getElementById('localDraftsArea');
+  if(!area || !(window.MZOff && MZOff.quotes)) return;
+  MZOff.quotes.list().then(items=>{
+    if(!items.length){ area.innerHTML = ''; return; }
+    area.innerHTML = '<div style="border:1px solid #f5c68a;background:#fff8ec;border-radius:10px;padding:8px 10px;margin-bottom:10px;"><b style="font-size:13px;">📴 مسودات على هالجهاز لسا ما انرفعت (' + items.length + ')</b><div style="font-size:11.5px;color:var(--muted);">بتنرفع على جوجل درايف لحالها أول ما يرجع النت.</div>' + items.map((it, i)=>{
+      const e = it.env || {};
+      const when = e.savedAt ? new Date(e.savedAt).toLocaleString('ar') : '';
+      return `<div class="controls" style="justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding:6px 0;flex-wrap:wrap;">
+        <div><b style="font-size:13px;">📝 ${escapeHtml(e.label || e.ref || e.client || 'مسودة بدون اسم')}</b><br><span style="font-size:11.5px;color:var(--muted);">${[e.client ? 'الزبون: ' + escapeHtml(e.client) : '', when, it.error ? '⚠️ ' + escapeHtml(it.error) : ''].filter(Boolean).join(' — ')}</span></div>
+        <div class="controls" style="gap:6px;"><button class="export-btn" data-local-open="${i}">🔓 افتح وكمّل</button><button class="export-btn" style="border-color:var(--danger);color:var(--danger);" data-local-del="${i}">🗑 احذف من الجهاز</button></div></div>`;
+    }).join('') + '</div>';
+    area.querySelectorAll('[data-local-open]').forEach(b=>{ b.onclick = ()=>{
+      const it = items[+b.dataset.localOpen];
+      try{ const cw = document.getElementById('quotationFrame').contentWindow; if(cw && (cw.__mzIsDirty ? cw.__mzIsDirty() : cw.__mzDirty) && !confirm('في تعديلات غير محفوظة بعرض السعر المفتوح - إذا كمّلت رح تضيع. تكمّل؟')) return; }catch(e){}
+      localStorage.setItem('merzona-pending-load', JSON.stringify(it.env.data));
+      openQuotationWithFreshLoad();
+      const bb = document.getElementById('quotationBackDraftsBtn'); if(bb) bb.style.display = '';
+    }; });
+    area.querySelectorAll('[data-local-del]').forEach(b=>{ b.onclick = ()=>{
+      const it = items[+b.dataset.localDel];
+      if(!confirm('تحذف مسودة "' + ((it.env && it.env.label) || '') + '" من هالجهاز؟ ما انرفعت عالدرايف لسا - إذا حذفتها بتروح.')) return;
+      MZOff.quotes.remove(it.id).then(mzRenderLocalDrafts);
+    }; });
+  }).catch(()=>{});
+}
+window.mzRenderLocalDrafts = mzRenderLocalDrafts;
+if(window.MZOff){
+  MZOff.quotes.helpers = { token: () => getDashGoogleAccessToken(true) };
+  MZOff.on(ev=>{ if(ev && (ev.type === 'quote-queue' || ev.type === 'quote-synced')){ mzRenderLocalDrafts(); if(ev.type === 'quote-synced' && document.getElementById('draftsListArea') && window.__mzDraftsList) refreshDraftsAndDesigns(true); } });
+  document.addEventListener('DOMContentLoaded', ()=> setTimeout(mzRenderLocalDrafts, 500));
+}
 async function refreshDraftsAndDesigns(silent){
+  mzRenderLocalDrafts();
   const draftsArea = document.getElementById('draftsListArea');
   const designsArea = document.getElementById('designsListArea');
   if(draftsArea) draftsArea.innerHTML = '<p style="font-size:12.5px;color:var(--muted);">⏳ عم نجيب المسودات من جوجل درايف...</p>';

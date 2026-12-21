@@ -82,7 +82,7 @@
   // ===== فحص تلقائي لآخر نسخة منشورة (يحل مشكلة "المتصفح عم يعرض نسخة قديمة مخزنة") =====
   // 🔔 لازم تتحدث CURRENT_VERSION هون كل مرة يصير فيها تعديل جديد على هاد الملف، بنفس الوقت يلي
   // بينحدث فيه رقم النسخة تبع "procurement" جوا ملف version.json (لازم يترفع مع كل تحديث كمان).
-  var CURRENT_VERSION = '2026-12-14.2';
+  var CURRENT_VERSION = '2026-12-21.1';
   window.__mzVersion = CURRENT_VERSION;
   var TOOL_KEY = 'accounting';
   var VERSION_URL = 'version.json';
@@ -477,6 +477,7 @@
 <!-- ===== MERZONA ACCESS GATE - END ===== -->
 <title>المحاسبة - ميرزونا</title>
 <script src="acct-core.js?v=2026-12-14.2"></script>
+<script src="mz-offline.js?v=2026-12-21.1"></script>
 <style>
   :root{
     --bg:#f4f6f9; --panel:#fff; --line:#d9dee7; --text:#0f172a; --muted:#5b6475;
@@ -566,6 +567,7 @@
   <span id="mzLangSlot"></span>
   <button class="chip" id="reloadBtn" title="تحديث من السيرفر">🔄</button>
 </div></header>
+<div id="offBar"></div>
 <nav class="tabs" id="tabs"></nav>
 <div class="wrap" id="app"><div class="state">⏳ جاري تحميل الدفتر...</div></div>
 <div id="printArea"></div>
@@ -645,51 +647,208 @@ function headers(){
   return { 'Content-Type': 'application/json', 'x-device': lsGet('merzona-device-token') || '', 'x-session': lsGet('merzona-session-token') || '' };
 }
 // كل طلب إلو مهلة دقيقة: إذا السيرفر ما رد منقول هيك بوضوح بدل ما الصفحة تضل "عم تحمّل" للأبد
-function api(method, path, body){
+function api(method, path, body, waitMs){
   var ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-  var tm = ctl ? setTimeout(function(){ ctl.abort(); }, 60000) : null;
+  var tm = ctl ? setTimeout(function(){ ctl.abort(); }, waitMs || 60000) : null;
   return fetch(SERVER + path, { method: method, headers: headers(), body: body ? JSON.stringify(body) : undefined, cache: 'no-store', signal: ctl ? ctl.signal : undefined })
     .then(function(r){ clearTimeout(tm); return r.json().catch(function(){ return {}; }).then(function(j){ j.__status = r.status; return j; }); },
           function(e){ clearTimeout(tm); if(e && e.name === 'AbortError') return { __status: 0, error: 'timeout' }; throw e; });
 }
+/* 📴 2026-12-21 (حمدي: "ينزل كأنه تطبيق اوف لاين وبمجرد ما يصير في نت بيعمل مزامنة"):
+   - كل مرة الدفتر بيوصل من السيرفر بتنحفظ نسخة على هالجهاز (لهالمستخدم بس - شوف mz-offline.js).
+   - بلا نت: الدفتر بيفتح من النسخة المحفوظة، وكل حركة (فاتورة، سند، مصروف، قيد، إلغاء، زبون/مورد جديد، مرفق)
+     بتنحفظ بصف انتظار على الجهاز برقم مؤقت (مؤقت-1...) - الرقم الحقيقي (S-EXP-...) بيعطيه السيرفر وقت المزامنة بس.
+   - نفس فحص السيرفر (C.validateDoc) بيصير قبل الحفظ بالجهاز، والسيرفر بيعيد الفحص وقت الإرسال.
+   - S.srvBook = آخر دفتر من السيرفر؛ S.book = نفسو + حركات الصف (للعرض والحسابات). */
+var OFF = window.MZOff || null;
+S.offline = false; S.srvBook = null; S.cachedAt = 0; S.queue = [];
+function offOk(){ return !!(OFF && OFF.acct); }
+function isPend(it){ return it.status === 'pending'; }
+function hasTmp(o){ try{ return /tmp_[0-9a-f]{16}/.test(JSON.stringify(o || {})); }catch(e){ return false; } }
+function applyQueue(){
+  if(!offOk() || !S.srvBook){ S.book = S.srvBook; S.queue = []; return Promise.resolve(); }
+  return OFF.acct.list(S.bookId).then(function(items){ S.queue = items; S.book = items.length ? OFF.acct.overlay(S.srvBook, items) : S.srvBook; })
+    .catch(function(){ S.queue = []; S.book = S.srvBook; });
+}
+var syncBusy = false;
+function kickSync(){
+  if(!offOk() || syncBusy || !navigator.onLine) return;
+  syncBusy = true;
+  OFF.acct.sync().then(function(){ syncBusy = false; }, function(){ syncBusy = false; });
+}
+function loadOffline(why){
+  var fail = function(extra){ app.innerHTML = '<div class="state dng">⚠️ ما في اتصال بالسيرفر. تأكد من النت وجرّب مرة تانية.' + (extra || '') + '<br><br><button onclick="location.reload()">إعادة المحاولة</button></div>'; };
+  if(!offOk()) return fail();
+  return OFF.acct.readCache(S.bookId).then(function(c){
+    if(!c || !c.v || !c.v.book){ fail('<br><span class="muted">وما في نسخة محفوظة من هالدفتر على هالجهاز - افتحو مرة وفي نت حتى ينحفظ.</span>'); return; }
+    var me = c.v.me || {};
+    // 🔒 الدفتر ما كان مسموح لهالمستخدم آخر مرة شفنا السيرفر ← ما منفتحو
+    if(Array.isArray(me.books) && me.books.length && me.books.indexOf(S.bookId) === -1){ S.bookId = me.books[0]; lsSet(LS_BOOK, S.bookId); return loadOffline(why); }
+    S.offline = true; S.cachedAt = c.at; S.srvBook = c.v.book; S.me = me;
+    if(S.me && !Array.isArray(S.me.books)) S.me.books = [S.bookId];
+    return applyQueue().then(function(){ render(); });
+  });
+}
 function load(keepTab){
   app.innerHTML = '<div class="state">⏳ جاري تحميل ' + esc(allowedBooks() ? C.BOOKS[S.bookId].name : 'الدفتر') + '...</div>';
-  return api('GET', '/acct/' + S.bookId).then(function(r){
+  // 📴 الجهاز بيقول ما في نت ← من النسخة المحفوظة فورًا (بلا انتظار)
+  if(offOk() && navigator.onLine === false) return loadOffline('net');
+  // نت ضعيف: إذا في نسخة محفوظة ما منستنى السيرفر أكتر من 25 ثانية
+  return (offOk() ? OFF.acct.readCache(S.bookId).then(function(c){ return c ? 25000 : 60000; }, function(){ return 60000; }) : Promise.resolve(60000)).then(function(w){ return api('GET', '/acct/' + S.bookId, null, w); }).then(function(r){
+    if(r.__status === 0) return loadOffline('timeout');
     // 🔒 الدفتر ممنوع لهالحساب (فرع الإمارات مسكّر) ← منفتح دفتر سوريا لحالو
-    if(r.__status === 403 && r.error === 'no-branch-permission' && S.bookId !== 'syria'){ S.bookId = 'syria'; lsSet(LS_BOOK, S.bookId); lsSet(LS_BOOKS, '["syria"]'); S.filters = {}; return load(keepTab); }
+    if(r.__status === 403 && r.error === 'no-branch-permission' && S.bookId !== 'syria'){ if(offOk()) OFF.cacheDel('acct:' + S.bookId); S.bookId = 'syria'; lsSet(LS_BOOK, S.bookId); lsSet(LS_BOOKS, '["syria"]'); S.filters = {}; return load(keepTab); }
     if(r.__status !== 200){
+      if(offOk() && (r.__status === 401 || r.error === 'login-required' || r.error === 'unauthorized' || r.error === 'no-accounting-permission')) OFF.dropUserCache();
       var msg = r.error === 'login-required' ? 'لازم تسجّل دخول بحسابك أول (من الداشبورد).' :
                 r.error === 'no-accounting-permission' ? 'ما عندك صلاحية المحاسبة. الأدمن بيفتحها من صفحة المستخدمين.' :
                 r.error === 'unauthorized' ? 'هالجهاز مش معتمد.' : 'تعذّر تحميل الدفتر (' + (r.error || r.__status) + ').';
+      if(r.__status >= 500 && offOk()) return loadOffline('server');
       app.innerHTML = '<div class="state dng">⚠️ ' + esc(msg) + '<br><br><button onclick="location.reload()">إعادة المحاولة</button></div>';
       return;
     }
-    S.book = r.book; S.me = r.me;
+    S.offline = false; S.cachedAt = 0;
+    S.srvBook = r.book; S.me = r.me;
     if(S.me && !Array.isArray(S.me.books)) S.me.books = Object.keys(C.BOOKS);
     lsSet(LS_BOOKS, JSON.stringify(S.me.books));
+    if(offOk()){
+      OFF.acct.saveCache(S.bookId, { book: r.book, me: r.me });
+      OFF.purgeOtherUsers();
+      Object.keys(C.BOOKS).forEach(function(b){ if(S.me.books.indexOf(b) === -1) OFF.cacheDel('acct:' + b); });
+    }
     setTimeout(rvPoll, 50);
     // فحص سلامة محلي كمان (نفس الكود يلي بالسيرفر)
-    var probs = C.integrity(S.book);
+    var probs = C.integrity(S.srvBook);
     if(probs.length) toast('⚠️ فحص السلامة: ' + probs[0], 6000);
-    render();
-  }).catch(function(){
-    app.innerHTML = '<div class="state dng">⚠️ ما في اتصال بالسيرفر. تأكد من النت وجرّب مرة تانية.<br><br><button onclick="location.reload()">إعادة المحاولة</button></div>';
-  });
+    return applyQueue().then(function(){ render(); if(S.queue.some(isPend)) kickSync(); });
+  }).catch(function(){ return loadOffline('net'); });
 }
+var OFF_MSG = '📴 ما في نت - هالعملية بدها نت. بلا نت فيك تعمل حركات (فواتير، سندات، مصاريف، قيود، إلغاء، مرفقات) وزبائن/موردين جداد بس.';
 function op(name, data, okMsg){
   if(S.busy) return Promise.resolve({ errors: ['في عملية قبلها لسا عم تنحفظ - استنى كم ثانية وجرّب'] });
-  S.busy = true;
-  return api('POST', '/acct/' + S.bookId + '/op', { op: name, data: data, baseRev: S.book.rev }).then(function(r){
-    S.busy = false;
-    if(r.__status === 200){ if(okMsg) toast(okMsg); return load(true).then(function(){ return r; }); }
-    if(r.__status === 409 && r.error === 'doc-changed'){ var e409 = r.errors || ['حدا تاني عدّل هالمستند - حدّثنا الدفتر']; return load(true).then(function(){ return { errors: e409 }; }); }
-    if(r.__status === 409){ toast('في تعديل من جهاز تاني - حدّثنا الدفتر، جرّب مرة تانية'); return load(true).then(function(){ return null; }); }
-    if(r.error === 'timeout') return load(true).then(function(){ return { errors: ['السيرفر ما رد خلال دقيقة. حدّثنا الدفتر - شوف إذا انحفظ قبل ما تعيد المحاولة'] }; });
-    var errs = r.errors || r.problems || [r.error || ('خطأ ' + r.__status)];
-    return { errors: errs };
-  }).catch(function(){ S.busy = false; return { errors: ['ما في اتصال بالسيرفر - ما انحفظ شي'] }; });
+  var canQ = offOk() && !!OFF.OFF_OPS[name];
+  if(!canQ && (S.offline || !navigator.onLine)) return Promise.resolve({ errors: [OFF_MSG] });
+  // في حركات أقدم بالصف؟ منبعتهن أول (الترتيب مهم)
+  var pre = (canQ && navigator.onLine && !S.offline && S.queue.some(isPend)) ? OFF.acct.sync().then(applyQueue, applyQueue) : Promise.resolve();
+  return pre.then(function(){
+    if(canQ && (S.offline || !navigator.onLine || hasTmp(data) || S.queue.some(isPend))) return queueOp(name, data, okMsg);
+    var cop = canQ ? OFF.newOpId() : undefined;
+    S.busy = true;
+    return api('POST', '/acct/' + S.bookId + '/op', { op: name, data: data, baseRev: S.srvBook.rev, clientOpId: cop }).then(function(r){
+      S.busy = false;
+      if(r.__status === 200){ if(okMsg) toast(okMsg); return load(true).then(function(){ return r; }); }
+      if(r.__status === 409 && r.error === 'doc-changed'){ var e409 = r.errors || ['حدا تاني عدّل هالمستند - حدّثنا الدفتر']; return load(true).then(function(){ return { errors: e409 }; }); }
+      if(r.__status === 409){ toast('في تعديل من جهاز تاني - حدّثنا الدفتر، جرّب مرة تانية'); return load(true).then(function(){ return null; }); }
+      // السيرفر ما رد: يمكن وصلت ويمكن لا ← منحطها بالصف بنفس رقم العملية؛ إذا كانت وصلت السيرفر بيعرفها وما بيحفظها مرتين
+      if(r.error === 'timeout' && canQ) return queueOp(name, data, okMsg, cop);
+      if(r.error === 'timeout') return load(true).then(function(){ return { errors: ['السيرفر ما رد خلال دقيقة. حدّثنا الدفتر - شوف إذا انحفظ قبل ما تعيد المحاولة'] }; });
+      var errs = r.errors || r.problems || [r.error || ('خطأ ' + r.__status)];
+      return { errors: errs };
+    }).catch(function(){
+      S.busy = false;
+      if(canQ) return queueOp(name, data, okMsg, cop);
+      return { errors: ['ما في اتصال بالسيرفر - ما انحفظ شي'] };
+    });
+  });
 }
-
+/* حركة بصف الانتظار (بلا نت). بترجع نفس شكل رد السيرفر ({doc}/{party}) + queued:true */
+function queueOp(name, data, okMsg, cop){
+  var d = JSON.parse(JSON.stringify(data || {}));
+  var by = (S.me && S.me.user) || '';
+  var done = function(it, msg){
+    return applyQueue().then(function(){
+      render();
+      var out = { ok: true, queued: true, item: it };
+      var id = it.tmpId || (it.data && it.data.id);
+      if(name === 'saveDoc' || name === 'voidDoc' || name === 'addDocFile') out.doc = S.book.docs[id];
+      if(name === 'saveParty') out.party = S.book.parties[id];
+      if(msg) toast(msg, 6000);
+      if(navigator.onLine && !S.offline) kickSync();
+      return out;
+    });
+  };
+  // تعديل حركة لسا بالصف ← منبدّلها هي (ما منزيد وحدة تانية)
+  if((name === 'saveDoc' || name === 'saveParty') && d.id){
+    var ex = S.queue.find(function(it){ return it.op === name && ((it.tmpId && it.tmpId === d.id) || (!it.tmpId && it.data && it.data.id === d.id)); });
+    if(ex){
+      if(ex.tmpId){ delete d.id; delete d.baseVersion; } else d.baseVersion = ex.data.baseVersion;
+      ex.data = d; ex.status = 'pending'; ex.error = ''; ex.at = new Date().toISOString();
+      return OFF.acct.update(ex).then(function(it){ return done(it, name === 'saveDoc' ? '' : '📴 انحفظ التعديل على هالجهاز'); });
+    }
+  }
+  // إلغاء حركة ما وصلت السيرفر أصلاً ← بتنشال من الجهاز
+  if(name === 'voidDoc' && OFF.isTmp(d.id)){
+    var linked = S.queue.filter(function(it){ return it.tmpId !== d.id && it.op !== 'addDocFile' && JSON.stringify(it.data).indexOf(d.id) !== -1; });
+    if(linked.length) return Promise.resolve({ errors: ['في حركة تانية مربوطة فيها (' + linked.map(function(it){ return it.tmpNo || it.op; }).join('، ') + ') - ألغيها أول'] });
+    var mine = S.queue.filter(function(it){ return it.tmpId === d.id || (it.op === 'addDocFile' && it.data && it.data.id === d.id); });
+    return Promise.all(mine.map(function(it){ return OFF.acct.remove(it.id, S.bookId); })).then(function(){ return applyQueue(); }).then(function(){ render(); toast('🗑 انشالت من الجهاز (ما كانت انبعتت للسيرفر)'); return { ok: true, removedLocal: true }; });
+  }
+  var isNew = (name === 'saveDoc' || name === 'saveParty') && !d.id;
+  var msg = name === 'saveDoc' ? '' : name === 'voidDoc' ? '📴 الإلغاء محفوظ على هالجهاز - بينبعت أول ما يرجع النت' : name === 'addDocFile' ? '' : '📴 انحفظ على هالجهاز - بينبعت أول ما يرجع النت';
+  return OFF.acct.queue(S.bookId, name, d, { opId: cop, tmpId: isNew ? OFF.newTmpId() : '', by: by }).then(function(it){ return done(it, msg); })
+    .catch(function(e){ return { errors: ['ما قدرت إحفظ على هالجهاز (' + ((e && e.message) || e) + ')'] }; });
+}
+/* شريط فوق: بلا نت + الحركات يلي لسا ما انبعتت */
+var ST_TXT = { pending: '⏳ ناطرة النت', error: '⚠️ السيرفر ما قبلها', conflict: '⚠️ تعارض', blocked: '⚠️ ناطرة حركة تانية', auth: '🔑 بدها تسجيل دخول' };
+function renderOffBar(){
+  var bar = document.getElementById('offBar'); if(!bar) return;
+  var q = S.queue || [], html = '';
+  if(S.offline) html += '<div class="note" style="margin:8px 16px 0;background:#fff4e5;border-color:#f5c68a;color:#7a4a00">📴 <b>بلا نت</b> - عم تشتغل من نسخة محفوظة على هالجهاز (آخر تحديث من السيرفر ' + esc(S.cachedAt ? new Date(S.cachedAt).toLocaleString('ar-SY-u-nu-latn', { dateStyle: 'short', timeStyle: 'short' }) : '') + '). كل حركة بتعملها بتاخد رقم مؤقت، وبتنبعت لحالها وبتاخد رقمها الحقيقي أول ما يرجع النت.</div>';
+  if(q.length){
+    var bad = q.filter(function(it){ return !isPend(it); }).length;
+    html += '<div class="note" style="margin:8px 16px 0;' + (bad ? 'background:#fdecec;border-color:#f3b4b4;color:#8a1c1c' : '') + '">⏳ <b>' + q.length + ' حركة على هالجهاز لسا ما انبعتت للسيرفر</b>' + (bad ? ' - ' + bad + ' منهن بدها مراجعة' : '') +
+      (navigator.onLine && !S.offline ? ' <button class="sm" id="offSend">📤 ابعت هلق</button>' : '') +
+      '<div style="margin-top:6px">' + q.slice(0, 12).map(function(it){
+        var id = it.tmpId || (it.data && it.data.id) || '', d = S.book && S.book.docs && S.book.docs[id], lab = it.op === 'saveParty' ? '👥 ' + (it.data.name || '') : it.op === 'addDocFile' ? '📎 ' + (it.data.name || 'مرفق') + ' ← ' + ((d && d.no) || '') : it.op === 'voidDoc' ? '🚫 إلغاء ' + ((d && d.no) || '') : ((d && d.no) || it.tmpNo || '') + (d ? ' · ' + (C.DOC_TYPES[d.type] ? C.DOC_TYPES[d.type].label : d.type) + ' · ' + money(C.docTotals(d, S.book).total, d.currency || base()) : '');
+        return '<span class="tag ' + (isPend(it) ? 'wrn' : 'dng') + '" style="margin:2px;cursor:pointer" data-qdoc="' + esc(id) + '" title="' + esc(it.error || '') + '">' + esc(lab) + ' · ' + esc(ST_TXT[it.status] || it.status) + '</span>';
+      }).join('') + (q.length > 12 ? ' <span class="muted">+' + (q.length - 12) + '</span>' : '') + '</div></div>';
+  }
+  bar.innerHTML = html;
+  var sb = document.getElementById('offSend'); if(sb) sb.onclick = function(){ sb.disabled = true; sb.textContent = '⏳...'; OFF.acct.sync(); };
+  bar.querySelectorAll('[data-qdoc]').forEach(function(t){ t.onclick = function(){ if(S.book.docs[t.dataset.qdoc]) viewDoc(t.dataset.qdoc); }; });
+}
+/* حركة بالصف: شو فينا نعمل فيها (من نافذة الحركة) */
+function pendingBox(d){
+  var P = d.__pending; if(!P) return '';
+  var it = (S.queue || []).find(function(x){ return x.id === P.opId; });
+  var txt = P.void ? 'الإلغاء' : (P.isNew ? 'هالحركة (رقمها المؤقت ' + esc(P.tmpNo || d.no) + ')' : 'هالتعديل');
+  var h = '<div class="note" style="margin-bottom:10px;' + (P.status === 'pending' ? '' : 'background:#fdecec;border-color:#f3b4b4;color:#8a1c1c') + '">';
+  if(P.status === 'pending') h += '⏳ ' + txt + ' محفوظ على هالجهاز ولسا ما انبعت للسيرفر. ' + (P.isNew ? 'الرقم الحقيقي بيعطيه السيرفر وقت الإرسال.' : '') + ' بينبعت لحالو أول ما يرجع النت.';
+  else h += '⚠️ ' + txt + ' ما انبعت: ' + esc((it && it.error) || P.error || '') + (P.status === 'error' || P.status === 'blocked' ? '<br>فيك تعدّلو (✎ تعديل) وبيرجع ينبعت، أو تشيلو من الجهاز.' : '');
+  if(it && P.status === 'conflict') h += '<div class="bar" style="margin-top:6px"><button class="sm pri" data-qact="force">ابعت تعديلي فوق النسخة الجديدة</button><button class="sm dng" data-qact="drop">شيل تعديلي</button></div>';
+  else if(it && P.status !== 'pending' && P.status !== 'auth') h += '<div class="bar" style="margin-top:6px"><button class="sm dng" data-qact="drop">شيل من الجهاز</button></div>';
+  return h + '</div>';
+}
+function bindPending(m, d){
+  var P = d.__pending; if(!P) return;
+  var it = (S.queue || []).find(function(x){ return x.id === P.opId; }); if(!it) return;
+  m.body.querySelectorAll('[data-qact]').forEach(function(b){ b.onclick = function(){
+    if(b.dataset.qact === 'drop'){
+      if(!confirm('أكيد بدك تشيل هالحركة من الجهاز؟ ما رح تنبعت للسيرفر.')) return;
+      var rm = [it].concat(it.tmpId ? S.queue.filter(function(x){ return x.op === 'addDocFile' && x.data && x.data.id === it.tmpId; }) : []);
+      Promise.all(rm.map(function(x){ return OFF.acct.remove(x.id, S.bookId); })).then(applyQueue).then(function(){ m.close(); render(); toast('🗑 انشالت من الجهاز'); });
+    } else if(b.dataset.qact === 'force'){
+      var cur = S.srvBook.docs[it.data.id];
+      if(!cur){ alert('المستند مش موجود بالسيرفر'); return; }
+      if(!confirm('رح ينبعت تعديلك فوق النسخة يلي عدّلها غيرك (' + (cur.updatedBy || '') + ' ' + String(cur.updatedAt || '').slice(0, 16).replace('T', ' ') + '). متأكد؟')) return;
+      it.data.baseVersion = cur.updatedAt || cur.createdAt || ''; it.status = 'pending'; it.error = '';
+      OFF.acct.update(it).then(applyQueue).then(function(){ m.close(); render(); kickSync(); });
+    }
+  }; });
+}
+if(offOk()){
+  OFF.on(function(ev){
+    if(!ev || !S.srvBook) return;
+    if(ev.type === 'acct-synced' && ev.sent){
+      var names = (ev.items || []).filter(function(x){ return x.tmpNo && x.no; }).map(function(x){ return x.tmpNo + ' ← ' + x.no; });
+      toast('✅ انبعتت ' + ev.sent + ' حركة للسيرفر' + (names.length ? ': ' + names.slice(0, 4).join('، ') : ''), 8000);
+      load(true); return;
+    }
+    if(ev.type === 'acct-queue' || ev.type === 'acct-synced') applyQueue().then(render);
+    if(ev.type === 'net' && ev.online) setTimeout(function(){ load(true); }, 800);
+    if(ev.type === 'net' && !ev.online) render();
+  });
+}
 /* ---------------------------- الهيكل ---------------------------- */
 var TABS = [
   ['home','🏠 الرئيسية'],['sales','🧾 المبيعات'],['purch','🛒 المشتريات والمصاريف'],['bank','🏦 البنوك والصناديق'],
@@ -712,6 +871,7 @@ function renderChrome(){
 document.getElementById('reloadBtn').onclick = function(){ load(true); };
 
 function render(){
+  try{ renderOffBar(); }catch(e){}
   if(S.book && !tabsFor().some(function(t){ return t[0] === S.tab; })) S.tab = 'home';
   renderChrome();
   if(!S.book) return;
@@ -768,6 +928,7 @@ function vHome(){
 
 /* ---------------------------- قوائم المستندات ---------------------------- */
 function docStatus(d){
+  if(d.__pending) return '<span class="tag ' + (d.__pending.status === 'pending' ? 'wrn' : 'dng') + '">' + esc(ST_TXT[d.__pending.status] || d.__pending.status) + '</span>' + (d.void ? ' <span class="tag void">ملغى</span>' : '');
   if(d.void) return '<span class="tag void">ملغى</span>';
   var k = C.itemKind(d);
   if(k){
@@ -1276,7 +1437,7 @@ function viewDoc(id){
   if(d.partnersOut === true) lines += '<p style="font-size:13px">🚫🤝 <b>خارج الشراكة</b> - عالشركة بس ما بيدخل بتقسيم أرباح الشركاء</p>';
   if(d.memo || d.notes) lines += '<p class="muted">' + esc(d.memo || '') + ' ' + esc(d.notes || '') + '</p>';
   // 📎 2026-12-10: مرفقات الحركة (فاتورة/إيصال) + تنبيه العهدة بلا فاتورة
-  if((d.files || []).length) lines += '<div style="margin-top:8px">' + d.files.map(function(f){ return '<button class="sm" data-docf="' + esc(d.id) + ':' + f.n + '">📎 ' + esc(f.name) + '</button> '; }).join('') + '</div>';
+  if((d.files || []).length) lines += '<div style="margin-top:8px">' + d.files.map(function(f){ return f.pendingLocal ? '<span class="tag wrn">📎 ' + esc(f.name) + ' · ⏳ على الجهاز</span> ' : '<button class="sm" data-docf="' + esc(d.id) + ':' + f.n + '">📎 ' + esc(f.name) + '</button> '; }).join('') + '</div>';
   { var pa = C.acctMap(B)[d.acct]; if(!d.void && d.type === 'expense' && pa && pa.custodyOf && !C.hasEvidence(d)) lines += '<p class="dng" style="font-size:13px">⚠️ من العهدة بلا فاتورة - ضيف صورة الفاتورة أو رقمها، وإلا بتنحسب مسحوبات وقت التسوية.' + (d.custodySettled ? ' (انحسبت بالتسوية)' : '') + '</p>'; }
   var je = '<details style="margin-top:12px;"><summary class="lnk">القيد المحاسبي (' + base() + ')</summary><table style="margin-top:6px;"><tr><th>الحساب</th><th>الطرف</th><th class="n">مدين</th><th class="n">دائن</th></tr>' + ps.map(function(p){ return '<tr><td>' + esc(acctName(p.acct)) + '</td><td>' + esc(partyName(p.party)) + '</td><td class="n">' + (p.dr ? money(p.dr) : '') + '</td><td class="n">' + (p.cr ? money(p.cr) : '') + '</td></tr>'; }).join('') + '</table></details>';
   var meta = '<p class="muted" style="font-size:11.5px;">أنشأه ' + esc(d.createdBy || '') + ' ' + esc((d.createdAt || '').slice(0, 16).replace('T', ' ')) + (d.updatedAt ? ' · عدّله ' + esc(d.updatedBy || '') + ' ' + esc(d.updatedAt.slice(0, 16).replace('T', ' ')) : '') + (d.void ? ' · <span class="dng">ألغاه ' + esc(d.voidedBy || '') + ': ' + esc(d.voidReason || '') + '</span>' : '') + (d.source && d.source.qbo ? ' · منقول من QuickBooks' : '') + '</p>';
@@ -1293,7 +1454,9 @@ function viewDoc(id){
     op('voidDoc', { id: d.id, reason: reason, baseVersion: d.updatedAt || d.createdAt || '' }, '✅ انلغى').then(function(r){ if(r && r.errors) m.errors(r.errors); else if(r) m.close(); });
   }]);
   btns.push(['🕘 السجل', '', function(){ api('GET', '/acct/' + S.bookId + '/audit?doc=' + encodeURIComponent(d.id)).then(function(r){ alert((r.items || []).map(function(x){ return (x.at || '').slice(0, 16).replace('T', ' ') + ' — ' + (x.user || '') + ' — ' + ({ saveDoc: x.before ? 'تعديل' : 'إنشاء', voidDoc: 'إلغاء: ' + (x.reason || '') }[x.op] || x.op); }).join('\n') || 'ما في سجل'); }); }]);
-  var m = modal(esc(label) + ' ' + esc(d.no), head + lines + je + meta, btns);
+  if(OFF && OFF.isTmp(d.id)) btns = btns.filter(function(b){ return b[0] !== '🕘 السجل'; });
+  var m = modal(esc(label) + ' ' + esc(d.no), pendingBox(d) + head + lines + je + meta, btns);
+  bindPending(m, d);
   bindDocRows(m.body);
   m.body.querySelectorAll('[data-docf]').forEach(function(b){ b.onclick = function(){ var p = b.dataset.docf.split(':'); mzOpenDocFile(p[0], +p[1]); }; });
 }
@@ -1555,7 +1718,7 @@ function openDoc(d){
       btn.disabled = false; btn.textContent = '💾 حفظ';
       if(r && r.errors){ m.errors(r.errors); return; }
       if(r && r.doc){
-        m.close(); toast('✅ انحفظ ' + r.doc.no);
+        m.close(); toast(r.queued ? '📴 انحفظ على هالجهاز برقم مؤقت ' + r.doc.no + ' - بينبعت للسيرفر وبياخد رقمو الحقيقي أول ما يرجع النت' : '✅ انحفظ ' + r.doc.no, r.queued ? 7000 : 2600);
         var after = function(){ if(rvLinkNow){ rvMarkDone(rvLinkNow, r.doc); rvLinkNow = null; } viewDoc(r.doc.id); };
         var up = picked.length ? mzUploadDocFiles(r.doc.id, picked) : Promise.resolve();
         up.then(function(){
@@ -1586,6 +1749,11 @@ function mzFileToB64(f){
 }
 function mzUploadDocFiles(id, files){
   var chain = Promise.resolve(), okN = 0;
+  // 📴 بلا نت (أو حركة لسا بالصف): المرفقات بتنحفظ بالصف كمان وبتنرفع بعد الحركة
+  if(offOk() && (S.offline || !navigator.onLine || OFF.isTmp(id) || S.queue.some(isPend))){
+    files.forEach(function(f){ chain = chain.then(function(){ return mzFileToB64(f); }).then(function(x){ return queueOp('addDocFile', { id: id, name: x.name, mimetype: x.mimetype, data: x.data }); }).then(function(r){ if(r && r.queued) okN++; else toast('⚠️ ما انحفظ ' + f.name + ': ' + ((r && r.errors) || []).join('، '), 6000); }); });
+    return chain.then(function(){ if(okN) toast('📎 ' + okN + ' مرفق محفوظ على الجهاز - بينرفع أول ما يرجع النت', 5000); });
+  }
   files.forEach(function(f){ chain = chain.then(function(){ return mzFileToB64(f); }).then(function(x){ return api('POST', '/acct/' + S.bookId + '/op', { op: 'addDocFile', data: { id: id, name: x.name, mimetype: x.mimetype, data: x.data } }); }).then(function(r){ if(r && r.__status === 200) okN++; else toast('⚠️ ما انرفع ' + f.name + ': ' + ((r && r.errors) || [r && r.error]).join('، '), 6000); }).catch(function(){ toast('⚠️ ما انرفع ' + f.name); }); });
   return chain.then(function(){ if(okN) toast('📎 انرفع ' + okN + ' مرفق'); return load(true); });
 }
@@ -1861,7 +2029,7 @@ function aiEdit(a){
 var RV = { items: [], pending: 0, opened: false };
 function rvEn(){ try{ return window.MZ_I18N && window.MZ_I18N.lang() === 'en'; }catch(e){ return false; } }
 function rvPoll(){
-  if(!S.bookId) return;
+  if(!S.bookId || S.offline) return;
   api('GET', '/acct/' + S.bookId + '/review').then(function(r){
     if(r.__status !== 200) return;
     RV.items = r.items || []; RV.pending = r.pending || 0;
@@ -1998,7 +2166,7 @@ function rvReject(id){
 window.rvOpen = rvOpen;
 window.aiOpen = aiOpen;
 // للفحوصات بس (قراءة الحالة)
-window.__acctT = { S: function(){ return S; }, statement: function(pid){ statement(pid); }, upload: function(id, files){ return mzUploadDocFiles(id, files); } };
+window.__acctT = { S: function(){ return S; }, statement: function(pid){ statement(pid); }, upload: function(id, files){ return mzUploadDocFiles(id, files); }, op: function(n, d, m){ return op(n, d, m); }, load: function(){ return load(true); }, view: function(id){ viewDoc(id); } };
 
 /* ---------------------------- طباعة ---------------------------- */
 function printHtml(inner){
