@@ -5257,8 +5257,8 @@ async def t_kitchen_smart(p, b, port):
     check((g[1]['A'], g[1]['D']) == (300, {'at': 0, 'len': 200, 'v': 250}), 'الحيط الأطول هو الأساسي ' + str(g[1]))
     await pg.click('#bDesign'); await pg.wait_for_function("document.querySelector('#why ul')")
     d = await pg.evaluate(st)
-    check(d['D'] == {'at': 22, 'len': 155, 'v': 271} and [m['w'] for m in d['base']['D']] == [90, 60] and len(d['up']['D']) == 2 and d['base']['A'], 'الحيط المقابل انعبى كباين تحت وفوق ' + str((d.get('D'), d['base'].get('D'), d['up'].get('D'))))
-    check(await pg.locator('#plan [data-mod^="D:base:"]').count() == 2 and 'الحيط المقابل' in await pg.inner_text('#runs'), 'الصف المقابل بالمسقط وبالقائمة')
+    check(d['D'] == {'at': 22, 'len': 155, 'v': 271} and [m['w'] for m in d['base']['D']] == [90, 60, 5] and d['base']['D'][2]['a'] == 'filler' and len(d['up']['D']) == 3 and d['base']['A'], 'الحيط المقابل انعبى كباين تحت وفوق، والـ5 سم الباقية لزق الحيط فيلر ' + str((d.get('D'), d['base'].get('D'), d['up'].get('D'))))
+    check(await pg.locator('#plan [data-mod^="D:base:"]').count() == 3 and 'الحيط المقابل' in await pg.inner_text('#runs'), 'الصف المقابل بالمسقط وبالقائمة')
     lay = []
     for i in (1, 2, 0):
         await pg.click('#opts [data-opt="%d"]' % i); x = await pg.evaluate(st)
@@ -5267,7 +5267,7 @@ async def t_kitchen_smart(p, b, port):
     check(len(set(_j.dumps(l) for l in lay)) == 3 and mic <= 1 and 'الحيط المقابل' in await pg.inner_text('#why'), 'كل خيار إلو ترتيب مختلف عالحيط المقابل، وما في ميكرويفين ' + str(lay))
     rc = await pg.eval_on_selector('#plan [data-mod="D:base:0"]', 'e=>[+e.getAttribute("x"),+e.getAttribute("y"),+e.getAttribute("width"),+e.getAttribute("height")]')
     check(rc == [22, 213, 90, 58], 'أول كبينة مقابلة بمكانها بالمسقط ' + str(rc))
-    check(await pg.evaluate("MZK3D.ids().filter(i=>i.indexOf('D:')===0).length") == 4, 'الصف المقابل بالثري دي (تحت وفوق)')
+    check(await pg.evaluate("MZK3D.ids().filter(i=>i.indexOf('D:')===0).length") == 6, 'الصف المقابل بالثري دي (تحت وفوق)')
     sv = await pg.evaluate("MZK.sheetSVG(%s)" % _j.dumps(d))
     check('واجهة الحيط المقابل - 155 سم' in sv, 'رسمة عرض السعر فيها واجهة الحيط المقابل')
     await pg.click('#runs [data-id="D:base:1"]'); await pg.fill('#sWc', '65'); await pg.dispatch_event('#sWc', 'change')
@@ -5290,7 +5290,7 @@ async def t_kitchen_smart(p, b, port):
         const u=MZKDraw.toKitchen([{x:0,y:0,len:300,dir:0,cab:1},{len:250,dir:-90,cab:1},{len:300,dir:180,cab:1},{len:250,dir:90}]);
         const o=JSON.parse(decodeURIComponent(escape(atob(localStorage.getItem('mz-kitchen-design'))))); o.d.walls=k; o.d.room.open=[{t:'window',wall:'B',at:80,w:120,k:'hummer',h:120,y:100}];
         localStorage.setItem('mz-kitchen-design', btoa(unescape(encodeURIComponent(JSON.stringify(o))))); return [MZKDraw.toKitchen(k), u]; }""")
-    check((g[0]['shape'], g[0]['A'], g[0]['B'], g[0]['D']) == ('L', 520, 206, {'at': 22, 'len': 155, 'v': 271}), 'تلات حيطان والنص فيه درجة ← L مع صف مقابل، والضلع لحد قدّام الصف ' + str(g[0]))
+    check((g[0]['shape'], g[0]['A'], g[0]['B'], g[0]['D']) == ('L', 520, 211, {'at': 22, 'len': 155, 'v': 271}), 'تلات حيطان والنص فيه درجة ← L مع صف مقابل، والضلع لحد وش الصف ' + str(g[0]))
     check((g[1]['shape'], g[1]['A']) == ('U', 250), 'شكل U عادي ما تغيّر ' + str(g[1]))
     await pg.reload(); await pg.wait_for_function("window.MZK && document.querySelector('#runs button')")
     await pg.click('#bDraw'); await pg.click('#kdOk'); await pg.wait_for_timeout(200)
@@ -5302,8 +5302,16 @@ async def t_kitchen_smart(p, b, port):
     check(d['shape'] == 'L' and d['base']['B'] and dc.get('ng') == 1 and dc['w'] == 90, 'كباين تحت الشباك والصف المقابل بيبلّش بزاوية عمياء ' + str((d['base']['B'], d['base']['D'])))
     k2 = await pg.evaluate("(()=>{ const d=%s; return [MZK.check(d).filter(c=>c.sev==='bad').length, MZK.footprint(d.base.D[0]), d.up.D.reduce((s,m)=>s+MZK.footprint(m),0)>=150, (d.up.B||[]).every(m=>m.a==='gap'||m.a==='filler')]; })()" % _j.dumps(d))
     check(k2 == [0, 90, True, True], 'بلا غلطات، الزاوية العمياء بلا فراغ 15، وما في علوي قدام الشباك ' + str(k2))
-    k3 = await pg.evaluate("(()=>{ const d=%s; const m=x=>MZK.check(x).filter(c=>c.sev==='bad').map(c=>c.msg).join('|'); const a=JSON.parse(JSON.stringify(d)); a.base.B.push(MZK.M('door',5)); const b=JSON.parse(JSON.stringify(d)); b.base.B.push(MZK.M('door',40)); const c=JSON.parse(JSON.stringify(d)); c.base.D[0]=MZK.M('drawers',90); return [m(a).indexOf('لزق الصف المقابل')>=0, m(b).indexOf('داخل بالصف المقابل')>=0, m(c).indexOf('ورا كباين الضلع')>=0]; })()" % _j.dumps(d))
+    k3 = await pg.evaluate("(()=>{ const d=%s; const m=x=>MZK.check(x).filter(c=>c.sev==='bad').map(c=>c.msg).join('|'); const a=JSON.parse(JSON.stringify(d)); a.base.B.pop(); a.base.B.push(MZK.M('door',5)); const b=JSON.parse(JSON.stringify(d)); b.base.B.push(MZK.M('door',40)); const c=JSON.parse(JSON.stringify(d)); c.base.D[0]=MZK.M('drawers',90); return [m(a).indexOf('لزق الصف المقابل')>=0, m(b).indexOf('داخل بالصف المقابل')>=0, m(c).indexOf('ورا كباين الضلع')>=0]; })()" % _j.dumps(d))
     check(k3 == [True, True, True], 'فحص الزاوية الجوّا: كبينة لزق الصف المقابل، أو داخلة فيه، أو كبينة عادية ورا الضلع ' + str(k3))
+    # 2026-12-21 (حمدي): بين آخر الضلع (33) والزاوية العمياء ما في فراغ: فيلر زاوية لوش الصف المقابل، وآخر الصف المقابل فيلر لزق الحيط، والكسرة ورا الفيلر بالرخامة
+    lb, ld = d['base']['B'][-1], d['base']['D'][-1]
+    bEnd = 60 + sum(m['w'] for m in d['base']['B'])
+    check(lb['a'] == 'filler' and abs(bEnd - 211) < 0.05 and (ld['a'] == 'filler' or abs(22 + sum(m['w'] for m in d['base']['D']) - 177) < 3), 'الضلع بيتسكّر بفيلر لوش الصف المقابل والصف المقابل لآخر الحيط ' + str((d['base']['B'], d['base']['D'])))
+    k4 = await pg.evaluate("(()=>{ const d=%s; const a=JSON.parse(JSON.stringify(d)); a.base.B.pop(); const b=JSON.parse(JSON.stringify(d)); b.base.B[b.base.B.length-1].w=2; const c=JSON.parse(JSON.stringify(d)); if(c.base.D[c.base.D.length-1].a==='filler') c.base.D.pop(); else c.base.D[c.base.D.length-1].w-=5; const m=(x,s)=>MZK.check(x).filter(c=>c.sev===s).map(c=>c.msg).join('|'); return [m(a,'bad').indexOf('مكشوف')>=0, m(b,'bad').indexOf('كبّر الفيلر')>=0, m(c,'warn').indexOf('آخر الصف المقابل فراغ')>=0]; })()" % _j.dumps(d))
+    check(k4 == [True, True, True], 'فراغ مكشوف عالزاوية الجوّا أو آخر الصف المقابل بيطلع غلط ' + str(k4))
+    nk = await pg.eval_on_selector('#plan [data-nook]', 'e=>[+e.getAttribute("x"),+e.getAttribute("y"),+e.getAttribute("width"),+e.getAttribute("height")]')
+    check(nk == [0, 211, 22, 11], 'الكسرة ورا فيلر الزاوية مغطاية رخامة بالمسقط ' + str(nk))
     rc = await pg.eval_on_selector('#plan [data-mod="D:base:0"]', 'e=>[+e.getAttribute("x"),+e.getAttribute("width")]')
     check(rc == [22, 90], 'الزاوية العمياء بمكانها بالمسقط ' + str(rc))
     check(await pg.evaluate("MZK3D.ids().filter(i=>i.indexOf('D:base:')===0).length") == len(d['base']['D']), 'الصف المقابل بالثري دي')
@@ -5334,6 +5342,20 @@ async def t_kitchen_quote(p, b, port):
     await fr.locator('#bSave').click(); await pg.wait_for_timeout(600)
     r = await pg.evaluate("(function(){ var it=WD.__t.items().filter(i=>i.shapeType==='kitchen')[0]; return {w:it.width, k:!!(it.kitchen&&it.kitchen.d.base.A.length), svg:buildKitchenSVG(it).indexOf('واجهة الحيط')>0, open:!!document.getElementById('kitchenOverlay')}; })()")
     check(r['k'] and r['svg'] and not r['open'] and r['w'] == 3900, 'التصميم انحفظ بالبند وانرسم ' + str(r))
+    # 2026-12-21 (حمدي): «📥 افتح من رابط» بيحط تصميم جاهز (مطبخ أبو محمد، الخيار 2) بالبند متل ما هو
+    imp = '{"d":{"shape":"L","A":520,"B":211,"C":0,"depth":271,"rail":false,"style":"full","smart":true,"src":"","walls":[{"x":0,"y":0,"len":520,"dir":0,"kind":"wall","cab":true},{"x":0,"y":0,"len":222,"dir":-90,"kind":"wall","cab":true},{"x":0,"y":222,"len":22,"dir":0,"kind":"wall","cab":false},{"x":22,"y":222,"len":49,"dir":-90,"kind":"wall","cab":false},{"x":22,"y":271,"len":155,"dir":0,"kind":"wall","cab":true},{"x":177,"y":271,"len":59.6,"dir":90,"kind":"wall","cab":false},{"x":177,"y":211.4,"len":128.5,"dir":0,"kind":"wall","cab":false},{"x":520,"y":0,"len":24,"dir":-90,"kind":"wall","cab":false},{"x":520,"y":24,"len":25,"dir":0,"kind":"wall","cab":false},{"x":545,"y":24,"len":90.5,"dir":-90,"kind":"wall","cab":false},{"x":545,"y":114.5,"len":90,"dir":-90,"kind":"door","cab":false},{"x":545,"y":204.5,"len":150,"dir":180,"kind":"wall","cab":false}],"why":[],"room":{"open":[{"t":"door","wall":"C","at":114.5,"w":90},{"t":"window","wall":"B","at":60,"w":108.4,"k":"hummer","h":90,"y":120},{"t":"water","wall":"B","at":123,"w":10},{"t":"water","wall":"A","at":120,"w":10}]},"base":{"A":[{"a":"101148","w":80,"x":[]},{"a":"washer","w":60,"x":[]},{"a":"door","w":19,"x":[]},{"a":"hob","w":90,"x":[]},{"a":"420-20H","w":40,"x":[]},{"a":"drawers","w":57,"x":[]},{"a":"tower","w":62,"x":[]},{"a":"filler","w":5,"x":[]},{"a":"fridge2","w":92,"x":[]}],"B":[{"a":"filler","w":5,"x":[]},{"a":"door","w":18,"x":[]},{"a":"sink","w":90,"x":[]},{"a":"drawers","w":33,"x":[]},{"a":"filler","w":5,"x":[]}],"C":[],"D":[{"a":"101082","w":90,"x":[],"ng":1},{"a":"301004","w":60,"x":[]},{"a":"filler","w":5,"x":[]}]},"up":{"A":[{"a":"udoor","w":45,"x":[]},{"a":"udoor","w":49,"x":[]},{"a":"flap","w":80,"x":[]},{"a":"hood","w":90,"x":[]},{"a":"flap","w":60,"x":[]},{"a":"udoor","w":37,"x":[]},{"a":"gap","w":62,"x":[]},{"a":"filler","w":5,"x":[]},{"a":"gap","w":92,"x":[]}],"B":[{"a":"gap","w":5,"x":[]},{"a":"gap","w":18,"x":[]},{"a":"gap","w":90,"x":[]},{"a":"gap","w":33,"x":[]},{"a":"gap","w":5,"x":[]}],"C":[],"D":[{"a":"bifold","w":90,"x":[]},{"a":"bifold","w":60,"x":[]},{"a":"filler","w":5,"x":[]}]},"D":{"at":22,"len":155,"v":271},"dWay":1,"dCorner":"101082"},"l":{"door":"alg","color":"anthracite","top":"marble","splash":"white","appl":"steel","hob":"gas","sink":"double","led":"1"}}'
+    link = 'https://management4w-beep.github.io/merzona-tool/kitchen.html?c=1&b=sy#d=' + urllib.parse.quote(base64.b64encode(imp.encode('utf-8')).decode(), safe='')
+    await pg.evaluate("WD.__t.sel(WD.__t.items().filter(i=>i.shapeType==='kitchen')[0].id)")
+    await pg.click('#kitchenOpenBtn'); fr = pg.frame_locator('#kitchenOverlay iframe'); await fr.locator('#bSave').wait_for(); await pg.wait_for_timeout(800)
+    pg.once('dialog', lambda dlg: asyncio.ensure_future(dlg.accept('بالغلط')))
+    await fr.locator('#bImport').click(); await pg.wait_for_timeout(300)
+    check('مو رابط' in await fr.locator('#why').inner_text(), 'رابط غلط: رسالة وما بيتغيّر شي')
+    pg.once('dialog', lambda dlg: asyncio.ensure_future(dlg.accept(link)))
+    await fr.locator('#bImport').click(); await pg.wait_for_timeout(500)
+    await fr.locator('#bSave').click(); await pg.wait_for_timeout(600)
+    ri = await pg.evaluate("(function(){ var it=WD.__t.items().filter(i=>i.shapeType==='kitchen')[0], d=it.kitchen.d; return {w:it.width, shape:d.shape, B:d.B, D:d.D, d0:d.base.D[0], A:d.base.A.map(m=>m.a+':'+m.w).join(' '), sink:it.kitchen.l.sink, open:d.room.open.length}; })()")
+    exp = json.loads(imp)['d']
+    check(ri['shape'] == 'L' and ri['B'] == exp['B'] and ri['D'] == exp['D'] and ri['d0'].get('ng') == 1 and ri['A'] == ' '.join(m['a'] + ':' + (str(m['w']) if m['w'] != int(m['w']) else str(int(m['w']))) for m in exp['base']['A']) and ri['sink'] == 'double' and ri['open'] == len(exp['room']['open']) and ri['w'] == 5200, 'التصميم من الرابط انحفظ بالبند متل ما هو ' + str(ri))
     check(not errs, 'بلا أخطاء ' + str(errs[:2]))
     await ctx.close()
     # 2026-12-20: جهاز ما بيشغّل ثري دي (WebGL / المكتبة ما نزلت): الرسم والحفظ بالعرض بيضلوا شغالين

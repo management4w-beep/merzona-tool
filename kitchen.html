@@ -79,7 +79,7 @@ textarea{font:inherit;font-size:14px;width:100%;border:1px solid #cfd3d9;border-
   <div class="card"><h2>فحص التصميم</h2><div id="chk"></div></div>
   <div class="card"><h2>الكباين</h2><div id="runs"></div></div>
   <div class="card"><h2>اختيارك</h2><div id="list"></div>
-    <div class="row" style="margin-top:8px"><button class="p" id="bSend">أرسل التصميم عالواتساب</button><button id="bLink">رابط للزبون</button></div>
+    <div class="row" style="margin-top:8px"><button class="p" id="bSend">أرسل التصميم عالواتساب</button><button id="bLink">رابط للزبون</button><button id="bImport">📥 افتح من رابط</button></div>
     <div class="muted">التصميم تصوّري. المقاسات النهائية بتتأكد بعد أخذ القياس.</div>
   </div>
   <div class="card" id="owner" hidden><h2>إلي بس</h2><div id="cost"></div></div>
@@ -299,6 +299,11 @@ $('bDraw').onclick=function(){ MZKDraw.open(design.walls,drawn); }; $('bDesign')
 $('b3d').onclick=function(){ show3d(document.querySelector('main').classList.contains('no3d')); };
 $('bOpen').onclick=function(){ V.openAll(1); renderSel(); }; $('bClose').onclick=function(){ V.openAll(0); renderSel(); }; $('bAll').onclick=function(){ V.frame(design,null); };
 $('bLink').onclick=function(){ copy(clientUrl()); }; $('bLink').hidden=CLIENT;
+/* 2026-12-21 (حمدي): تصميم جاهز (رابط ثري دي من ميرزونا) بينفتح هون متل ما هو، وبعدين «احفظ بالعرض» */
+$('bImport').hidden=CLIENT;
+$('bImport').onclick=function(){ var u=window.prompt('الصق رابط تصميم المطبخ (فيه #d=)'); if(!u) return; var i=String(u).indexOf('#d=');
+  try{ if(i<0) throw 0; var o=clean(JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(String(u).slice(i+3).trim())))))); V.openAll(0); design=o.d; look=o.l; if(!design.room) design.room={open:[]}; sel=null; opts=[]; note='انفتح التصميم من الرابط.'; update(true); }
+  catch(e){ note='الرابط مو رابط تصميم مطبخ من ميرزونا.'; renderWhy(); } };
 $('bSend').onclick=function(){ var ap=K.appliances(design); var t='تصميم مطبخ ميرزونا\n'+accessories().map(function(r){return r[2]+' × '+r[1]+' ('+r[0]+')';}).concat(Object.keys(ap).map(function(n){return ap[n]+' × '+n;})).join('\n')+'\n'+clientUrl(); window.open('https://wa.me/'+(CLIENT?WA[BRANCH]:'')+'?text='+encodeURIComponent(t),'_blank'); };
 update(true);
 if(EMBED){

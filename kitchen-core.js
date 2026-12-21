@@ -256,8 +256,11 @@ function check(d){
   /* 2026-12-21 (حمدي، أبو محمد): الضلع والصف المقابل بيلتقوا بزاوية جوّا: آخر كبينة عالضلع لازم تبعد 5 سم عن الصف المقابل، وباب زاوية الصف المقابل لازم يكون بالممر مو ورا كباين الضلع */
   if(hasD(d) && d.shape!=='I' && d.D.at<SIDE_START && d.base.D.length){
     var bl=d.base.B||[], bEnd=SIDE_START+used(bl), lim=dWall(d)-60, li=bl.length-1;
-    if(li>=0 && bl[li].a!=='filler'){ if(bEnd>lim+0.01) add('bad','الضلع التاني داخل بالصف المقابل '+Math.round((bEnd-lim)*10)/10+' سم: قصّر الضلع','B:base:'+li);
-      else if(lim-bEnd<FILLER-0.01) add('bad','آخر كبينة عالضلع لزق الصف المقابل: الدرج وباب الزاوية بيتخبطوا. خلّي 5 سم فيلر','B:base:'+li); }
+    if(li>=1){ if(bEnd>lim+0.01) add('bad','الضلع التاني داخل بالصف المقابل '+Math.round((bEnd-lim)*10)/10+' سم: قصّر الضلع','B:base:'+li);
+      else if(bl[li].a!=='filler'){ if(lim-bEnd<FILLER-0.01) add('bad','آخر كبينة عالضلع لزق الصف المقابل: الدرج وباب الزاوية بيتخبطوا. خلّي 5 سم فيلر','B:base:'+li);
+        else add('bad','بين آخر الضلع والصف المقابل فراغ '+Math.round((lim-bEnd)*10)/10+' سم مكشوف: سكّرو بفيلر زاوية','B:base:'+li); }
+      else if(lim-bEnd>0.5) add('bad','بين فيلر الضلع والصف المقابل فراغ '+Math.round((lim-bEnd)*10)/10+' سم مكشوف: كبّر الفيلر لوش الصف المقابل','B:base:'+li); }
+    var dFree=runLen(d,'D')-used(d.base.D); if(dFree>=3-0.01 && dFree<=15+0.01) add('warn','آخر الصف المقابل فراغ '+Math.round(dFree*10)/10+' سم لزق الحيط: سكّرو بفيلر');
     var c0=d.base.D[0];
     if(BY[c0.a].where==='corner'){ if(d.D.at+footprint(c0)-45<SIDE_START+FILLER-0.01) add('bad','زاوية الحيط المقابل بابها ورا كباين الضلع: ما بتفتح','D:base:0'); }
     else add('bad','أول كبينة عالحيط المقابل ورا كباين الضلع: ما بتفتح. حط زاوية عمياء','D:base:0');
@@ -475,10 +478,12 @@ function fillD(d,style,way,micro){ if(!d.D||!(d.D.len>=30)){ delete d.D; if(d.ba
   var big=function(x){ return eco?M('drawers',x):w===1?M(x===90?'301515':x===80?'301514':x===60?'301004':'drawers',x):x===90?M('303955',90):prep(S,x); };
   /* 2026-12-21 (حمدي، أبو محمد): الصف المقابل بيبلّش ورا كباين الضلع الشمال (L) = زاوية عمياء بأول الصف، بابها لجهة الممر */
   var blind=d.shape!=='I' && d.D.at<SIDE_START && L>=90+30;
-  if(blind){ var cid=eco?'cshelf':['101056','101082','101148'][w], R=L-90; base=[M(cid,90,{ng:1})]; if(R>=60){ var b2=big(R>=90?90:R>=80?80:60); base.push(b2); R-=b2.w; } base=base.concat(rest(S,R)); }
+  if(blind){ var cid=eco?'cshelf':['101056','101082','101148'][w], R=L-90; base=[M(cid,90,{ng:1})]; if(R>=60){ var b2=big(R>=90?90:R>=80?80:60); base.push(b2); R-=b2.w; } base=base.concat(rest(S,R)); closeB(d,S); }
   else if(w===1 && !pantry && L>=90){ w=3; var tall=eco?M('tshelf',60):M(style==='drawers'?'202256':'205185',60); base=(L-60>=60?[big(L-60>=90?90:L-60>=80?80:60)]:[]); base=base.concat(rest(S,L-60-sum(base)),[tall]); }
   else if(L>=150){ base=[big(90),big(60)].concat(rest(S,L-150)); }
   else base=rest(S,L);
+  /* 2026-12-21 (حمدي): الباقي آخر الصف (أقل من 15) لزق الحيط بيبين فراغ: بيتسكّر بفيلر */
+  var tail=L-used(base); if(tail>=3-0.01 && tail<=15+0.01) base.push(M('filler',Math.round(tail*10)/10));
   d.base.D=base; d.up.D=[]; d.up.D=uppersFor(d,'D',S.upper);
   var mw=micro!==false && !others.some(function(m){ return m.a==='micro'||m.a==='tower'; });
   d.up.D=d.up.D.map(function(m){ if(m.a==='gap'||m.a==='filler') return m;
@@ -488,6 +493,24 @@ function fillD(d,style,way,micro){ if(!d.D||!(d.D.len>=30)){ delete d.D; if(d.ba
     return m; });
   d.dWay=w; d.dCorner=blind?base[0].a:''; if(!blind) delete d.dCorner; return d; }
 /* وصف الصف المقابل من قطعه الحقيقية (لما يبلّش بزاوية عمياء، الطرق الجاهزة ما بتنطبق حرفياً) */
+/* 2026-12-21 (حمدي، أبو محمد): لما الصف المقابل بيبلّش بزاوية عمياء ورا الضلع، الضلع بيوصل لوش الصف المقابل وبيتسكّر بفيلر زاوية (متل المسقط الأصلي)، مو بيوقف قبله ويبين فراغ */
+function closeB(d,S){ var bl=d.base&&d.base.B; if(!bl||bl.length<2) return; var lim=dWall(d)-60;
+  if(d.B<lim && d.B>=lim-FILLER-0.01) d.B=lim;
+  var plain=function(m){ return m && m.a!=='filler' && BY[m.a].where==='base' && !/^(sink|dish|oven|hob|range|washer)$/.test(m.a); };
+  if(bl[bl.length-1].a==='filler' && bl.length>1){ var g0=lim-SIDE_START-used(bl); if(Math.abs(g0)<0.05) return; bl.pop(); }
+  var gap=lim-SIDE_START-used(bl);
+  if(gap<FILLER-0.01){ var j=-1; for(var i=bl.length-1;i>0;i--) if(plain(bl[i])){ j=i; break; }
+    if(j>0){ var r0=rest(S,footprint(bl[j])+gap-FILLER); bl.splice.apply(bl,[j,1].concat(r0)); gap=lim-SIDE_START-used(bl); } }
+  if(gap<FILLER-0.01) return;
+  if(gap>15+0.01){ var r=rest(S,gap-FILLER); r.forEach(function(m){ bl.push(m); }); gap-=sum(r); }
+  if(gap>15+0.01){ bl.push(M('filler',10)); gap-=10; }
+  bl.push(M('filler',Math.round(gap*10)/10));
+  var ub=d.up&&d.up.B; if(ub){ var du=used(bl)-used(ub); if(du>0.01) ub.push(M('gap',Math.round(du*10)/10)); } }
+/* الفتحة الصغيرة بين آخر الضلع وكسرة الحيط (ورا فيلر الزاوية): بتنغطى برخامة. [x0,y0,x1,y1] أو null */
+function nook(d,segs){ if(!hasD(d) || d.shape==='I' || !(d.D.at<SIDE_START) || !segs) return null; var lim=dWall(d)-60, best=null;
+  segs.forEach(function(g){ if(g.k!=='wall' || g.side || g.v0!==g.v1) return; var lo=Math.min(g.u0,g.u1), hi=Math.max(g.u0,g.u1);
+    if(lo<1 && Math.abs(hi-d.D.at)<1.5 && g.v0>lim+0.5 && g.v0<lim+60) best=[0,lim,d.D.at,g.v0]; });
+  return best; }
 function dText(d){ var nm=function(l){ return l.filter(function(m){ return m.a!=='gap'&&m.a!=='filler'; }).map(function(m){ return BY[m.a].name; }).filter(function(x,i,a){ return a.indexOf(x)===i; }).join(' و'); };
   var up=nm(d.up.D||[]); return 'الحيط المقابل ('+d.D.len+' سم): '+nm(d.base.D||[])+(up?'، وفوق '+up:'')+'.'; }
 function runs(d){ var l=d.shape==='I'?['A']:d.shape==='L'?['A','B']:['A','B','C']; if(hasD(d)) l.push('D'); return l; }
@@ -517,6 +540,6 @@ function bom(d, opt){
   return q;
 }
 root.MZK={D_WAYS:D_WAYS, hasD:hasD, dWall:dWall, fillD:fillD, OPK:OPK, opH:opH, opY:opY, opK:opK, fridgeW:fridgeW, freeW:freeW, fromAI:fromAI, smartOptions:smartOptions, facts:facts, smartCatalog:smartCatalog, uppersFor:uppersFor, sheetSVG:sheetSVG,check:check,checkRoom:checkRoom,applyRoom:applyRoom,fitCfg:fitCfg,occupied:occupied,BOARD:BOARD,ACC:ACC,BY:BY,VIRTUAL:VIRTUAL,ADDONS:ADDONS,addonsFor:addonsFor,TOP:TOP,topFor:topFor,APPL:APPL,appliances:appliances,inner:inner,M:M,generate:generate,STYLES:STYLES,
- footprint:footprint,dText:dText,used:used,runLen:runLen,runStart:runStart,runs:runs,bom:bom,CORNER_GAP:CORNER_GAP,SIDE_START:SIDE_START};
+ footprint:footprint,dText:dText,closeB:closeB,nook:nook,used:used,runLen:runLen,runStart:runStart,runs:runs,bom:bom,CORNER_GAP:CORNER_GAP,SIDE_START:SIDE_START};
 if(typeof module!=='undefined') module.exports=root.MZK;
 })(typeof window!=='undefined'?window:globalThis);

@@ -236,6 +236,8 @@ function roomOutline(d,ol){
     var ht=tall.indexOf(g)>=0?260:100;
     if(hor) box(rootG,len+e0+e1,ht,T6,lo-e0,0,g.v0+off,wm); else box(rootG,T6,ht,len+e0+e1,g.u0+off,0,lo-e0,wm);
   });
+  /* 2026-12-21 (حمدي): الفتحة بين آخر الضلع وكسرة الحيط ورا فيلر الزاوية بتتغطى بالرخامة */
+  var nk=K.nook&&K.nook(d,ol.segs); if(nk) box(rootG,nk[2]-nk[0],H.top,nk[3]-nk[1],nk[0],H.plinth+H.base,nk[1],TOPMAT());
   ol.segs.forEach(function(g){ if(g.k==='wall') return; var hor=g.v0===g.v1, w=Math.abs(hor?g.u1-g.u0:g.v1-g.v0), lo=hor?Math.min(g.u0,g.u1):Math.min(g.v0,g.v1);
     var h=new T.Group(), y={door:0,window:100}[g.k], ht={door:215,window:120}[g.k], c={door:0x8a5a34,window:0xbfe0f5}[g.k];
     box(h,w,ht,1,0,y,0,g.k==='window'?glow(c):std(c,.6,.1,1));

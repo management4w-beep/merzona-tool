@@ -25,6 +25,7 @@ function svg(d, selected, selMod){
     s+=R(rc,fill,'stroke="#6b5d45" stroke-width="1.5" data-mod="'+id+'" style="cursor:pointer"');
     if(w>=20) s+=T(rc[0]+rc[2]/2, rc[1]+rc[3]/2, Math.round(w)+(m.a==='sink'?' مغسلة':/^(oven|hob|range)$/.test(m.a)?' غاز':/^fridge|^freezer/.test(m.a)?' براد':''), fs*.85, r==='A'||r==='D'?0:-90);
     p+=w; }); });
+  var nk=ol&&K.nook?K.nook(d,ol.segs):null; if(nk) s+=R([nk[0],nk[1],nk[2]-nk[0],nk[3]-nk[1]],'#e4ddd0','stroke="#6b5d45" stroke-width="1" data-nook="1"');
   ((d.room&&d.room.open)||[]).forEach(function(o,i){
     var WR=aW(d);
     if(o.t==='door'&&o.k!=='open'&&o.k!=='slide'){ var h=o.wall==='A'?[o.at,0]:o.wall==='B'?[0,o.at]:o.wall==='C'?[WR,o.at]:[o.at,D];
