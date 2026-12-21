@@ -40,7 +40,17 @@ function counterItems(g,m,w){ var y=H.plinth+H.base+H.top, list=(m.x||[]).filter
     else if(c==='t_water'){ box(h,20,24,20,-10,0,-6,std(0xf1f1ee,.35,.1,1)); cyl(h,9,26,0,24,4,std(0x6fb4e8,.1,.1,.55)); box(h,3,3,3,-6,14,14,std(0xc0392b,.4,.1,1)); box(h,3,3,3,3,14,14,std(0x2f62b0,.4,.1,1)); }
     else if(c==='t_air'){ cyl(h,11,24,0,0,3,BLK(),12); box(h,8,3,6,-4,10,13,STEEL()); } }); }
 function splash(g,x,w){ box(g,w,H.wallY-(H.plinth+H.base+H.top),.8,x,H.plinth+H.base+H.top,0,std(SPLASH[LOOK.splash]||SPLASH.white,0.15,0.1,1)); }
-var COLORS={white:0xe8e6e1, anthracite:0x45494f, black:0x222327, champagne:0xb29a70, oak:0xb98a58, walnut:0x6d4a30};
+var COLORS={white:0xe8e6e1, anthracite:0x45494f, black:0x222327, champagne:0xb29a70, oak:0xb98a58, walnut:0x6d4a30, beige:0xd8cfbf};
+/* 2026-12-21 (أبو محمد اليمامة): اللون الخشبي (سنديان وجوزي) بعروق خشب طالعة لفوق، متل الـ MDF بالفيديو */
+var GRAIN={oak:1, walnut:1}, grainTex={};
+function grain(hex){ if(grainTex[hex]) return grainTex[hex]; var c=document.createElement('canvas'); c.width=128; c.height=256; var x=c.getContext('2d'), col=new T.Color(hex);
+  x.fillStyle='#'+col.getHexString(); x.fillRect(0,0,128,256); var seed=hex%97+3, rnd=function(){ seed=(seed*16807)%2147483647; return seed/2147483647; };
+  for(var i=0;i<70;i++){ var cx=rnd()*128, wv=1+rnd()*4, lt=rnd()<.22; x.strokeStyle=lt?'rgba(255,232,200,'+(.03+rnd()*.05)+')':'rgba(35,18,6,'+(.05+rnd()*.12)+')'; x.lineWidth=.5+rnd()*2.4; x.beginPath();
+    for(var y=0;y<=256;y+=8){ var xx=cx+Math.sin(y/(18+rnd()*6)+i)*wv; if(y===0) x.moveTo(xx,y); else x.lineTo(xx,y); } x.stroke(); }
+  var t=new T.CanvasTexture(c); grainTex[hex]=t; return t; }
+var CUR={up:false, g:false, tier:false};
+function doorColor(){ var k=CUR.up&&!CUR.tier&&LOOK.color2&&COLORS[LOOK.color2]!==undefined?LOOK.color2:LOOK.color; return k; }
+function doorMat(rough,metal){ var k=doorColor(), c=COLORS[k]; if(GRAIN[k] && typeof document!=='undefined'){ var key='grain|'+k+'|'+rough; if(!mat[key]){ mat[key]=new T.MeshStandardMaterial({color:0xffffff,map:grain(c),roughness:rough,metalness:0}); } return mat[key]; } return std(c,rough,metal,1); }
 var H={plinth:10, base:72, top:4, wallY:145, wall:72, wd:35, bd:58, tall:214};
 var mat={};
 function std(c,r,m,o){ var k=c+'|'+r+'|'+m+'|'+o; if(!mat[k]) mat[k]=new T.MeshStandardMaterial({color:c,roughness:r,metalness:m,transparent:o<1,opacity:o}); return mat[k]; }
@@ -49,14 +59,20 @@ function box(p,w,h,d,x,y,z,m){ var g=new T.Mesh(new T.BoxGeometry(w/100,h/100,d/
 function group(p,x,y,z){ var g=new T.Group(); g.position.set(x/100,y/100,z/100); p.add(g); return g; }
 /* درفة: ألمنيوم بزجاج / ألمنيوم مصمت / خشب */
 function front(p,x,y,w,h,z){
-  var c=COLORS[LOOK.color];
-  if(LOOK.door==='wood'){ box(p,w-.3,h-.3,1.8,x+.15,y+.15,z,std(c,0.6,0.05,1)); }
-  else { var fm=std(c,0.35,0.75,1), f=Math.min(4.5,w/4);
+  var c=COLORS[doorColor()];
+  /* 2026-12-21 (أبو محمد اليمامة): درفة فيترين: إطار ألمنيوم أسود رفيع وزجاج شفاف، وجوّاها إنارة */
+  if(CUR.g){ var bm=std(0x1d1e21,0.35,0.7,1), f2=Math.min(2.6,w/6);
+    box(p,f2,h-.3,2,x+.15,y+.15,z,bm); box(p,f2,h-.3,2,x+w-f2-.15,y+.15,z,bm); box(p,w-2*f2-.3,f2,2,x+f2+.15,y+.15,z,bm); box(p,w-2*f2-.3,f2,2,x+f2+.15,y+h-f2-.15,z,bm);
+    box(p,w-2*f2-.3,h-2*f2-.3,.4,x+f2+.15,y+f2+.15,z+.8,std(0xd9e6ea,0.03,0.1,0.22)); return; }
+  if(LOOK.door==='wood'){ box(p,w-.3,h-.3,1.8,x+.15,y+.15,z,doorMat(0.6,0.05)); }
+  else { var fm=GRAIN[doorColor()]?doorMat(0.5,0.1):std(c,0.35,0.75,1), f=Math.min(4.5,w/4);
     box(p,f,h-.3,2,x+.15,y+.15,z,fm); box(p,f,h-.3,2,x+w-f-.15,y+.15,z,fm);
     box(p,w-2*f-.3,f,2,x+f+.15,y+.15,z,fm); box(p,w-2*f-.3,f,2,x+f+.15,y+h-f-.15,z,fm);
-    box(p,w-2*f-.3,h-2*f-.3,.5,x+f+.15,y+f+.15,z+.7, LOOK.door==='alg'? std(0x9fc3cc,0.05,0.2,0.28) : std(c,0.3,0.6,1)); }
+    box(p,w-2*f-.3,h-2*f-.3,.5,x+f+.15,y+f+.15,z+.7, LOOK.door==='alg'&&!CUR.tier? std(0x9fc3cc,0.05,0.2,0.28) : std(c,0.3,0.6,1)); }
 }
-function handleH(p,x,y,w,z){ box(p,Math.min(w*.5,24),1,1.6,x+w/2-Math.min(w*.5,24)/2,y,z+2,STEEL()); }
+/* 2026-12-21 (أبو محمد اليمامة): «بلا مقابض» = مجرى ألمنيوم (جولا) بطرف الدرفة: فوق بالسفلي وتحت بالعلوي */
+function gola(){ return LOOK.handle==='gola'; }
+function handleH(p,x,y,w,z){ if(CUR.g) return; if(gola()){ box(p,w-.6,1.3,1.2,x+.3,CUR.up?y-2.6:y+4.2,z+1.4,std(0xa7abb0,0.3,0.85,1)); return; } box(p,Math.min(w*.5,24),1,1.6,x+w/2-Math.min(w*.5,24)/2,y,z+2,STEEL()); }
 function carcass(p,w,h,d,y){
   var t=K.BOARD;
   box(p,t,h,d,0,y,0,WOOD()); box(p,t,h,d,w-t,y,0,WOOD()); box(p,w-2*t,t,d,t,y,0,WOOD());
@@ -77,13 +93,23 @@ function ph(t,a,b){ return smooth(Math.max(0,Math.min(1,(t-a)/(b-a)))); }
 /* درفة مفصلية. side: -1 المفصلة شمال، 1 يمين */
 function hinged(p,parts,x,y,w,h,z,side,ang,t0,t1){
   var g=group(p, side<0?x:x+w, 0, z); front(g, side<0?0:-w, y, w, h, 0);
-  box(g,1,Math.min(16,h/3),1.6, side<0?w-5:-w+4, h>100? y+h/2-8 : y+h/2-Math.min(16,h/3)/2, 2, STEEL());
+  if(CUR.g){} else if(gola()) box(g,w-.6,1.3,1.2,(side<0?0:-w)+.3,CUR.up?y+.2:y+h-1.6,1.4,std(0xa7abb0,0.3,0.85,1));
+  else box(g,1,Math.min(16,h/3),1.6, side<0?w-5:-w+4, h>100? y+h/2-8 : y+h/2-Math.min(16,h/3)/2, 2, STEEL());
   parts.push(function(t){ g.rotation.y=(side<0?-1:1)*ang*ph(t,t0,t1); }); return g;
 }
+/* 2026-12-21 (أبو محمد اليمامة): الصف العلوي التاني فوق الخزانة (أو فوق البراد والعمود): درفة قلاب لفوق، بلون السفلي */
+function topTier(g,parts,m,w){ var y=m.a==='gap'?H.plinth+H.tall:H.wallY+H.wall, hh=H.wallY+H.wall+m.t2-y, d=m.a==='gap'?H.bd:H.wd, t=K.BOARD; CUR.tier=true; CUR.up=true;
+  if(m.a==='filler'){ box(g,w,hh,1.8,0,y,(m.deep?H.bd:d)-1,std(COLORS[LOOK.color],.45,.4,1)); CUR.tier=false; return; }
+  carcass(g,w,hh,d,y); box(g,w-2*t,1.4,d-6,t,y+hh/2,2,WOOD()); basket(g,t+2,y+t,6,w-2*t-4,d-12,false,1);
+  var n=w>90?2:1, lw=w/n; for(var k=0;k<n;k++){ (function(k){ var fg=group(g,k*lw,y+hh,d); front(fg,0,-hh,lw,hh,0); handleH(fg,0,-hh+3,lw,0); parts.push(function(tt){ fg.rotation.x=-1.6*ph(tt,0,1); }); })(k); }
+  CUR.tier=false; }
 /* بناء وحدة واحدة بإحداثيات محلية: x على طول الحيط، z من الحيط لقدام */
 function build(m,level){
   var a=K.BY[m.a], g=new T.Group(), parts=[], w=m.w, t=K.BOARD;
   var isUp=level==='up', isTall=a.where==='tall';
+  CUR.up=isUp; CUR.g=false; CUR.tier=false;
+  if(isUp && m.t2>0) topTier(g,parts,m,w);
+  CUR.up=isUp; CUR.g=!!(m.g && isUp && K.glassOk(m)); CUR.tier=false;
   var y0=isUp?H.wallY:H.plinth, h=isUp?H.wall:(isTall?H.tall:H.base), d=isUp?H.wd:H.bd, iw=w-2*t, z=d;
   var mirror=/R$/.test(m.a)||['101082','101056','304182','304184'].indexOf(m.a)>=0;
   /* 2026-12-21 (حمدي): جهة فتح الدرفة المفردة حسب مكانها (ما بتفتح عالحيط أو الشباك أو بوش الزاوية) */
@@ -124,7 +150,9 @@ function build(m,level){
   else if(m.a==='hoodbi'){ box(g,w-4,8,d-6,2,y0,2,APL()); var vz=new T.Group(); g.add(vz); box(vz,w-4,2,d-6,2,y0-1,3,APL()); box(vz,w-4,3,1,2,y0-2,d-3,STEEL()); box(vz,w-14,.4,8,7,y0-1.4,d-16,glow(0xfff3c4)); front(g,0,y0+9,w,h-9,z); parts.push(function(t){ vz.position.z=ph(t,0,1)*16/100; }); }
   else if(m.a==='cyl'){ cyl(g,15,38,w/2,y0+t,d/2,std(0x9aa0a6,.4,.6,1)); cyl(g,8,6,w/2,y0+t+38,d/2,std(0x9aa0a6,.4,.6,1),15); cyl(g,3,6,w/2,y0+t+44,d/2,STEEL()); box(g,iw-8,1,1,t+4,y0+h-10,d-4,DARK()); doors(1.75); }
   else if(m.a==='hob'){ for(var hk=0;hk<2;hk++){ (function(hk){ var s=slider(), dh=(h-10)/2, y=y0+hk*dh; front(s,0,y,w,dh,z); handleH(s,0,y+dh-6,w,z); basket(s,t+1,y+3,6,iw-2,d-10,false,1); parts.push(function(t){ s.position.z=ph(t,(1-hk)*.2,(1-hk)*.2+.6)*(d-12)/100; }); })(hk); } box(g,w,10,1.8,0,y0+h-10,d,std(COLORS[LOOK.color],.4,.5,1)); }
-  else if(an==='door'){ for(var i=1;i<(isTall?5:2);i++) box(g,iw,1.6,d-6,t,y0+i*h/(isTall?5:2),2,WOOD()); if(m.a==='sink'){ box(g,8,30,8,w/2-4,y0+h-32,20,std(0xe0e0dc,0.5,0.1,1)); } doors(1.75); }
+  else if(an==='door'){ if(CUR.g){ /* الفيترين: رفوف زجاج وإنارة ليد جوّا وظهر بلون الخشب */ box(g,iw,h-2*t,.4,t,y0+t,.8,doorMat(.55,.05)); box(g,1,h-2*t-4,1,t+.8,y0+t+2,d-3,glow(0xfff1c8)); box(g,1,h-2*t-4,1,w-t-1.8,y0+t+2,d-3,glow(0xfff1c8));
+      for(var gi=1;gi<3;gi++){ box(g,iw,.8,d-6,t,y0+gi*h/3,2,std(0xd9e6ea,0.03,0.1,0.35)); basket(g,t+2,y0+gi*h/3+.8,5,iw-4,d-14,false,1); } doors(1.75); }
+    else { for(var i=1;i<(isTall?5:2);i++) box(g,iw,1.6,d-6,t,y0+i*h/(isTall?5:2),2,WOOD()); if(m.a==='sink'){ box(g,8,30,8,w/2-4,y0+h-32,20,std(0xe0e0dc,0.5,0.1,1)); } doors(1.75); } }
   else if(an==='drawers'||an==='magic'||an==='plates'||an==='wire'){
     var n=an==='drawers'?3:2, dh=h/n;
     for(var k=0;k<n;k++){ (function(k){ var s=slider(), y=y0+k*dh, top=k===n-1;
@@ -158,7 +186,7 @@ function build(m,level){
   else if(an==='tdrawer'){ hinged(g,parts,0,y0,w,h,z,-1,1.92,0,.4);
     for(var r4=0;r4<5;r4++){ (function(r4){ var s4=slider(); basket(s4,t+1,y0+12+r4*38,5,iw-2,d-9,false,1); parts.push(function(t){ s4.position.z=ph(t,.4+r4*.08,.75+r4*.06)*(d-18)/100; }); })(r4); } }
   else if(an==='flap'){ var fg=group(g,0,y0+h,d); front(fg,0,-h,w,h,0); handleH(fg,0,-h+3,w,0); box(g,iw,1.6,d-4,t,y0+h/2,2,WOOD());
-    var arm=group(g,t+.5,y0+h-22,d-14); box(arm,1,1.4,20,0,0,0,STEEL());
+    var arm=group(g,t+.5,y0+h-22,d-14); box(arm,1,1.4,11,0,0,0,STEEL());
     parts.push(function(t){ fg.rotation.x=-1.75*ph(t,0,1); arm.rotation.x=-.75*ph(t,0,1); }); }
   else if(an==='bifold'){ var up=group(g,0,y0+h,d); front(up,0,-h/2,w,h/2,0); var low=group(up,0,-h/2,2); front(low,0,-h/2,w,h/2,-2); handleH(low,0,-h/2+3,w,-2);
     box(g,iw,1.6,d-4,t,y0+h/2,2,WOOD()); parts.push(function(t){ var k=ph(t,0,1); up.rotation.x=-1.45*k; low.rotation.x=2.6*k; }); }
@@ -304,9 +332,10 @@ function rebuild(design, look){
   rootG=new T.Group(); scene.add(rootG); mods=[]; room(design);
   K.runs(design).forEach(function(r){
     ['base','up'].forEach(function(level){
-      var pos=K.runStart(design,r);
+      var pos=K.runStart(design,r), tf=level==='up'&&K.tier?K.tier(design,r):[];
       design[level][r].forEach(function(m,i){
-        var fp=K.footprint(m), mm=m, hs=K.hingeSide&&K.hingeSide(design,level,r,i); if(hs) mm={a:m.a,w:m.w,x:m.x,hs:hs,run:r};
+        var fp=K.footprint(m), mm=m, hs=K.hingeSide&&K.hingeSide(design,level,r,i); if(hs) mm={a:m.a,w:m.w,x:m.x,hs:hs,run:r,g:m.g};
+        if(level==='up' && tf[i]){ var ul=design.up[r]; mm={a:mm.a,w:mm.w,x:mm.x,hs:mm.hs,run:mm.run,g:mm.g,ng:mm.ng,t2:K.tierH(design),deep:m.a==='filler'&&((ul[i-1]&&ul[i-1].a==='gap')||(ul[i+1]&&ul[i+1].a==='gap'))}; }
         if(K.BY[m.a].where==='corner') mm={a:m.a,w:m.w,x:m.x,ng:m.ng,flip: r==='D' || r==='A' && design.shape==='U' && i===design.base.A.length-1};
         var b=build(mm,level), holder=new T.Group(); holder.add(b.g);
         if(r==='A'){ holder.position.set(pos/100,0,0); }
@@ -385,6 +414,7 @@ function ease(x){ return x<.5?2*x*x:1-Math.pow(-2*x+2,2)/2; }
 function pieceInfo(d,id){ var q=id.split(':'), m=d[q[1]][q[0]][+q[2]], a=K.BY[m.a], w=Math.round(K.footprint(m)*10)/10;
   var hgt=a.where==='tall'?H.tall:q[1]==='up'?H.wall:H.base, dep=q[1]==='up'?H.wd:H.bd;
   var x=(m.x||[]).map(function(c){ return K.TOP[c]||(K.ADDONS[c]&&K.ADDONS[c][1])||''; }).filter(Boolean);
+  if(q[1]==='up'&&m.g&&K.glassOk(m)) x.push('درفة زجاج بإطار أسود مع إنارة'); if(q[1]==='up'&&K.tier&&K.tier(d,q[0])[+q[2]]) x.push('وفوقها صف تاني '+K.tierH(d)+' سم');
   return {m:m, title:a.name+' '+Math.round(m.w*10)/10, sub:RUNN[q[0]]+(q[1]==='up'?' (فوق)':' (تحت)')+' · العرض '+w+' × الارتفاع '+hgt+' × العمق '+dep+' سم'+(x.length?' · '+x.join('، '):''), moves:['none'].indexOf(a.anim)<0}; }
 function tourSteps(d,o){ var sw=function(v){ winGoal=v; setWin(v); }, st=[], W=d.A/100, zd=(K.hasD(d)?K.dWall(d):Math.max(d.depth||0,d.B||0,260))/100, c=new T.Vector3(W/2,.85,zd/2), R=Math.max(W,zd)*.6+.9;
   var F=null, fly=function(dur,dst,cap,sub){ var p0,t0; st.push({dur:dur,cap:cap,sub:sub,focus:F,run:function(u,first){ if(first){ p0=cam.position.clone(); t0=ctl.target.clone(); } var e=ease(u); cam.position.lerpVectors(p0,dst.p,e); ctl.target.lerpVectors(t0,dst.t,e); }}); };

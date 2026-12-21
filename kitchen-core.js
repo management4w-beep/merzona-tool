@@ -166,12 +166,12 @@ function sheetSVG(d){
   function nm(m){ return m.a==='filler'||m.a==='gap'?'':m.a==='sink'?'مغسلة':/^(oven|hob|range)$/.test(m.a)?'غاز':/^fridge|^freezer/.test(m.a)?'براد':m.a==='dish'?'جلاية':m.a==='washer'?'غسالة':m.a==='micro'?'ميكرويف':/^hood/.test(m.a)?'شفاط':BY[m.a].where==='corner'?'زاوية':VIRTUAL[m.a]?'':m.a; }
   runs(d).forEach(function(r){
     T(W/2,y+12,RN[r]+' - '+Math.round((r==='A'?d.A:r==='B'?d.B:r==='C'?d.C:d.D.len)*10)/10+' سم',12); y+=34;
-    var floor=y+217, p=runStart(d,r);
+    var h2=tierH(d), tf=tier(d,r); y+=h2; var floor=y+217, p=runStart(d,r);
     d.base[r].forEach(function(m){ var w=footprint(m), tall=BY[m.a].where==='tall', h=tall?214:72;
       R(p,floor-10-h,w,h,m.a==='sink'?'#cfe8f7':/^(oven|hob|range)$/.test(m.a)?'#f6d5c2':tall?'#d8cbb4':'#f1e6d0'); if(!tall) R(p,floor-86,w,4,'#999');
       if(w>=15){ T(p+w/2,floor-10-h/2,nm(m)); T(p+w/2,floor+12,Math.round(w)); } p+=w; });
     p=runStart(d,r);
-    d.up[r].forEach(function(m){ var w=footprint(m); if(m.a!=='gap'&&m.a!=='window'){ R(p,floor-217,w,72,'#f7f1e4'); if(w>=15){ T(p+w/2,floor-181,nm(m)); T(p+w/2,floor-222,Math.round(w),9); } } p+=w; });
+    d.up[r].forEach(function(m,i){ var w=footprint(m); if(tf[i]) R(p,floor-217-h2,w,m.a==='gap'?h2-7:h2,'#efe6d6'); if(m.a!=='gap'&&m.a!=='window'){ R(p,floor-217,w,72,'#f7f1e4'); if(w>=15){ T(p+w/2,floor-181,nm(m)); T(p+w/2,floor-222-(tf[i]?h2-14:0),Math.round(w),9); } } p+=w; });
     parts.push('<line x1="0" y1="'+floor+'" x2="'+W+'" y2="'+floor+'" stroke="#000" stroke-width="2"/>');
     y=floor+30;
   });
@@ -504,6 +504,19 @@ function addBin(d){
       if(n.w===80||n.w===90){ var bw2=n.w===90?45:40; d.base.A.splice(1,1,M('420-20H',bw2),M('drawers',n.w-bw2)); return true; } } }
   return false;
 }
+/* 2026-12-21 (حمدي، أبو محمد اليمامة): صف علوي تاني لعند السقف (متل الفيديو يلي بعته الزبون): فوق كل خزانة علوية وفوق البراد والعمود،
+   مو فوق الشباك ولا فوق شفاط المدخنة ولا الرفوف المفتوحة. الارتفاع النهائي حسب السقف بعد القياس */
+var TIER_H=[30,35,40,45];
+function tierH(d){ var v=Number(d&&d.top2); return TIER_H.indexOf(v)>=0?v:0; }
+function tier(d,r){ var up=(d&&d.up&&d.up[r])||[], base=(d&&d.base&&d.base[r])||[]; if(!tierH(d)) return up.map(function(){ return false; });
+  var p0=runStart(d,r), tall=[], p=p0; base.forEach(function(m){ var w=footprint(m); if(BY[m.a]&&BY[m.a].where==='tall') tall.push([p,p+w]); p+=w; });
+  p=p0; var f=up.map(function(m){ var w=footprint(m), s=p; p+=w; if(m.a==='filler') return null; if(m.a==='window'||m.a==='open'||m.a==='hood') return false;
+    if(m.a==='gap') return tall.some(function(t){ return cross(s,s+w,t[0],t[1])>1; }); return true; });
+  return f.map(function(v,i){ return v===null?!!(f[i-1]||f[i+1]):v; }); }
+/* القطع يلي بالصف التاني (لقائمة القطع والرسمة) */
+function tierPieces(d){ var out=[]; if(!tierH(d)) return out; runs(d).forEach(function(r){ var f=tier(d,r); (d.up[r]||[]).forEach(function(m,i){ if(f[i]&&m.a!=='filler') out.push({r:r,i:i,w:footprint(m)}); }); }); return out; }
+/* درفة زجاج بإطار ألمنيوم (فيترين) بس للخزانة العلوية بدرفة */
+function glassOk(m){ return !!m && m.a==='udoor'; }
 function runStart(d,r){ return r==='A'?0:r==='D'?d.D.at:SIDE_START; }
 function runLen(d,r){ return r==='D'?d.D.len:(r==='A'?d.A:r==='B'?d.B:d.C)-runStart(d,r); }
 function used(list){ return list.reduce(function(s,m){ return s+footprint(m); },0); }
@@ -578,9 +591,11 @@ function bom(d, opt){
     }); });
   });
   if(d.rail) add('403194',1);
+  /* الصف التاني: كل قطعة 40 وأكتر درفة قلاب لفوق (مفصلتين وزند)، الأضيق درفة بمفصلتين، والأعرض من 90 درفتين */
+  tierPieces(d).forEach(function(t){ var leaves=t.w>90?2:1, lw=t.w/leaves; for(var i=0;i<leaves;i++){ add(hinge,2); if(lw>=40) add('817111', lw>60?2:1); } });
   return q;
 }
-root.MZK={hingeSide:hingeSide,D_WAYS:D_WAYS, hasD:hasD, dWall:dWall, fillD:fillD, OPK:OPK, opH:opH, opY:opY, opK:opK, fridgeW:fridgeW, freeW:freeW, fromAI:fromAI, smartOptions:smartOptions, facts:facts, smartCatalog:smartCatalog, uppersFor:uppersFor, sheetSVG:sheetSVG,check:check,checkRoom:checkRoom,applyRoom:applyRoom,fitCfg:fitCfg,occupied:occupied,BOARD:BOARD,ACC:ACC,BY:BY,VIRTUAL:VIRTUAL,ADDONS:ADDONS,addonsFor:addonsFor,TOP:TOP,topFor:topFor,APPL:APPL,appliances:appliances,inner:inner,M:M,generate:generate,STYLES:STYLES,
+root.MZK={tier:tier,tierH:tierH,tierPieces:tierPieces,TIER_H:TIER_H,glassOk:glassOk,hingeSide:hingeSide,D_WAYS:D_WAYS, hasD:hasD, dWall:dWall, fillD:fillD, OPK:OPK, opH:opH, opY:opY, opK:opK, fridgeW:fridgeW, freeW:freeW, fromAI:fromAI, smartOptions:smartOptions, facts:facts, smartCatalog:smartCatalog, uppersFor:uppersFor, sheetSVG:sheetSVG,check:check,checkRoom:checkRoom,applyRoom:applyRoom,fitCfg:fitCfg,occupied:occupied,BOARD:BOARD,ACC:ACC,BY:BY,VIRTUAL:VIRTUAL,ADDONS:ADDONS,addonsFor:addonsFor,TOP:TOP,topFor:topFor,APPL:APPL,appliances:appliances,inner:inner,M:M,generate:generate,STYLES:STYLES,
  footprint:footprint,dText:dText,closeB:closeB,nook:nook,used:used,runLen:runLen,runStart:runStart,runs:runs,bom:bom,CORNER_GAP:CORNER_GAP,SIDE_START:SIDE_START};
 if(typeof module!=='undefined') module.exports=root.MZK;
 })(typeof window!=='undefined'?window:globalThis);

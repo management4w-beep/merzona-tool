@@ -5354,6 +5354,15 @@ async def t_kitchen_smart(p, b, port):
         const id='A:base:'+i, c0=MZK3D.boxOf(id); MZK3D.setOpen(id,1); const c1=MZK3D.boxOf(id); MZK3D.setOpen(id,0); MZK3D.rebuild(d);
         return {good:good[0][0], wrong:wrong[0][0], out:Math.round(c1[1][2]-c0[1][2])}; })()""" % _j.dumps(d))
     check(m3['good'] > -1 and m3['wrong'] < -3 and m3['out'] >= 15, 'بالثري دي: الدرفة جنب الشباك ما بتفوت بالحيط، ورفوف الفاصولية بتطلع لبرا ' + str(m3))
+    # 2026-12-21 (حمدي، أبو محمد اليمامة: «بدو متل هاد التصميم»): لون علوي غير السفلي، بلا مقابض، صف علوي تاني لعند السقف، ودرفة فيترين زجاج
+    rl = await pg.evaluate("""(()=>{ const d=%s, t=JSON.parse(JSON.stringify(d)); t.top2=40; const ia=t.up.A.findIndex(m=>m.a==='udoor'); if(ia>=0) t.up.A[ia].g=1;
+        const fA=MZK.tier(t,'A'), fB=MZK.tier(t,'B'), pcs=MZK.tierPieces(t); const h0=MZK.bom(d,{})['813034']||0, h1=MZK.bom(t,{})['813034']||0;
+        const want=pcs.reduce((s,x)=>s+(x.w>90?4:2),0); const sv=(MZK.sheetSVG(t).match(/#efe6d6/g)||[]).length, nf=MZK.runs(t).reduce((s,r)=>s+MZK.tier(t,r).filter(Boolean).length,0);
+        const real=t.up.A.findIndex((m,i)=>fA[i]&&m.a!=='gap'&&m.a!=='filler'); const id='A:up:'+real;
+        MZK3D.rebuild(d,{door:'wood',color:'beige',color2:'walnut',handle:'gola',top:'black',splash:'beige',appl:'steel',hob:'gas',sink:'double',led:'1'}); const b0=MZK3D.boxOf(id);
+        MZK3D.rebuild(t); const b1=MZK3D.boxOf(id); const L0={}; ['door','color','color2','handle','top','splash','appl','hob','sink','led'].forEach(k=>L0[k]=document.getElementById(k).value); MZK3D.rebuild(d,L0);
+        return {nA:fA.filter(Boolean).length, win:fB.some(Boolean), pcs:pcs.length, hinges:h1-h0, want:want, sv:sv, nf:nf, y0:b0[1][1], y1:b1[1][1], g:MZK.glassOk(t.up.A[ia]), notBase:MZK.glassOk(MZK.M('door',45))}; })()""" % _j.dumps(d))
+    check(rl['nA'] > 0 and not rl['win'] and rl['pcs'] > 0 and rl['hinges'] == rl['want'] and rl['sv'] == rl['nf'] and rl['y0'] < 220 and rl['y1'] >= 256 and rl['g'] and not rl['notBase'], 'الصف العلوي التاني: فوق الخزاين وما في فوق الشباك، مفصلاته بقائمة القطع، مرسوم بالواجهة وبالثري دي لـ 257 سم، والفيترين بس للدرفة الفوقانية ' + str(rl))
     # 2026-12-21 (حمدي): زر الشاشة الكاملة للثري دي، والشباك بيفتح، وزر «صوّر المطبخ» بيطلّع فيديو جولة
     await pg.click('#bFull'); await pg.wait_for_timeout(300)
     fs = await pg.evaluate("(()=>{ const v=document.getElementById('view'), c=v.querySelector('canvas'); return [v.classList.contains('full'), Math.abs(c.clientWidth-innerWidth)<3, Math.abs(c.clientHeight-innerHeight)<3, document.getElementById('bFull').textContent]; })()")
@@ -5379,6 +5388,21 @@ async def t_kitchen_smart(p, b, port):
     d2 = await pg.evaluate(st)
     check(d2['base']['D'][0].get('ng') == 1 and d2['shape'] == 'L', 'الزاوية العمياء بتضل بعد إعادة الفتح ' + str(d2['base']['D'][:1]))
     await pg.screenshot(path=os.environ.get('KSHOT', os.devnull) or os.devnull, type='png') if os.environ.get('KSHOT') else None
+    # رابط فيه الشكل الجديد بينفتح متل ما هو (اللون العلوي، بلا مقابض، الصف التاني، الفيترين)
+    lk = dict(door='wood', color='beige', color2='walnut', handle='gola', top='black', splash='beige', appl='steel', hob='gas', sink='double', led='1')
+    dd = _j.loads(_j.dumps(d)); dd['top2'] = 40; ia = next(i for i, m in enumerate(dd['up']['A']) if m['a'] == 'udoor'); dd['up']['A'][ia]['g'] = 1; dd['base']['A'][0]['g'] = 1
+    pk = urllib.parse.quote(base64.b64encode(_j.dumps({'d': dd, 'l': lk}, ensure_ascii=False).encode('utf-8')).decode(), safe='')
+    pg3 = await ctx.new_page(); pg3.on('pageerror', lambda e: errs.append(str(e)))
+    await pg3.goto('http://127.0.0.1:%d/kitchen.html?c=1#d=%s' % (port, pk)); await pg3.wait_for_function('window.MZK3D && MZK3D.ids().length > 3')
+    lv = await pg3.evaluate("""[document.getElementById('top2').value, document.getElementById('handle').value, document.getElementById('color2').value, document.getElementById('color').value, document.getElementById('list').innerText]""")
+    check(lv[:4] == ['40', 'gola', 'walnut', 'beige'] and 'صف علوي تاني (ارتفاع 40 سم' in lv[4] and 'فيترين' in lv[4], 'رابط الزبون بالشكل الجديد بينفتح متل ما هو ' + str(lv[:4]))
+    await pg3.click('#runs button[data-id="A:up:%d"]' % ia); await pg3.wait_for_selector('#sGlass')
+    gl = await pg3.evaluate("[document.getElementById('sGlass').className, document.getElementById('sGlass').textContent]")
+    await pg3.click('#sGlass'); await pg3.wait_for_timeout(200)
+    gl2 = await pg3.evaluate("document.getElementById('list').innerText.indexOf('فيترين')<0")
+    await pg3.click('#runs button[data-id="A:base:0"]'); await pg3.wait_for_timeout(200)
+    check(gl[0] == 'on' and 'زجاج' in gl[1] and gl2 and not await pg3.evaluate("!!document.getElementById('sGlass')"), 'زر الفيترين بس عالدرفة الفوقانية وبيتشال ' + str(gl))
+    await pg3.close()
     check(not errs, 'بلا أخطاء ' + str(errs[:2]))
     await ctx.close()
 
