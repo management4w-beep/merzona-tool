@@ -243,7 +243,8 @@ function check(d){
   });
   ups.forEach(function(u){ if(u.a.anim==='rack' && !sinks.some(function(s){return s.r===u.r && gap(s,u)<-5;})) add('warn','المصحنة مو فوق المغسلة: المي بتنقط على الرخامة',u.id); });
   items.forEach(function(x){
-    if((x.m.a==='dish'||x.m.a==='washer') && !sinks.some(function(s){return s.r===x.r && gap(s,x)<=(x.m.a==='dish'?10:120);})) add('warn',x.a.name+' بعيدة عن المغسلة: تمديد المي والتصريف بيصير أصعب',x.id);
+    /* 2026-12-21 (حمدي): نقطة مي وتصريف ورا الغسالة نفسها بتكفي */
+    if((x.m.a==='dish'||x.m.a==='washer') && !sinks.some(function(s){return s.r===x.r && gap(s,x)<=(x.m.a==='dish'?10:120);}) && !openings(d).some(function(o){ return o.t==='water' && o.wall===x.r && cross(x.s-30,x.e+30,o.at,o.at+o.w)>0; })) add('warn',x.a.name+' بعيدة عن المغسلة: تمديد المي والتصريف بيصير أصعب',x.id);
     if((x.r==='B'||x.r==='C') && x.s<SIDE_START+FILLER-0.01 && x.m.a!=='filler') add('bad',RN[x.r]+': أول كبينة لزق الزاوية، الدرف والأدراج بتخبط. حط فيلر 5 سم قبلها',x.id);
     if(x.a.where==='tall'){ var l=same(x).filter(function(y){return y.a.where!=='tall'&&y.m.a!=='filler';}); if(l.some(function(y){return y.s<x.s;}) && l.some(function(y){return y.s>x.s;})) add('warn',x.a.name+' بنص الضلع بيقطع الرخامة، الأحسن عالطرف',x.id); }
     if(x.m.a==='sink' && (x.m.x||[]).some(function(c){return ['t_micro','t_coffee','t_kettle','t_toaster','t_mixer','t_air'].indexOf(c)>=0;})) add('warn','جهاز كهربا عالمغسلة: انقله لكبينة تانية',x.id);
