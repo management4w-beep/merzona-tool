@@ -5312,6 +5312,23 @@ async def t_kitchen_smart(p, b, port):
     check(k4 == [True, True, True], 'فراغ مكشوف عالزاوية الجوّا أو آخر الصف المقابل بيطلع غلط ' + str(k4))
     nk = await pg.eval_on_selector('#plan [data-nook]', 'e=>[+e.getAttribute("x"),+e.getAttribute("y"),+e.getAttribute("width"),+e.getAttribute("height")]')
     check(nk == [0, 211, 22, 11], 'الكسرة ورا فيلر الزاوية مغطاية رخامة بالمسقط ' + str(nk))
+    # 2026-12-21 (حمدي): زر الشاشة الكاملة للثري دي، والشباك بيفتح، وزر «صوّر المطبخ» بيطلّع فيديو جولة
+    await pg.click('#bFull'); await pg.wait_for_timeout(300)
+    fs = await pg.evaluate("(()=>{ const v=document.getElementById('view'), c=v.querySelector('canvas'); return [v.classList.contains('full'), Math.abs(c.clientWidth-innerWidth)<3, Math.abs(c.clientHeight-innerHeight)<3, document.getElementById('bFull').textContent]; })()")
+    await pg.click('#bFull'); await pg.wait_for_timeout(300)
+    fs.append(await pg.evaluate("document.getElementById('view').classList.contains('full')"))
+    check(fs[:3] == [True, True, True] and 'صغّر' in fs[3] and fs[4] is False, 'زر الشاشة الكاملة بيكبّر الثري دي لكل الشاشة وبيرجعها ' + str(fs))
+    await pg.evaluate("MZK3D.window(1)"); await pg.wait_for_function("MZK3D.winOpen()>0.2", timeout=15000); await pg.evaluate("MZK3D.window(0)")
+    check(True, 'الشباك بيفتح بالثري دي')
+    tr = await pg.evaluate("""(async()=>{ const d=%s; const want=[]; ['A','B','D'].forEach(r=>['base','up'].forEach(l=>(d[l][r]||[]).forEach(m=>{ if(!/^(gap|filler|window)$/.test(m.a)) want.push(MZK.BY[m.a].name); })));
+        const ids=MZK3D.ids(); const r=await MZK3D.tour({speed:40}); const caps=r.steps.join('|');
+        return {miss:want.filter(n=>caps.indexOf(n)<0), plan:caps.indexOf('المسقط')>=0, win:caps.indexOf('الشباك: همر سحاب 120 × 120')>=0, all:caps.indexOf('من كل الجهات')>=0, size:r.blob?r.blob.size:0, canRec:MZK3D.canRecord(), touring:MZK3D.touring(), shut:ids.every(i=>!MZK3D.isOpen(i)), win0:MZK3D.winOpen()}; })()""" % _j.dumps(d))
+    check(tr['miss'] == [] and tr['plan'] and tr['win'] and tr['all'] and (tr['size'] > 1000 or not tr['canRec']) and tr['touring'] is False and tr['shut'] and tr['win0'] == 0, 'جولة التصوير: كل الجهات، المسقط، الشباك، وكل قطعة باسمها، وطلع فيديو، وبعدها كل شي مسكّر ' + str(tr))
+    await pg.click('#bTour'); await pg.wait_for_selector('#tStop', timeout=15000); await pg.wait_for_timeout(1500); await pg.click('#tStop')
+    await pg.wait_for_function("/وقّفت/.test(document.getElementById('tourBox').textContent)", timeout=20000)
+    tb = await pg.evaluate("[document.getElementById('tourBox').textContent, !!document.querySelector('#tourBox a#tDl'), (document.querySelector('#tourBox a#tDl')||{}).download||'']")
+    check(('وقّفت' in tb[0]) and (tb[1] or 'ما بيسجّل' in tb[0]) and (not tb[1] or tb[2].startswith('مطبخ-ميرزونا.')), 'زر «صوّر المطبخ» وزر الوقف: بيطلع رابط تنزيل الفيديو ' + str(tb))
+    await pg.click('#tourBox .x'); check(await pg.evaluate("document.getElementById('tourBox').hidden"), 'صندوق التصوير بيتسكّر')
     rc = await pg.eval_on_selector('#plan [data-mod="D:base:0"]', 'e=>[+e.getAttribute("x"),+e.getAttribute("width")]')
     check(rc == [22, 90], 'الزاوية العمياء بمكانها بالمسقط ' + str(rc))
     check(await pg.evaluate("MZK3D.ids().filter(i=>i.indexOf('D:base:')===0).length") == len(d['base']['D']), 'الصف المقابل بالثري دي')

@@ -202,13 +202,19 @@ function corner(m,a,g,parts,w,h,d,y0){
 function opening(o,w){
   var h=new T.Group(), y=K.opY(o), ht=K.opH(o), k=K.opK(o);
   if(o.t==='water'||o.t==='gas'){ box(h,w,8,1,0,40,0,std(o.t==='water'?0x2f7bd0:0xd9822b,.6,.1,1)); return h; }
-  if(o.t==='window'){ var fm=std(0x45494f,.4,.6,1), hd=STEEL();
-    box(h,w,ht,1,0,y,0,glow(0xbfe0f5)); box(h,w,3,2,0,y,0,fm); box(h,w,3,2,0,y+ht-3,0,fm);
-    var xs=k==='fixed'||k==='tilt'?[0,w-3]:[0,w/2-1.5,w-3]; xs.forEach(function(x){ box(h,3,ht,2,x,y,0,fm); });
-    if(k==='tilt'){ box(h,w,3,2,0,y+ht/2,0,fm); box(h,8,2,3,w/2-4,y+ht-10,1,hd); }
-    if(k==='hinge'){ box(h,2,10,3,w/2-6,y+ht/2-5,1,hd); box(h,2,10,3,w/2+4,y+ht/2-5,1,hd); }
-    if(k==='slide'||k==='hummer'){ box(h,w/2,ht-6,1.5,w/2-1.5,y+3,1.2,glow(0xa9d3ee)); box(h,2,12,3,w/2+3,y+ht/2-6,2,hd); }
-    return h; }
+  if(o.t==='window'){ var fm=std(0x45494f,.4,.6,1), hd=STEEL(), gl=glow(0xbfe0f5);
+    /* 2026-12-21 (حمدي): الشباك بيفتح وبيسكّر (بجولة التصوير): السحاب والهمر بينزلق، المفصلي درفتين، القلاب بيميل */
+    var pv=function(x,yy){ var g=new T.Group(); g.position.set(x/100,yy/100,0); h.add(g); return g; }, anim=null;
+    box(h,w,3,2,0,y,0,fm); box(h,w,3,2,0,y+ht-3,0,fm); box(h,3,ht,2,0,y,0,fm); box(h,3,ht,2,w-3,y,0,fm);
+    if(k==='slide'||k==='hummer'){ box(h,w/2,ht,1,0,y,0,gl); box(h,3,ht,2,w/2-1.5,y,0,fm);
+      var s=pv(0,0); box(s,w/2,ht-6,1.5,w/2-1.5,y+3,1.2,glow(0xa9d3ee)); box(s,3,ht-6,2.4,w/2-1.5,y+3,1,fm); box(s,2,12,3,w/2+3,y+ht/2-6,2,hd);
+      anim=function(t){ s.position.x=-(w/2-4)*t/100; }; }
+    else if(k==='hinge'){ var l=pv(0,0), r=pv(w,0);
+      box(l,w/2,ht-6,1,1.5,y+3,0,gl); box(l,2,10,3,w/2-6,y+ht/2-5,1,hd); box(r,w/2,ht-6,1,-w/2-1.5,y+3,0,gl); box(r,2,10,3,-w/2+4,y+ht/2-5,1,hd);
+      anim=function(t){ l.rotation.y=-1.25*t; r.rotation.y=1.25*t; }; }
+    else if(k==='tilt'){ var tl=pv(0,y+3); box(tl,w-6,ht-6,1,3,0,0,gl); box(tl,8,2,3,w/2-4,ht-16,1,hd); anim=function(t){ tl.rotation.x=.28*t; }; }
+    else box(h,w,ht,1,0,y,0,gl);
+    wins.push({o:o,g:h,f:anim}); return h; }
   var wood=std(0x8a5a34,.6,.1,1);
   if(k==='open'){ box(h,4,ht,8,0,0,0,wood); box(h,4,ht,8,w-4,0,0,wood); box(h,w,4,8,0,ht-4,0,wood); return h; }
   if(k==='slide'){ box(h,w/2+2,ht,1,0,0,0,wood); box(h,w/2+2,ht,1,w/2-2,0,1.5,wood); box(h,2,20,3,w/2-8,100,2,STEEL()); box(h,2,20,3,w/2+6,100,3,STEEL()); return h; }
@@ -262,8 +268,10 @@ function room(d){
     if(o.wall==='A') h.position.set(o.at/100,0,.004); else if(o.wall==='B'){ h.rotation.y=Math.PI/2; h.position.set(.004,0,(o.at+o.w)/100); } else { h.rotation.y=-Math.PI/2; h.position.set(d.A/100-.004,0,o.at/100); }
     rootG.add(h); });
 }
+var wins=[], winT=0, winGoal=0, lastD=null, touring=false;
+function setWin(t){ winT=t; wins.forEach(function(x){ if(x.f) x.f(t); }); dirty=true; }
 function rebuild(design, look){
-  LOOK=look||LOOK; var open={}; mods.forEach(function(o){ open[o.id]=[o.t,o.target]; });
+  LOOK=look||LOOK; lastD=design; wins=[]; var open={}; mods.forEach(function(o){ open[o.id]=[o.t,o.target]; });
   if(rootG){ scene.remove(rootG); rootG.traverse(function(o){ if(o.geometry) o.geometry.dispose(); }); }
   rootG=new T.Group(); scene.add(rootG); mods=[]; room(design);
   K.runs(design).forEach(function(r){
@@ -284,7 +292,7 @@ function rebuild(design, look){
       });
     });
   });
-  select(selId); dirty=true;
+  setWin(winT); select(selId); dirty=true;
 }
 function find(id){ return mods.filter(function(o){return o.id===id;})[0]; }
 var tinted=[];
@@ -295,8 +303,10 @@ function select(id){ selId=id; if(outline){ scene.remove(outline); outline=null;
   if(o){ scene.updateMatrixWorld(true); var b=new T.Box3().setFromObject(o.holder); if(!b.isEmpty()){ outline=new T.Box3Helper(b,0xff7a00); scene.add(outline); } } dirty=true; }
 function toggle(id,v){ var o=find(id); if(!o) return; o.target=v===undefined?(o.target?0:1):v; dirty=true; }
 function openAll(v){ mods.forEach(function(o){ o.target=v; }); dirty=true; }
-function frame(design, id){
-  var W=design.A/100, o=id&&find(id);
+function frame(design, id){ var s=shot(design,id); cam.position.copy(s.p); ctl.target.copy(s.t); ctl.update(); dirty=true; }
+/* مكان الكاميرا والهدف لقطعة أو لكل المطبخ (بدون ما تتحرك) */
+function shot(design, id){
+  var W=design.A/100, o=id&&find(id), cp=cam.position.clone(), ct=ctl.target.clone(), out;
   var aspect=cam.aspect, fov=cam.fov*Math.PI/360;
   if(o){ scene.updateMatrixWorld(true); var b=new T.Box3().setFromObject(o.holder), c=b.getCenter(new T.Vector3()), s=b.getSize(new T.Vector3());
     var n=new T.Vector3(0,0,1).applyQuaternion(o.holder.quaternion), side=new T.Vector3(1,0,0).applyQuaternion(o.holder.quaternion);
@@ -310,7 +320,7 @@ function frame(design, id){
     if(K.hasD(design)){ var zd=K.dWall(design)/100, dc=(design.D.at+design.D.len/2)/100, sx=dc<W/2?W*.71:W*.29;
       /* الكاميرا من الطرف البعيد عن الصف المقابل حتى ما تخبّي خزايِنو الحيط الأساسي */
       ctl.target.set(W/2+(sx-W/2)*.2,0.95,zd*.08); cam.position.set(sx,2.6,zd+Math.max(2.4,dist2*.75)); } }
-  ctl.update(); dirty=true;
+  out={p:cam.position.clone(), t:ctl.target.clone()}; cam.position.copy(cp); ctl.target.copy(ct); return out;
 }
 /* 2026-12-20: إذا الجهاز ما بيشغّل ثري دي (WebGL) أو ما نزلت مكتبته، الصفحة بتضل شغالة: المسقط والرسم والحفظ بالعرض */
 var ok=false;
@@ -335,13 +345,81 @@ function init3d(el,onPick){
   var last=0;
   (function loop(now){ requestAnimationFrame(loop); var dt=Math.min(.05,(now-last)/1000||0); last=now;
     mods.forEach(function(o){ if(o.t!==o.target){ o.t=o.target>o.t?Math.min(o.target,o.t+dt/1.8):Math.max(o.target,o.t-dt/1.8); o.parts.forEach(function(f){f(o.t);}); dirty=true; } });
+    if(winT!==winGoal){ setWin(winGoal>winT?Math.min(winGoal,winT+dt/1.5):Math.max(winGoal,winT-dt/1.5)); }
+    if(touring) return;
     if(dirty){ ren.render(scene,cam); dirty=false; } })(0);
 }
+/* ═════ 2026-12-21 (حمدي): 🎬 تصوير المطبخ: جولة فيديو جاهزة للزبون.
+   لفّة من كل الجهات، المسقط، الشباك بيفتح وبيسكّر، وكل قطعة لحالها: زوم عليها، بتفتح، وبيطلع اسمها ومقاسها وإكسسواراتها، وبتسكّر.
+   بتتسجّل فيديو (MediaRecorder) إذا الجهاز بيدعمه، وإلا الجولة بتشتغل عالشاشة وفيك تصوّرها. */
+var RUNN={A:'الحيط الأساسي',B:'الضلع التاني',C:'الضلع التالت',D:'الحيط المقابل'}, OPN={slide:'سحاب',hummer:'همر سحاب',hinge:'مفصلي',tilt:'قلاب',fixed:'ثابت'};
+function ease(x){ return x<.5?2*x*x:1-Math.pow(-2*x+2,2)/2; }
+function pieceInfo(d,id){ var q=id.split(':'), m=d[q[1]][q[0]][+q[2]], a=K.BY[m.a], w=Math.round(K.footprint(m)*10)/10;
+  var hgt=a.where==='tall'?H.tall:q[1]==='up'?H.wall:H.base, dep=q[1]==='up'?H.wd:H.bd;
+  var x=(m.x||[]).map(function(c){ return K.TOP[c]||(K.ADDONS[c]&&K.ADDONS[c][1])||''; }).filter(Boolean);
+  return {m:m, title:a.name+' '+Math.round(m.w*10)/10, sub:RUNN[q[0]]+(q[1]==='up'?' (فوق)':' (تحت)')+' · العرض '+w+' × الارتفاع '+hgt+' × العمق '+dep+' سم'+(x.length?' · '+x.join('، '):''), moves:['none'].indexOf(a.anim)<0}; }
+function tourSteps(d,o){ var sw=function(v){ winGoal=v; setWin(v); }, st=[], W=d.A/100, zd=(K.hasD(d)?K.dWall(d):Math.max(d.depth||0,d.B||0,260))/100, c=new T.Vector3(W/2,.85,zd/2), R=Math.max(W,zd)*.6+.9;
+  var fly=function(dur,dst,cap,sub){ var p0,t0; st.push({dur:dur,cap:cap,sub:sub,run:function(u,first){ if(first){ p0=cam.position.clone(); t0=ctl.target.clone(); } var e=ease(u); cam.position.lerpVectors(p0,dst.p,e); ctl.target.lerpVectors(t0,dst.t,e); }}); };
+  var hold=function(dur,cap,sub,fn){ st.push({dur:dur,cap:cap,sub:sub,run:fn||function(){}}); };
+  var all=shot(d,null);
+  /* 1) لفّة كاملة حوالين المطبخ من فوق */
+  var orbit=function(a){ return {p:new T.Vector3(c.x+Math.sin(a)*R, 4.7, c.z+Math.cos(a)*R), t:new T.Vector3(c.x,.6,c.z)}; };
+  fly(1.6,orbit(0),'ميرزونا · تصميم مطبخك','جولة كاملة على التصميم');
+  st.push({dur:9,cap:'المطبخ من كل الجهات',sub:'لفّة كاملة حوالين المطبخ',run:function(u){ var s=orbit(u*Math.PI*2); cam.position.copy(s.p); ctl.target.copy(s.t); }});
+  /* 2) المسقط: الرسمة مع المقاسات إذا موجودة، وإلا من فوق */
+  if(o.plan) st.push({dur:4.5,cap:'المسقط',sub:'المقاسات والتوزيع من فوق',plan:o.plan,run:function(){}});
+  else { fly(1.8,{p:new T.Vector3(c.x,Math.max(W,zd)*1.25+2,c.z+.01),t:new T.Vector3(c.x,0,c.z)},'المسقط','المطبخ من فوق'); hold(2.5,'المسقط','المطبخ من فوق'); }
+  /* 3) الشبابيك */
+  wins.forEach(function(x){ if(!x.f) return; scene.updateMatrixWorld(true); var b=new T.Box3().setFromObject(x.g), wc=b.getCenter(new T.Vector3());
+    var n=new T.Vector3(0,0,1).applyQuaternion(x.g.quaternion), dst={p:wc.clone().addScaledVector(n,1.9).add(new T.Vector3(0,-.15,0)), t:wc.clone()};
+    var cap='الشباك: '+(OPN[K.opK(x.o)]||'')+' '+x.o.w+' × '+K.opH(x.o), sub='بيفتح وبيسكّر';
+    fly(2,dst,cap,sub); hold(2,cap,sub,function(u){ sw(ease(u)); }); hold(.8,cap,sub,function(){ sw(1); }); hold(1.6,cap,sub,function(u){ sw(1-ease(u)); }); });
+  /* 4) كل قطعة لحالها */
+  mods.forEach(function(m){ var info=pieceInfo(d,m.id); if(/^(gap|filler|window)$/.test(info.m.a)) return; var dst=shot(d,m.id);
+    fly(1.3,dst,info.title,info.sub);
+    if(info.moves){ hold(1.4,info.title,info.sub,function(u){ m.t=m.target=ease(u); m.parts.forEach(function(f){ f(m.t); }); }); hold(1,info.title,info.sub);
+      hold(1.1,info.title,info.sub,function(u){ m.t=m.target=1-ease(u); m.parts.forEach(function(f){ f(m.t); }); }); }
+    else hold(1.6,info.title,info.sub); });
+  /* 5) الختام */
+  fly(2,all,'ميرزونا','تصميم وتنفيذ المطابخ'); hold(2,'ميرزونا','تصميم وتنفيذ المطابخ');
+  return st; }
+function pickMime(){ if(!window.MediaRecorder) return null; var l=['video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'];
+  for(var i=0;i<l.length;i++) if(!MediaRecorder.isTypeSupported||MediaRecorder.isTypeSupported(l[i])) return l[i]; return null; }
+var stopTour=null;
+function tour(o){ o=o||{}; if(!ok||!lastD) return Promise.reject(new Error('no3d')); if(touring) return Promise.reject(new Error('busy'));
+  var sp=o.speed||1, d=lastD, VW=o.width||1280, VH=o.height||720, el=ren.domElement, old={w:el.clientWidth,h:el.clientHeight,pr:ren.getPixelRatio(),fov:cam.fov,p:cam.position.clone(),t:ctl.target.clone()};
+  var oldSel=selId; openAll(0); mods.forEach(function(m){ m.t=0; m.parts.forEach(function(f){ f(0); }); }); winGoal=0; setWin(0); select(null);
+  touring=true; ren.setPixelRatio(1); ren.setSize(VW,VH,false); cam.aspect=VW/VH; cam.fov=50; cam.updateProjectionMatrix();
+  var steps=tourSteps(d,o), total=steps.reduce(function(a,x){ return a+x.dur; },0);
+  var cv=document.createElement('canvas'); cv.width=VW; cv.height=VH; var cx=cv.getContext('2d');
+  var mime=o.record===false?null:pickMime(), rec=null, chunks=[];
+  if(mime && cv.captureStream){ try{ rec=new MediaRecorder(cv.captureStream(30),{mimeType:mime,videoBitsPerSecond:6e6}); rec.ondataavailable=function(e){ if(e.data&&e.data.size) chunks.push(e.data); }; }catch(e){ rec=null; } }
+  function draw(stp){ if(stp.plan){ cx.fillStyle='#fff'; cx.fillRect(0,0,VW,VH); var im=stp.plan, k=Math.min((VW-80)/im.width,(VH-170)/im.height); cx.drawImage(im,(VW-im.width*k)/2,30,im.width*k,im.height*k); }
+    else cx.drawImage(el,0,0,VW,VH);
+    cx.fillStyle='rgba(16,20,26,.78)'; cx.fillRect(0,VH-112,VW,112); cx.fillStyle='#ff7a00'; cx.fillRect(0,VH-112,VW,5);
+    cx.direction='rtl'; cx.textAlign='right'; cx.fillStyle='#fff'; cx.font='700 38px Tj, Tajawal, Cairo, system-ui, sans-serif'; cx.fillText(stp.cap||'',VW-36,VH-60);
+    cx.fillStyle='#d8dde4'; cx.font='26px Tj, Tajawal, Cairo, system-ui, sans-serif'; cx.fillText(stp.sub||'',VW-36,VH-22);
+    cx.textAlign='left'; cx.direction='ltr'; cx.fillStyle='rgba(255,255,255,.9)'; cx.font='700 24px Tj, Tajawal, system-ui, sans-serif'; cx.fillText('ميرزونا Merzona',24,42); }
+  return new Promise(function(res){ var i=0, t0=null, last=null, stopped=false;
+    stopTour=function(){ stopped=true; };
+    function finish(){ touring=false; stopTour=null; ren.setPixelRatio(old.pr); ren.setSize(old.w,old.h); cam.aspect=old.w/old.h; cam.fov=old.fov; cam.updateProjectionMatrix();
+      cam.position.copy(old.p); ctl.target.copy(old.t); ctl.update(); openAll(0); mods.forEach(function(m){ m.t=0; m.parts.forEach(function(f){ f(0); }); }); winGoal=0; setWin(0); select(oldSel); dirty=true;
+      var out={steps:steps.map(function(x){ return x.cap; }), seconds:total/sp, stopped:stopped, mime:mime};
+      if(!rec) return res(out); rec.onstop=function(){ out.blob=new Blob(chunks,{type:mime.split(';')[0]}); res(out); }; rec.stop(); }
+    if(rec) rec.start(500);
+    (function frame2(now){ if(stopped||i>=steps.length) return finish(); if(t0===null){ t0=now; last=-1; }
+      var stp=steps[i], u=Math.min(1,(now-t0)/1000*sp/stp.dur); stp.run(u,last!==i); last=i; ctl.update(); scene.updateMatrixWorld(true); ren.render(scene,cam); draw(stp);
+      if(o.onStep) o.onStep(i,steps.length,stp.cap);
+      if(u>=1){ i++; t0=now; }
+      requestAnimationFrame(frame2); })(performance.now()); }); }
 function on(f){ return function(){ if(!ok) return; return f.apply(null,arguments); }; }
 window.MZK3D={init:init,rebuild:on(rebuild),select:on(select),toggle:on(toggle),openAll:on(openAll),frame:on(frame),
   setOpen:function(id,t){ if(!ok) return; var o=find(id); o.t=o.target=t; o.parts.forEach(function(f){f(t);}); ren.render(scene,cam); },
   isTinted:function(){ return tinted.length; },
   /* كاميرا على نقطة محددة (بالمتر) - لصور العرض للزبون */
   view:function(p,t,fov){ if(!ok) return; if(fov){ cam.fov=fov; cam.updateProjectionMatrix(); } cam.position.set(p[0],p[1],p[2]); ctl.target.set(t[0],t[1],t[2]); ctl.update(); dirty=true; },
+  /* 2026-12-21: الشباك بيفتح/بيسكّر، وجولة التصوير */
+  window:function(v){ if(!ok) return; winGoal=v?1:0; }, winOpen:function(){ return winT; }, tour:tour, stopTour:function(){ if(stopTour) stopTour(); }, touring:function(){ return touring; },
+  canRecord:function(){ return !!(pickMime() && document.createElement('canvas').captureStream); },
   isOpen:function(id){ var o=find(id); return !!(o&&o.target); }, ids:function(){ return mods.map(function(o){return o.id;}); } };
 })();
