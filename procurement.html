@@ -157,7 +157,7 @@
   // ===== فحص تلقائي لآخر نسخة منشورة (يحل مشكلة "المتصفح عم يعرض نسخة قديمة مخزنة") =====
   // 🔔 لازم تتحدث CURRENT_VERSION هون كل مرة يصير فيها تعديل جديد على هاد الملف، بنفس الوقت يلي
   // بينحدث فيه رقم النسخة تبع "procurement" جوا ملف version.json (لازم يترفع مع كل تحديث كمان).
-  var CURRENT_VERSION = '2026-12-21.3';
+  var CURRENT_VERSION = '2026-12-21.4';
   window.__mzVersion = CURRENT_VERSION;
   var TOOL_KEY = 'procurement';
   var VERSION_URL = 'version.json';
@@ -1255,8 +1255,8 @@ if (typeof module !== 'undefined') {
     'sliding:outer_frame': 'فريم خارجي',
     'sliding:shutter': 'شتر',
     'sliding:interlock': 'انترلوك',
-    'sliding:lock': function (R) { return 'قفل سحّاب (' + R.sliding.locksPerLeaf + ' لكل درفة - يمين أو يسار)'; },
-    'sliding:keeper': function (R) { return 'مقابل القفل (القطعة يلي بتمسك القفل - ' + R.sliding.keepersPerLeaf + ' لكل درفة)'; },
+    'sliding:lock': function (R) { return 'قفل سحّاب (' + R.sliding.locksPerLeaf + ' لكل درفة متحركة - يمين أو يسار)'; },
+    'sliding:keeper': function (R) { return 'مقابل القفل (القطعة يلي بتمسك القفل - ' + R.sliding.keepersPerLeaf + ' لكل درفة متحركة)'; },
     'sliding:fix_frame': 'فكس فريم (أقسام ثابتة داخل الفريم)',
     'sliding:bar_closer': 'بار كلوزر (أقسام ثابتة داخل الفريم)',
     'sliding:other_divider': '⚠️ قواطع إضافية (تقسيمة معقّدة - راجع يدوياً)',
@@ -2123,7 +2123,7 @@ if (typeof module !== 'undefined') {
       if (rs.otherDividerLength > 0) add('other_divider', rs.otherDividerLength, 'متر طولي');
       if (slideLeaves > 0) {
         // 🆕 2026-12-21: قفل + مقابله لكل درفة (كان قفل واحد بين كل درفتين)
-        var lk1 = slideLeaves * RULES.sliding.locksPerLeaf, kp = slideLeaves * RULES.sliding.keepersPerLeaf;
+        var lk1 = movingLeaves * RULES.sliding.locksPerLeaf, kp = movingLeaves * RULES.sliding.keepersPerLeaf; // حمدي: "الدرف الثابتة ما بدها قفل ابدا ولا مقابلها"
         var rl = movingLeaves * RULES.sliding.rollersPerLeaf; // الدرفة الثابتة بلا عجلات
         var sh = slideLeaves * RULES.sliding.handlesPerLeaf;
         if (lk1 > 0) add('lock', lk1, 'قطعة');
