@@ -21,7 +21,7 @@
     'جزء ثابت': 'Fixed part', 'قسم ثابت': 'Fixed section', 'أقسام ثابتة داخل الفريم': 'Fixed sections inside the frame', 'أجزاء فكس إضافية': 'Extra fixed parts', 'إضافة جزء فكس': 'Add fixed part',
     'اسم الجزء': 'Part name', 'لكل جزء': 'per part', 'الجزء الأول بالمتر': 'first part in metres', 'فتحة متحركة': 'Opening sash', 'لكل فتحة': 'per opening', 'نوع الفتحة': 'Opening type',
     'إلغاء الفتحة': 'Remove opening', 'ورقة': 'Leaf', 'لكل ورقة': 'per leaf', 'ورقة سحاب متحركة': 'Sliding leaf', 'سحاب متحرك': 'Moving slider', 'لكل ضلفة': 'per sash',
-    'جناح': 'Wing', 'جنب الباب': 'beside the door', 'خارج الفريم': 'outside the frame', 'قواطع': 'Mullions', 'قواطع إضافية': 'Extra mullions', 'ضفر': 'Interlock',
+    'جناح': 'Wing', 'جنب الباب': 'beside the door', 'خارج الفريم': 'outside the frame', 'قواطع': 'Mullions', 'قواطع إضافية': 'Extra mullions', 'انترلوك': 'Interlock',
     'تقسيمات': 'Divisions', 'بدون تقسيمات': 'No divisions', 'تقسيم أفقي': 'Horizontal division', 'تقسيم عمودي': 'Vertical division', 'تقسيمة معقّدة': 'Complex division',
     'قسم فوق': 'section above', 'قسم جنب بعض يمين': 'sections side by side right', 'قسم مفتوح و': 'open section and', 'يفصل القسم لجزئين جنب بعض يمين': 'splits the section into two side by side, right',
     'يفصله لفوق وتحت': 'splits it into top and bottom', 'انحسب كل قسم لحاله': 'each section calculated separately', 'رجّعه ثابت': 'make it fixed again', 'هذا البند فيه قوس': 'This item has an arch',
@@ -57,7 +57,7 @@
     'أي تعديل بيتحفظ لحاله وبيتطبق فوراً على جدول المشتريات وعلى ملف الإكسل': 'Any change saves automatically and applies immediately to the procurement table and the Excel file',
     'بيغيّر طريقة حساب هالبند هون بس، مو التصميم': 'changes how this item is calculated here only, not the design', 'تقدر تعدّل أي كمية يدوياً من جدول المشتريات': 'You can edit any quantity manually in the procurement table',
     'العدد بيجي من جدول الكميات بعرض السعر': 'The count comes from the quantities table in the quotation', 'القفل بين ورقتين متجاورتين بيتحسب لحاله من التصميم': 'The lock between two adjacent leaves is calculated from the design',
-    'حيثما يتلاقى قسمان سحاب جنب بعض يُحتسب ضفر': 'Where two sliding sections meet side by side, an interlock is counted', 'قفل تلقائياً، وأي قسم ثابت ياخد فكس فريم': 'a lock automatically, and any fixed section gets a fixed frame',
+    'حيثما يتلاقى قسمان سحاب جنب بعض يُحتسب انترلوك': 'Where two sliding sections meet side by side, an interlock is counted', 'قفل تلقائياً، وأي قسم ثابت ياخد فكس فريم': 'a lock automatically, and any fixed section gets a fixed frame',
     'كل قسم ثابت إله فكس فريم': 'Each fixed section has a fixed frame', 'يُحسب تلقائياً لكل باب': 'is calculated automatically for each door', 'يُحسب لها فريم': 'gets a frame',
     'بيضل موجود بس لحالات نادرة': 'kept only for rare cases', 'مرحّلة من كتالوج المصمم القديم': 'migrated from the old designer catalogue', 'الباب فيه': 'the door has',
     // ---- المزامنة والتصاميم ----
