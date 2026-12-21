@@ -47,7 +47,7 @@ function analyze(sides){
     if(s.kind!=='wall') open.push({t:s.kind, wall:letter, at:r1(lo), w:r1(hi-lo)});
   });
   /* الحيط الأساسي بيوقف وين بيوقف آخر شي عليه (مثلاً عمود بالزاوية)، إلا بشكل U لأنو الضلع التالت عالطرف التاني */
-  var lD=galley&&on.length===3, out={shape:on.length===1||galley&&!lD?'I':on.length===2||lD?'L':'U', A:r1(on.length===3&&!lD?W:Math.min(W,aHi||W)), B:on.length>1?r1(lD?Math.min(ln.B,H-60):ln.B):0, C:on.length>2&&!lD?r1(ln.C):0, open:open};
+  var lD=galley&&on.length===3, out={shape:on.length===1||galley&&!lD?'I':on.length===2||lD?'L':'U', A:r1(on.length===3&&!lD?W:Math.min(W,aHi||W)), B:on.length>1?r1(lD?Math.min(ln.B,H-65):ln.B):0, C:on.length>2&&!lD?r1(ln.C):0, open:open};
   if(out.A<120||out.A>900) return {error:'الحيط الأساسي لازم يكون بين 120 و 900 سم (طالع '+out.A+')'};
   if(out.shape!=='I' && (out.B<90||out.B>700)) return {error:'الحيط الجانبي لازم يكون بين 90 و 700 سم'};
   if(out.shape==='U' && (out.C<90||out.C>700)) return {error:'الحيط الجانبي لازم يكون بين 90 و 700 سم'};

@@ -252,6 +252,15 @@ function check(d){
   /* 2026-12-20: كباين عالحيط المقابل (مطبخ ممر): الممر بين الصفين */
   if(hasD(d) && d.base.D.length && d.base.A.length && cross(0,used(d.base.A),d.D.at,d.D.at+used(d.base.D))>0){ var gw=dWall(d)-2*60; if(gw<90) add('bad','الممر بين الكباين والحيط المقابل '+Math.round(gw*10)/10+' سم بس: ضيق، لازم 90 عالأقل'); else if(gw<110) add('warn','الممر '+Math.round(gw*10)/10+' سم: مقبول بس ضيق مع باب الفرن والجلاية'); }
   if(d.shape==='U'){ var pass=d.A-2*60; if(pass<90) add('bad','الممر بين الضلعين '+pass+' سم بس: ضيق، لازم 90 عالأقل'); else if(pass<110) add('warn','الممر '+pass+' سم: مقبول بس ضيق مع باب الفرن والجلاية'); }
+  /* 2026-12-21 (حمدي، أبو محمد): الضلع والصف المقابل بيلتقوا بزاوية جوّا: آخر كبينة عالضلع لازم تبعد 5 سم عن الصف المقابل، وباب زاوية الصف المقابل لازم يكون بالممر مو ورا كباين الضلع */
+  if(hasD(d) && d.shape!=='I' && d.D.at<SIDE_START && d.base.D.length){
+    var bl=d.base.B||[], bEnd=SIDE_START+used(bl), lim=dWall(d)-60, li=bl.length-1;
+    if(li>=0 && bl[li].a!=='filler'){ if(bEnd>lim+0.01) add('bad','الضلع التاني داخل بالصف المقابل '+Math.round((bEnd-lim)*10)/10+' سم: قصّر الضلع','B:base:'+li);
+      else if(lim-bEnd<FILLER-0.01) add('bad','آخر كبينة عالضلع لزق الصف المقابل: الدرج وباب الزاوية بيتخبطوا. خلّي 5 سم فيلر','B:base:'+li); }
+    var c0=d.base.D[0];
+    if(BY[c0.a].where==='corner'){ if(d.D.at+footprint(c0)-45<SIDE_START+FILLER-0.01) add('bad','زاوية الحيط المقابل بابها ورا كباين الضلع: ما بتفتح','D:base:0'); }
+    else add('bad','أول كبينة عالحيط المقابل ورا كباين الضلع: ما بتفتح. حط زاوية عمياء','D:base:0');
+  }
   checkRoom(d,add);
   return out;
 }
