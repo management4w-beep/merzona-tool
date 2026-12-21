@@ -276,7 +276,7 @@ function renderList(){
   if(names2.length) $('list').innerHTML+='<div class="muted" style="margin-top:8px">الأجهزة:</div><table>'+names2.map(function(n){ return '<tr><td>'+esc(n)+'</td><td>'+ap[n]+'</td></tr>'; }).join('')+'</table>';
   /* الصف التاني ودرف الفيترين (مو إكسسوارات بكود) */
   var tp=K.tierPieces(design), gl=0; K.runs(design).forEach(function(r){ design.up[r].forEach(function(m){ if(m.g&&K.glassOk(m)) gl++; }); });
-  var ex=[]; if(tp.length) ex.push(['صف علوي تاني (ارتفاع '+design.top2+' سم، درف قلاب لفوق)', tp.length+' خزائن: '+tp.map(function(t){ return Math.round(t.w*10)/10; }).join(' + ')+' سم']); if(gl) ex.push(['درف زجاج بإطار ألمنيوم أسود (فيترين)', gl]);
+  var ex=[]; if(tp.length) ex.push(['صف علوي تاني (ارتفاع '+design.top2+' سم، درف بمفصلات عالجنب)', tp.length+' خزائن: '+tp.map(function(t){ return Math.round(t.w*10)/10; }).join(' + ')+' سم']); if(gl) ex.push(['درف زجاج بإطار ألمنيوم أسود (فيترين)', gl]);
   if(ex.length) $('list').innerHTML+='<div class="muted" style="margin-top:8px">الشكل:</div><table>'+ex.map(function(x){ return '<tr><td>'+esc(x[0])+'</td><td>'+esc(String(x[1]))+'</td></tr>'; }).join('')+'</table>';
   renderCost();
 }
