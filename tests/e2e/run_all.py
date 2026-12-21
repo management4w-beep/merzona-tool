@@ -5340,6 +5340,20 @@ async def t_kitchen_smart(p, b, port):
     check(k4 == [True, True, True], 'فراغ مكشوف عالزاوية الجوّا أو آخر الصف المقابل بيطلع غلط ' + str(k4))
     nk = await pg.eval_on_selector('#plan [data-nook]', 'e=>[+e.getAttribute("x"),+e.getAttribute("y"),+e.getAttribute("width"),+e.getAttribute("height")]')
     check(nk == [0, 211, 22, 11], 'الكسرة ورا فيلر الزاوية مغطاية رخامة بالمسقط ' + str(nk))
+    # 2026-12-21 (حمدي): كل حركة منطقية: باب الزاوية ما بيبلش ورا كباين الضلع، والدرفة جنب الشباك ما بتفتح عليه، والفاصولية بتطلع لبرا
+    mv = await pg.evaluate("""(()=>{ const d=%s; const bad=x=>MZK.check(x).filter(c=>/باب الزاوية بيبلش ورا/.test(c.msg)).length;
+        const a=JSON.parse(JSON.stringify(d)); const i=a.base.A.findIndex(m=>MZK.BY[m.a].where==='corner'); a.base.A[i]=MZK.M('101148',80);
+        const u=JSON.parse(JSON.stringify(d)); u.up.A[0]=MZK.M('udoor',45); const hs=MZK.hingeSide(u,'up','A',0); const w=JSON.parse(JSON.stringify(u)); w.up.A[0].h='S';
+        const warn=MZK.check(w).some(c=>/مفصلتها بالجهة الغلط/.test(c.msg)&&c.id==='A:up:0'), ok=MZK.check(u).some(c=>/مفصلتها بالجهة الغلط/.test(c.msg));
+        const l=JSON.parse(JSON.stringify(d)); l.base.A[i]=MZK.M('lemans',90);
+        return {corner80:bad(a), corner90:bad(d), hs:hs, warn:warn, ok:ok, lemans:MZK.check(l).filter(c=>c.sev==='bad').length, idx:i}; })()""" % _j.dumps(d))
+    check(mv['corner80'] == 1 and mv['corner90'] == 0 and mv['hs'] == 'E' and mv['warn'] and not mv['ok'] and mv['lemans'] == 0, 'فحص الحركات: زاوية 80 بابها ورا الضلع بيطلع غلط، والدرفة جنب الشباك مفصلتها لبعيد عنه ' + str(mv))
+    m3 = await pg.evaluate("""(()=>{ const d=%s, u=JSON.parse(JSON.stringify(d)); u.up.A[0]=MZK.M('udoor',45); const box=x=>{ MZK3D.rebuild(x); MZK3D.setOpen('A:up:0',1); const b=MZK3D.boxOf('A:up:0'); MZK3D.setOpen('A:up:0',0); return b; };
+        const good=box(u), w=JSON.parse(JSON.stringify(u)); w.up.A[0].h='S'; const wrong=box(w);
+        const l=JSON.parse(JSON.stringify(d)); const i=l.base.A.findIndex(m=>MZK.BY[m.a].where==='corner'); l.base.A[i]=MZK.M('lemans',90); MZK3D.rebuild(l);
+        const id='A:base:'+i, c0=MZK3D.boxOf(id); MZK3D.setOpen(id,1); const c1=MZK3D.boxOf(id); MZK3D.setOpen(id,0); MZK3D.rebuild(d);
+        return {good:good[0][0], wrong:wrong[0][0], out:Math.round(c1[1][2]-c0[1][2])}; })()""" % _j.dumps(d))
+    check(m3['good'] > -1 and m3['wrong'] < -3 and m3['out'] >= 15, 'بالثري دي: الدرفة جنب الشباك ما بتفوت بالحيط، ورفوف الفاصولية بتطلع لبرا ' + str(m3))
     # 2026-12-21 (حمدي): زر الشاشة الكاملة للثري دي، والشباك بيفتح، وزر «صوّر المطبخ» بيطلّع فيديو جولة
     await pg.click('#bFull'); await pg.wait_for_timeout(300)
     fs = await pg.evaluate("(()=>{ const v=document.getElementById('view'), c=v.querySelector('canvas'); return [v.classList.contains('full'), Math.abs(c.clientWidth-innerWidth)<3, Math.abs(c.clientHeight-innerHeight)<3, document.getElementById('bFull').textContent]; })()")

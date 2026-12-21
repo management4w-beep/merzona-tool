@@ -116,7 +116,7 @@ function clean(o){
   ((d.room&&d.room.open)||[]).slice(0,20).forEach(function(x){ if(['door','window','water','gas'].indexOf(x.t)>=0&&['A','B','C','D'].indexOf(x.wall)>=0) var y={t:x.t,wall:x.wall,at:num(x.at,0,900),w:num(x.w,10,600)}; if((x.t==='door'||x.t==='window')&&K.OPK[x.t].some(function(k){return k[0]===x.k;})) y.k=x.k; if((x.t==='door'||x.t==='window')&&Number(x.h)>0) y.h=num(x.h,20,350); if(x.t==='window'&&x.y!==undefined&&x.y!==null&&x.y!==''&&isFinite(Number(x.y))) y.y=num(x.y,0,300); out.room.open.push(y); });
   if(d.D&&Number(d.D.len)>=30) out.D={at:num(d.D.at,0,900), len:num(d.D.len,30,900), v:num(d.D.v,150,900)};
   ['base','up'].forEach(function(k){ ['A','B','C','D'].forEach(function(r){ if(r==='D'&&!out.D) return; out[k][r]=(d[k][r]||[]).slice(0,30).filter(function(m){return Object.prototype.hasOwnProperty.call(K.BY,m.a);})
-    .map(function(m){ var o={a:m.a, w:num(m.w,3,200), x:(m.x||[]).filter(function(c){return Object.prototype.hasOwnProperty.call(K.ADDONS,c)||Object.prototype.hasOwnProperty.call(K.TOP,c);})}; if(m.ng&&K.BY[m.a].where==='corner') o.ng=1; return o; }); }); });
+    .map(function(m){ var o={a:m.a, w:num(m.w,3,200), x:(m.x||[]).filter(function(c){return Object.prototype.hasOwnProperty.call(K.ADDONS,c)||Object.prototype.hasOwnProperty.call(K.TOP,c);})}; if(m.ng&&K.BY[m.a].where==='corner') o.ng=1; if(m.h==='S'||m.h==='E') o.h=m.h; return o; }); }); });
   var l=o.l||{}, lk={}; LOOKS.forEach(function(k){ var v=Array.prototype.map.call($(k).options,function(x){return x.value;}); lk[k]=v.indexOf(l[k])>=0?l[k]:look[k]; }); return {d:out, l:lk};
 }
 function num(v,a,b){ v=Number(v); return isFinite(v)?Math.max(a,Math.min(b,v)):a; }
@@ -153,7 +153,7 @@ function renderSel(){
   var info = m.a==='gap'||m.a==='fridge' ? '' : 'عرض الكبينة '+m.w+' سم، <b>الداخلي '+K.inner(m.w)+' سم</b> (خشب 18 مم)';
   var warn=[]; if(!a.sure) warn.push('مقاس التركيب لازم يتأكد من المورد قبل القص'); if(a.note) warn.push(a.note);
   if(a.ws.indexOf(m.w)<0 && m.a!=='gap' && !K.freeW(m.a)) warn.push('هالقطعة ما بتركب على هالعرض');
-  if(look.door!=='wood' && ['swing','lemans','topen','trot','waste'].indexOf(a.anim)>=0) warn.push('مع درفة الألمنيوم نتأكد من تثبيت القطعة والمفصلة');
+  if(look.door!=='wood' && ['swing','lemans','kidney','topen','trot','waste'].indexOf(a.anim)>=0) warn.push('مع درفة الألمنيوم نتأكد من تثبيت القطعة والمفصلة');
   var addons=K.addonsFor(m).map(function(c){ return '<button data-x="'+c+'" class="'+(m.x.indexOf(c)>=0?'on':'')+'">'+esc(K.ADDONS[c][1])+'</button>'; }).join('');
   var tops=K.topFor(m).map(function(c){ return '<button data-x="'+c+'" class="'+(m.x.indexOf(c)>=0?'on':'')+'">'+esc(K.TOP[c])+'</button>'; }).join('');
   box.hidden=false;
