@@ -97,11 +97,16 @@ function hinged(p,parts,x,y,w,h,z,side,ang,t0,t1){
   else box(g,1,Math.min(16,h/3),1.6, side<0?w-5:-w+4, h>100? y+h/2-8 : y+h/2-Math.min(16,h/3)/2, 2, STEEL());
   parts.push(function(t){ g.rotation.y=(side<0?-1:1)*ang*ph(t,t0,t1); }); return g;
 }
-/* 2026-12-21 (أبو محمد اليمامة): الصف العلوي التاني فوق الخزانة (أو فوق البراد والعمود): درفة قلاب لفوق، بلون السفلي */
+/* 2026-12-21 (أبو محمد اليمامة): الصف العلوي التاني فوق الخزانة (أو فوق البراد والعمود): درف بمفصلات عالجنب، بلون السفلي */
+/* الفيترين: رفوف زجاج وإنارة ليد جوّا وظهر بلون الخشب (للدرفة العادية وللقلاب لفوق) */
+function vitrine(g,w,h,d,y0,iw,t){ box(g,iw,h-2*t,.4,t,y0+t,.8,doorMat(.55,.05)); box(g,1,h-2*t-4,1,t+.8,y0+t+2,d-3,glow(0xfff1c8)); box(g,1,h-2*t-4,1,w-t-1.8,y0+t+2,d-3,glow(0xfff1c8));
+  for(var gi=1;gi<3;gi++){ box(g,iw,.8,d-6,t,y0+gi*h/3,2,std(0xd9e6ea,0.03,0.1,0.35)); basket(g,t+2,y0+gi*h/3+.8,5,iw-4,d-14,false,1); } }
 function topTier(g,parts,m,w){ var y=m.a==='gap'?H.plinth+H.tall:H.wallY+H.wall, hh=H.wallY+H.wall+m.t2-y, d=m.a==='gap'?H.bd:H.wd, t=K.BOARD; CUR.tier=true; CUR.up=true;
   if(m.a==='filler'){ box(g,w,hh,1.8,0,y,(m.deep?H.bd:d)-1,std(COLORS[LOOK.color],.45,.4,1)); CUR.tier=false; return; }
   carcass(g,w,hh,d,y); box(g,w-2*t,1.4,d-6,t,y+hh/2,2,WOOD()); basket(g,t+2,y+t,6,w-2*t-4,d-12,false,1);
-  var n=w>90?2:1, lw=w/n; for(var k=0;k<n;k++){ (function(k){ var fg=group(g,k*lw,y+hh,d); front(fg,0,-hh,lw,hh,0); handleH(fg,0,-hh+3,lw,0); parts.push(function(tt){ fg.rotation.x=-1.6*ph(tt,0,1); }); })(k); }
+  /* 2026-12-21 (حمدي): الصف التاني درف بمفصلات عالجنب، مو قلاب لفوق (القلاب لفوق بيعلق عالسقف وما بتطالو وانت واقف) */
+  var n=K.tierLeaves(w), lw=w/n; if(n===2){ hinged(g,parts,0,y,lw,hh,d,-1,1.6,0,.8); hinged(g,parts,lw,y,lw,hh,d,1,1.6,0,.8); }
+  else hinged(g,parts,0,y,w,hh,d,(m.ts==='S')===(m.tl!==false)?-1:1,1.6,0,.8);
   CUR.tier=false; }
 /* بناء وحدة واحدة بإحداثيات محلية: x على طول الحيط، z من الحيط لقدام */
 function build(m,level){
@@ -150,8 +155,7 @@ function build(m,level){
   else if(m.a==='hoodbi'){ box(g,w-4,8,d-6,2,y0,2,APL()); var vz=new T.Group(); g.add(vz); box(vz,w-4,2,d-6,2,y0-1,3,APL()); box(vz,w-4,3,1,2,y0-2,d-3,STEEL()); box(vz,w-14,.4,8,7,y0-1.4,d-16,glow(0xfff3c4)); front(g,0,y0+9,w,h-9,z); parts.push(function(t){ vz.position.z=ph(t,0,1)*16/100; }); }
   else if(m.a==='cyl'){ cyl(g,15,38,w/2,y0+t,d/2,std(0x9aa0a6,.4,.6,1)); cyl(g,8,6,w/2,y0+t+38,d/2,std(0x9aa0a6,.4,.6,1),15); cyl(g,3,6,w/2,y0+t+44,d/2,STEEL()); box(g,iw-8,1,1,t+4,y0+h-10,d-4,DARK()); doors(1.75); }
   else if(m.a==='hob'){ for(var hk=0;hk<2;hk++){ (function(hk){ var s=slider(), dh=(h-10)/2, y=y0+hk*dh; front(s,0,y,w,dh,z); handleH(s,0,y+dh-6,w,z); basket(s,t+1,y+3,6,iw-2,d-10,false,1); parts.push(function(t){ s.position.z=ph(t,(1-hk)*.2,(1-hk)*.2+.6)*(d-12)/100; }); })(hk); } box(g,w,10,1.8,0,y0+h-10,d,std(COLORS[LOOK.color],.4,.5,1)); }
-  else if(an==='door'){ if(CUR.g){ /* الفيترين: رفوف زجاج وإنارة ليد جوّا وظهر بلون الخشب */ box(g,iw,h-2*t,.4,t,y0+t,.8,doorMat(.55,.05)); box(g,1,h-2*t-4,1,t+.8,y0+t+2,d-3,glow(0xfff1c8)); box(g,1,h-2*t-4,1,w-t-1.8,y0+t+2,d-3,glow(0xfff1c8));
-      for(var gi=1;gi<3;gi++){ box(g,iw,.8,d-6,t,y0+gi*h/3,2,std(0xd9e6ea,0.03,0.1,0.35)); basket(g,t+2,y0+gi*h/3+.8,5,iw-4,d-14,false,1); } doors(1.75); }
+  else if(an==='door'){ if(CUR.g){ vitrine(g,w,h,d,y0,iw,t); doors(1.75); }
     else { for(var i=1;i<(isTall?5:2);i++) box(g,iw,1.6,d-6,t,y0+i*h/(isTall?5:2),2,WOOD()); if(m.a==='sink'){ box(g,8,30,8,w/2-4,y0+h-32,20,std(0xe0e0dc,0.5,0.1,1)); } doors(1.75); } }
   else if(an==='drawers'||an==='magic'||an==='plates'||an==='wire'){
     var n=an==='drawers'?3:2, dh=h/n;
@@ -185,16 +189,17 @@ function build(m,level){
     parts.push(function(t){ col.position.z=slide+ph(t,.4,.7)*.36; col.rotation.y=-Math.PI*.55*ph(t,.7,1); }); }
   else if(an==='tdrawer'){ hinged(g,parts,0,y0,w,h,z,-1,1.92,0,.4);
     for(var r4=0;r4<5;r4++){ (function(r4){ var s4=slider(); basket(s4,t+1,y0+12+r4*38,5,iw-2,d-9,false,1); parts.push(function(t){ s4.position.z=ph(t,.4+r4*.08,.75+r4*.06)*(d-18)/100; }); })(r4); } }
-  else if(an==='flap'){ var fg=group(g,0,y0+h,d); front(fg,0,-h,w,h,0); handleH(fg,0,-h+3,w,0); box(g,iw,1.6,d-4,t,y0+h/2,2,WOOD());
+  /* 2026-12-21: القلاب لفوق تحت الصف التاني بيوقف عالأفقي (ما بيطلع قدام درف الصف التاني) */
+  else if(an==='flap'){ var fg=group(g,0,y0+h,d); front(fg,0,-h,w,h,0); handleH(fg,0,-h+3,w,0); if(CUR.g) vitrine(g,w,h,d,y0,iw,t); else box(g,iw,1.6,d-4,t,y0+h/2,2,WOOD());
     var arm=group(g,t+.5,y0+h-22,d-14); box(arm,1,1.4,11,0,0,0,STEEL());
-    parts.push(function(t){ fg.rotation.x=-1.75*ph(t,0,1); arm.rotation.x=-.75*ph(t,0,1); }); }
+    parts.push(function(t){ fg.rotation.x=-(m.t2>0?1.55:1.75)*ph(t,0,1); arm.rotation.x=-.75*ph(t,0,1); }); }
   else if(an==='bifold'){ var up=group(g,0,y0+h,d); front(up,0,-h/2,w,h/2,0); var low=group(up,0,-h/2,2); front(low,0,-h/2,w,h/2,-2); handleH(low,0,-h/2+3,w,-2);
     box(g,iw,1.6,d-4,t,y0+h/2,2,WOOD()); parts.push(function(t){ var k=ph(t,0,1); up.rotation.x=-1.45*k; low.rotation.x=2.6*k; }); }
   else if(an==='rack'){ var rg=group(g,0,y0+h,d); front(rg,0,-h,w,h,0); handleH(rg,0,-h+3,w,0);
     for(var v=0;v<2;v++){ basket(g,t+.8,y0+6+v*28,4,iw-1.6,d-9,true,0); for(var p2=0;p2<Math.floor((iw-8)/4.5);p2++){ var pl=new T.Mesh(new T.CylinderGeometry(v?.1:.07,v?.1:.07,.005,20),std(0xf4f4f0,.25,.1,1)); pl.rotation.z=Math.PI/2; pl.position.set((t+5+p2*4.5)/100,(y0+6+v*28+(v?11:8))/100,(d/2)/100); g.add(pl); } }
-    parts.push(function(t){ rg.rotation.x=-1.75*ph(t,0,1); }); }
+    parts.push(function(t){ rg.rotation.x=-(m.t2>0?1.55:1.75)*ph(t,0,1); }); }
   else if(an==='lift'||an==='elift'){
-    if(an==='lift'){ var lg=group(g,0,y0+h,d); front(lg,0,-h,w,h,0); handleH(lg,0,-h+3,w,0); parts.push(function(t){ lg.rotation.x=-1.9*ph(t,0,.3); }); }
+    if(an==='lift'){ var lg=group(g,0,y0+h,d); front(lg,0,-h,w,h,0); handleH(lg,0,-h+3,w,0); parts.push(function(t){ lg.rotation.x=-(m.t2>0?1.55:1.9)*ph(t,0,.3); }); }
     else front(g,0,y0+h*.86,w,h*.14,z);
     var car=slider(); for(var v2=0;v2<2;v2++) basket(car,t+1.2,y0+5+v2*27,3,iw-2.4,d-8,/^4013[3]|^40147/.test(m.a),!/^4013[3]|^40147/.test(m.a));
     if(/^4013[3]|^40147/.test(m.a)) for(var v3=0;v3<2;v3++) plates(car,w/2,y0+5+v3*27,8,8);
@@ -335,7 +340,7 @@ function rebuild(design, look){
       var pos=K.runStart(design,r), tf=level==='up'&&K.tier?K.tier(design,r):[];
       design[level][r].forEach(function(m,i){
         var fp=K.footprint(m), mm=m, hs=K.hingeSide&&K.hingeSide(design,level,r,i); if(hs) mm={a:m.a,w:m.w,x:m.x,hs:hs,run:r,g:m.g};
-        if(level==='up' && tf[i]){ var ul=design.up[r]; mm={a:mm.a,w:mm.w,x:mm.x,hs:mm.hs,run:mm.run,g:mm.g,ng:mm.ng,t2:K.tierH(design),deep:m.a==='filler'&&((ul[i-1]&&ul[i-1].a==='gap')||(ul[i+1]&&ul[i+1].a==='gap'))}; }
+        if(level==='up' && tf[i]){ var ul=design.up[r]; mm={a:mm.a,w:mm.w,x:mm.x,hs:mm.hs,run:mm.run,g:mm.g,ng:mm.ng,t2:K.tierH(design),ts:K.tierHinge(design,r,i),tl:r==='A'||r==='C',deep:m.a==='filler'&&((ul[i-1]&&ul[i-1].a==='gap')||(ul[i+1]&&ul[i+1].a==='gap'))}; }
         if(K.BY[m.a].where==='corner') mm={a:m.a,w:m.w,x:m.x,ng:m.ng,flip: r==='D' || r==='A' && design.shape==='U' && i===design.base.A.length-1};
         var b=build(mm,level), holder=new T.Group(); holder.add(b.g);
         if(r==='A'){ holder.position.set(pos/100,0,0); }

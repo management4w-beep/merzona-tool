@@ -5357,12 +5357,23 @@ async def t_kitchen_smart(p, b, port):
     # 2026-12-21 (حمدي، أبو محمد اليمامة: «بدو متل هاد التصميم»): لون علوي غير السفلي، بلا مقابض، صف علوي تاني لعند السقف، ودرفة فيترين زجاج
     rl = await pg.evaluate("""(()=>{ const d=%s, t=JSON.parse(JSON.stringify(d)); t.top2=40; const ia=t.up.A.findIndex(m=>m.a==='udoor'); if(ia>=0) t.up.A[ia].g=1;
         const fA=MZK.tier(t,'A'), fB=MZK.tier(t,'B'), pcs=MZK.tierPieces(t); const h0=MZK.bom(d,{})['813034']||0, h1=MZK.bom(t,{})['813034']||0;
-        const want=pcs.reduce((s,x)=>s+(x.w>90?4:2),0); const sv=(MZK.sheetSVG(t).match(/#efe6d6/g)||[]).length, nf=MZK.runs(t).reduce((s,r)=>s+MZK.tier(t,r).filter(Boolean).length,0);
+        const want=pcs.reduce((s,x)=>s+(x.w>60?4:2),0); const sv=(MZK.sheetSVG(t).match(/#efe6d6/g)||[]).length, nf=MZK.runs(t).reduce((s,r)=>s+MZK.tier(t,r).filter(Boolean).length,0);
         const real=t.up.A.findIndex((m,i)=>fA[i]&&m.a!=='gap'&&m.a!=='filler'); const id='A:up:'+real;
         MZK3D.rebuild(d,{door:'wood',color:'beige',color2:'walnut',handle:'gola',top:'black',splash:'beige',appl:'steel',hob:'gas',sink:'double',led:'1'}); const b0=MZK3D.boxOf(id);
         MZK3D.rebuild(t); const b1=MZK3D.boxOf(id); const L0={}; ['door','color','color2','handle','top','splash','appl','hob','sink','led'].forEach(k=>L0[k]=document.getElementById(k).value); MZK3D.rebuild(d,L0);
         return {nA:fA.filter(Boolean).length, win:fB.some(Boolean), pcs:pcs.length, hinges:h1-h0, want:want, sv:sv, nf:nf, y0:b0[1][1], y1:b1[1][1], g:MZK.glassOk(t.up.A[ia]), notBase:MZK.glassOk(MZK.M('door',45))}; })()""" % _j.dumps(d))
     check(rl['nA'] > 0 and not rl['win'] and rl['pcs'] > 0 and rl['hinges'] == rl['want'] and rl['sv'] == rl['nf'] and rl['y0'] < 220 and rl['y1'] >= 256 and rl['g'] and not rl['notBase'], 'الصف العلوي التاني: فوق الخزاين وما في فوق الشباك، مفصلاته بقائمة القطع، مرسوم بالواجهة وبالثري دي لـ 257 سم، والفيترين بس للدرفة الفوقانية ' + str(rl))
+    # 2026-12-21 (حمدي: «الدرفة اللي على يمين المغسلة فوق واللي فوقها طريقة الفتح تبعها غريبة»): الدرفة الفوقانية لحالها عند الزاوية قلاب لفوق، والصف التاني بمفصلات عالجنب
+    cu = await pg.evaluate("""(()=>{ const d=%s, u=JSON.parse(JSON.stringify(d)); u.top2=40; u.up.A[0]=MZK.M('udoor',45,{g:1});
+        const lone=MZK.loneCornerUp(u,'A',0), warn=MZK.check(u).some(x=>x.id==='A:up:0'&&/قلاب لفوق/.test(x.msg));
+        const f=JSON.parse(JSON.stringify(u)); MZK.fixCornerUp(f); const fx=f.up.A[0], ok=!MZK.check(f).some(x=>x.id==='A:up:0');
+        const b0=MZK.bom(d,{})['817111']||0, t=JSON.parse(JSON.stringify(d)); t.top2=40; const b1=MZK.bom(t,{})['817111']||0;
+        const ts=MZK.tierHinge(f,'A',0); MZK3D.rebuild(f); const c0=MZK3D.boxOf('A:up:0'); MZK3D.setOpen('A:up:0',1); const c1=MZK3D.boxOf('A:up:0'); MZK3D.setOpen('A:up:0',0); MZK3D.rebuild(d);
+        const mid=JSON.parse(JSON.stringify(d)); mid.up.A[0]=MZK.M('udoor',45); mid.up.B=mid.up.B.map(m=>m.a==='gap'||m.a==='window'?m:MZK.M('udoor',m.w));
+        const fl=JSON.parse(JSON.stringify(f)); fl.top2=0; MZK3D.rebuild(fl); MZK3D.setOpen('A:up:0',1); const n1=MZK3D.boxOf('A:up:0'); MZK3D.setOpen('A:up:0',0); MZK3D.rebuild(d);
+        return {lone:lone, warn:warn, fx:fx.a, g:fx.g, glass:MZK.glassOk(fx), ok:ok, arms:b1-b0, ts:ts, top:Math.round(c1[1][1]), topClosed:Math.round(c0[1][1]), noTier:Math.round(n1[1][1]), leaves:[MZK.tierLeaves(45),MZK.tierLeaves(60),MZK.tierLeaves(70)]}; })()""" % _j.dumps(d))
+    check(cu['lone'] and cu['warn'] and cu['fx'] == 'flap' and cu['g'] == 1 and cu['glass'] and cu['ok'], 'الدرفة الفوقانية لحالها عند الزاوية (جنب الشباك): الفحص بينبّه، وبتنقلب قلاب لفوق وبتضل فيترين زجاج ' + str(cu))
+    check(cu['arms'] == 0 and cu['ts'] == 'S' and cu['top'] <= cu['topClosed'] + 1 and cu['leaves'] == [1, 1, 2] and cu['noTier'] > 217 + 3, 'الصف التاني: درف بمفصلات عالجنب (ما بتطلع لفوق عالسقف ولا بدها زنود)، والمفردة عند الزاوية بتفتح لجهة الزاوية، والقلاب تحتها بيوقف عالأفقي ' + str(cu))
     # 2026-12-21 (حمدي): زر الشاشة الكاملة للثري دي، والشباك بيفتح، وزر «صوّر المطبخ» بيطلّع فيديو جولة
     await pg.click('#bFull'); await pg.wait_for_timeout(300)
     fs = await pg.evaluate("(()=>{ const v=document.getElementById('view'), c=v.querySelector('canvas'); return [v.classList.contains('full'), Math.abs(c.clientWidth-innerWidth)<3, Math.abs(c.clientHeight-innerHeight)<3, document.getElementById('bFull').textContent]; })()")
