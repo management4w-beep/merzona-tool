@@ -510,6 +510,59 @@ async def t_merge_rows(p, b, port):
     await ctx.close()
 
 
+async def t_subtotals(p, b, port):
+    """Σ 2026-12-21 (حمدي): مجموع جزئي تحت أي بند بعرض السعر - بيجمع البنود من آخر مجموع جزئي، بيبين بالشاشة والـPDF، ما بيأثر على المجموع العام، بينحفظ"""
+    print('• Σ المجموع الجزئي تحت البنود')
+    ctx = await new_ctx(p, b); pg = await ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
+    pg.on('dialog', lambda d: asyncio.ensure_future(d.accept('الطابق الأرضي') if d.type == 'prompt' else d.accept()))
+    await open_tool(pg, port, [[1000, 1000, 'Hinged Window'], [2000, 1000, 'Hinged Window'], [1500, 2000, 'Hinged Window'], [1000, 2000, 'Hinged Window']])
+    await pg.evaluate("document.querySelectorAll('#qty-rows tr').forEach(function(tr){ if(!tr.querySelector('.item-input').value) tr.remove(); }); renumber(); recalc();")
+    await pg.evaluate("document.querySelectorAll('#qty-rows tr').forEach(function(tr){ var p = tr.querySelector('.price'); p.value = '100'; onPriceInput(p); })"); await pg.wait_for_timeout(200)
+    G = "['sum-total','sum-discount','sum-grand'].map(function(i){ return document.getElementById(i).textContent })"
+    SUBS = "Array.from(document.querySelectorAll('#qty-rows .mz-sub-amt')).map(function(a){ return a.textContent })"
+    g0 = await pg.evaluate(G)
+    await pg.click('#qty-rows tr:nth-child(2) button.row-sub'); await pg.wait_for_timeout(200)
+    await pg.click('#qty-rows tr:nth-child(4) button.row-sub'); await pg.wait_for_timeout(200)
+    s = await pg.evaluate(SUBS); g1 = await pg.evaluate(G)
+    check(s == ['300', '500'] and g1 == g0 and await pg.evaluate("document.querySelectorAll('#qty-rows tr').length") == 4, 'مجموعين: (100+200) و(300+200)، المجموع العام وعدد السطور ما تغيّروا ' + str([s, g0, g1]))
+    # الشكل: الشريط تحت البند بعرض الجدول والمبلغ تحت عمود المجموع
+    lay = await pg.evaluate("""(() => { const tr = document.querySelectorAll('#qty-rows tr')[1], tot = tr.querySelector('.line-total').closest('td'), inp = tr.querySelector('.line-total');
+      const bgs = Array.from(tr.querySelectorAll('.mz-sub-bg')).map(e => e.getBoundingClientRect()), a = tr.querySelector('.mz-sub-amt').getBoundingClientRect(), t = tot.getBoundingClientRect(), r = tr.getBoundingClientRect(), i = inp.getBoundingClientRect(), l = tr.querySelector('.mz-sub-lbl').getBoundingClientRect();
+      return { below: a.top >= i.bottom - 1 && l.top >= i.bottom - 1, inRow: a.bottom <= r.bottom + 1 && a.top >= r.top, inTot: a.left >= t.left - 1 && a.right <= t.right + 1, sameLine: Math.abs(a.top - l.top) < 2 && bgs.every(x => Math.abs(x.top - a.top) < 2), wide: bgs.length >= 8 }; })()""")
+    check(all(lay.values()), 'الشريط تحت البند، المبلغ تحت عمود المجموع وبنفس السطر مع الاسم ' + str(lay))
+    if os.environ.get('GY_SHOT'):
+        el = await pg.query_selector('#qty-table'); await el.screenshot(path='/tmp/gy/subtotal.png')
+    # تعديل سعر
+    await pg.evaluate("(function(){ var tr = document.querySelectorAll('#qty-rows tr')[0]; var p = tr.querySelector('.price'); p.value = '200'; onPriceInput(p); })()"); await pg.wait_for_timeout(200)
+    s = await pg.evaluate(SUBS); g2 = await pg.evaluate(G)
+    check(s == ['400', '500'] and g2[0].replace(',', '') == '900', 'تعديل سعر بيحدّث المجموع الجزئي والعام ' + str([s, g2]))
+    # اسم
+    await pg.click('#qty-rows .mz-sub-btns button'); await pg.wait_for_timeout(200)
+    nm = await pg.evaluate("Array.from(document.querySelectorAll('#qty-rows .mz-sub-name')).map(function(a){ return a.textContent })")
+    check(nm == ['الطابق الأرضي', 'Subtotal 2 - مجموع القسم الثاني'], 'تغيير اسم المجموع ' + str(nm))
+    # الـPDF: الشريط ظاهر، الأزرار لأ
+    await pg.evaluate("document.body.classList.add('pdf-capturing'); applyElevationPrintGrouping()"); await pg.wait_for_timeout(100)
+    pr = await pg.evaluate("[document.querySelectorAll('#qty-rows .mz-sub-amt').length, getComputedStyle(document.querySelector('#qty-rows .mz-sub-amt')).visibility, getComputedStyle(document.querySelector('#qty-rows .mz-sub-btns')).display, getComputedStyle(document.querySelector('button.row-sub')).display, (function(){ var tr = document.querySelectorAll('#qty-rows tr')[1], a = tr.querySelector('.mz-sub-amt').getBoundingClientRect(), t = tr.querySelector('.line-total').closest('td').getBoundingClientRect(); return a.left >= t.left - 1 && a.right <= t.right + 1; })()]")
+    await pg.evaluate("revertElevationPrintGrouping(); document.body.classList.remove('pdf-capturing')")
+    check(pr == [2, 'visible', 'none', 'none', True], 'بالـPDF: المجموعين ظاهرين تحت عمود المجموع وبلا أزرار ' + str(pr))
+    # الحفظ وإعادة الفتح
+    d = await pg.evaluate("captureFullQuotationData()")
+    h = d['qtyRowsHtml']
+    check(h.count('data-mz-sub="1"') == 2 and 'mz-sub-amt' not in h and 'mz-sub-bg' not in h, 'بينحفظ العلامة بس بلا الشرايط')
+    await pg.evaluate("(d) => { document.getElementById('qty-rows').innerHTML = ''; renumber(); recalc(); applyFullQuotationData(d); }", d); await pg.wait_for_timeout(600)
+    s = await pg.evaluate(SUBS); g3 = await pg.evaluate(G)
+    check(s == ['400', '500'] and g3 == g2 and await pg.evaluate("document.querySelectorAll('#qty-rows .mz-sub-lbl').length") == 2, 'بعد إعادة الفتح: نفس المجاميع (بلا تكرار) ' + str([s, g3]))
+    # حذف البند يلي عليه المجموع الأول -> بينتقل للبند فوقه
+    await pg.click('#qty-rows tr:nth-child(2) button.row-remove'); await pg.wait_for_timeout(200)
+    s = await pg.evaluate(SUBS)
+    check(s == ['200', '500'], 'حذف بند عليه مجموع: المجموع انتقل للبند فوقه ' + str(s))
+    # إلغاء
+    await pg.click('#qty-rows tr:nth-child(1) button.row-sub'); await pg.wait_for_timeout(200)
+    s = await pg.evaluate(SUBS)
+    check(s == ['700'] and (await pg.evaluate(G))[0].replace(',', '') == '700', 'إلغاء المجموع الأول ' + str(s))
+    check(not errs, 'بلا أخطاء ' + str(errs[:3]))
+    await ctx.close()
+
 async def t_deck3d(p, b, port):
     """🪵 2026-12-13 (حمدي): بند «Outdoor Floor ~2.5 cm» = أرضية خارجية: توزيع ألواح 13.5×2.5×500 سم، جسور، ملاقط وبراغي، ثري دي (لحالها وجوّا الغرفة)، تفكيك وتجميع قطعة قطعة، مقطع اللوح"""
     print('• 🪵 الأرضية الخارجية (WPC) بالمصمم والثري دي')
@@ -5528,7 +5581,7 @@ async def main():
         b = await p.chromium.launch()
         only = sys.argv[sys.argv.index('--only') + 1].split(',') if '--only' in sys.argv else None
         for fn, args in [(t_types_and_roundtrip, ()), (t_slow_diag, ()), (t_item_keypick, ()), (t_old_misguessed, ()), (t_handrail_plan, ()), (t_handrail_template, ()), (t_note_pdf_import, ()), (t_supply_item_change, ()), (t_syria_wording, ()), (t_quote_options, ()), (t_glass_partition, ()), (t_dup_quote_new_client, ()), (t_glass_on_sketch, ()), (t_hr_print_total, ()), (t_row_insert_below, ()), (t_items_manager_audit, ()), (t_print_hides_toasts, ()), (t_plan_any_item, ()), (t_wd_header_toggle, ()), (t_shower_mount, ()), (t_design_partial_ref, ()), (t_handrail_draw, (False,)), (t_handrail_draw, (True,)), (t_edit_panel, (False,)), (t_edit_panel, (True,)), (t_catalog, ()), (t_drive_proxy, ()),
-                         (t_share_pdf, ()), (t_deck3d, ()), (t_acct_partners, ()), (t_share_pick, ()), (t_cad_import, ()), (t_quotes_server, ()), (t_company, ()), (t_fx_bar, ()), (t_acct_ai, ()), (t_acct_en, ()), (t_acct_review, ()), (t_dash_en, ()), (t_auth_headers, ()), (t_payroll_auto, ()), (t_warranty_template, ()), (t_hr3d_toolbar, ()), (t_print_titles, ()), (t_dash_accountant, ()), (t_quote_status, ()), (t_tickets, ()), (t_sliding_ids, ()), (t_view_version, ()), (t_shower_wall, ()), (t_camera_quad, ()), (t_house3d, ()), (t_room3d_scenes, ()), (t_room_open_seg, ()), (t_room_giy3d, ()), (t_house3d_items, ()), (t_louver_roof, ()), (t_merge_rows, ()), (t_guillotine, ()), (t_real3d, ()), (t_real3d_pergola, ()), (t_pergola_posts, ()), (t_hr_sizes_steppers, ()), (t_survey, ()), (t_cutplan, ()), (t_install_checklist, ()), (t_techcat, ()), (t_catalog_manage, ()), (t_techcat_video_edit, ()), (t_drafts_back, ()), (t_back_button, ()), (t_design_new_item_confirm, ()), (t_mobile_delete_item, ()), (t_refresh_restore, ()), (t_items_sync, ()), (t_dash_items_mgr, ()), (t_activity_log, ()), (t_proc_products, ()), (t_proc_bars, ()), (t_collections, ()), (t_acct_statement_wa, ()), (t_acct_syp_invoice, ()), (t_owner_stale_session, ()), (t_dash_seed_load, ()), (t_users_columns, ()), (t_save_speed, ()), (t_fast_save, ()), (t_fast_save_real_pdf, ()), (t_wa_quote_draft, ()), (t_wa_pdf, ()), (t_price_sync, ()), (t_kitchen, ()), (t_kitchen_smart, ()), (t_kitchen_quote, ()), (t_sufiya_site, (tmp,))]:
+                         (t_share_pdf, ()), (t_deck3d, ()), (t_acct_partners, ()), (t_share_pick, ()), (t_cad_import, ()), (t_quotes_server, ()), (t_company, ()), (t_fx_bar, ()), (t_acct_ai, ()), (t_acct_en, ()), (t_acct_review, ()), (t_dash_en, ()), (t_auth_headers, ()), (t_payroll_auto, ()), (t_warranty_template, ()), (t_hr3d_toolbar, ()), (t_print_titles, ()), (t_dash_accountant, ()), (t_quote_status, ()), (t_tickets, ()), (t_sliding_ids, ()), (t_view_version, ()), (t_shower_wall, ()), (t_camera_quad, ()), (t_house3d, ()), (t_room3d_scenes, ()), (t_room_open_seg, ()), (t_room_giy3d, ()), (t_house3d_items, ()), (t_louver_roof, ()), (t_merge_rows, ()), (t_subtotals, ()), (t_guillotine, ()), (t_real3d, ()), (t_real3d_pergola, ()), (t_pergola_posts, ()), (t_hr_sizes_steppers, ()), (t_survey, ()), (t_cutplan, ()), (t_install_checklist, ()), (t_techcat, ()), (t_catalog_manage, ()), (t_techcat_video_edit, ()), (t_drafts_back, ()), (t_back_button, ()), (t_design_new_item_confirm, ()), (t_mobile_delete_item, ()), (t_refresh_restore, ()), (t_items_sync, ()), (t_dash_items_mgr, ()), (t_activity_log, ()), (t_proc_products, ()), (t_proc_bars, ()), (t_collections, ()), (t_acct_statement_wa, ()), (t_acct_syp_invoice, ()), (t_owner_stale_session, ()), (t_dash_seed_load, ()), (t_users_columns, ()), (t_save_speed, ()), (t_fast_save, ()), (t_fast_save_real_pdf, ()), (t_wa_quote_draft, ()), (t_wa_pdf, ()), (t_price_sync, ()), (t_kitchen, ()), (t_kitchen_smart, ()), (t_kitchen_quote, ()), (t_sufiya_site, (tmp,))]:
             if only and fn.__name__ not in only: continue
             await fn(p, b, port, *args)
         await b.close()
