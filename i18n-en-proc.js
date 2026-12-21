@@ -21,7 +21,7 @@
     'جزء ثابت': 'Fixed part', 'قسم ثابت': 'Fixed section', 'أقسام ثابتة داخل الفريم': 'Fixed sections inside the frame', 'أجزاء فكس إضافية': 'Extra fixed parts', 'إضافة جزء فكس': 'Add fixed part',
     'اسم الجزء': 'Part name', 'لكل جزء': 'per part', 'الجزء الأول بالمتر': 'first part in metres', 'فتحة متحركة': 'Opening sash', 'لكل فتحة': 'per opening', 'نوع الفتحة': 'Opening type',
     'إلغاء الفتحة': 'Remove opening', 'ورقة': 'Leaf', 'لكل ورقة': 'per leaf', 'ورقة سحاب متحركة': 'Sliding leaf', 'سحاب متحرك': 'Moving slider', 'لكل ضلفة': 'per sash',
-    'جناح': 'Wing', 'جنب الباب': 'beside the door', 'خارج الفريم': 'outside the frame', 'قواطع': 'Mullions', 'قواطع إضافية': 'Extra mullions', 'انترلوك': 'Interlock',
+    'جناح': 'Wing', 'جنب الباب': 'beside the door', 'خارج الفريم': 'outside the frame', 'قواطع': 'Mullions', 'قواطع إضافية': 'Extra mullions', 'انترلوك': 'Interlock', 'انترلوك (ضفر)': 'Interlock',
     'تقسيمات': 'Divisions', 'بدون تقسيمات': 'No divisions', 'تقسيم أفقي': 'Horizontal division', 'تقسيم عمودي': 'Vertical division', 'تقسيمة معقّدة': 'Complex division',
     'قسم فوق': 'section above', 'قسم جنب بعض يمين': 'sections side by side right', 'قسم مفتوح و': 'open section and', 'يفصل القسم لجزئين جنب بعض يمين': 'splits the section into two side by side, right',
     'يفصله لفوق وتحت': 'splits it into top and bottom', 'انحسب كل قسم لحاله': 'each section calculated separately', 'رجّعه ثابت': 'make it fixed again', 'هذا البند فيه قوس': 'This item has an arch',
