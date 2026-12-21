@@ -86,7 +86,7 @@ function build(m,level){
   var isUp=level==='up', isTall=a.where==='tall';
   var y0=isUp?H.wallY:H.plinth, h=isUp?H.wall:(isTall?H.tall:H.base), d=isUp?H.wd:H.bd, iw=w-2*t, z=d;
   var mirror=/R$/.test(m.a)||['101082','101056','304182','304184'].indexOf(m.a)>=0;
-  if(a.where==='corner'){ splash(g,0,w+K.CORNER_GAP); var gx=m.flip?w:0, cx=m.flip?0:K.CORNER_GAP; box(g,K.CORNER_GAP,h,1.8,gx,y0,d-1.8,WOOD()); box(g,K.CORNER_GAP,H.top,d+3,gx,H.plinth+H.base,0,TOPMAT());
+  if(a.where==='corner'){ var gp=m.ng?0:K.CORNER_GAP; splash(g,0,w+gp); var gx=m.flip?w:0, cx=m.flip||m.ng?0:K.CORNER_GAP; if(gp){ box(g,gp,h,1.8,gx,y0,d-1.8,WOOD()); box(g,gp,H.top,d+3,gx,H.plinth+H.base,0,TOPMAT()); }
     var c=new T.Group(); c.position.x=cx/100; g.add(c); corner(m,a,c,parts,w,h,d,y0); deco(m,c,w,y0,h,d); return {g:g,parts:parts}; }
   var done={g:g,parts:parts};
   if(!isUp && !isTall) splash(g,0,w);
@@ -264,7 +264,7 @@ function rebuild(design, look){
       var pos=K.runStart(design,r);
       design[level][r].forEach(function(m,i){
         var fp=K.footprint(m), mm=m;
-        if(K.BY[m.a].where==='corner') mm={a:m.a,w:m.w,x:m.x,flip: r==='A' && design.shape==='U' && i===design.base.A.length-1};
+        if(K.BY[m.a].where==='corner') mm={a:m.a,w:m.w,x:m.x,ng:m.ng,flip: r==='D' || r==='A' && design.shape==='U' && i===design.base.A.length-1};
         var b=build(mm,level), holder=new T.Group(); holder.add(b.g);
         if(r==='A'){ holder.position.set(pos/100,0,0); }
         else if(r==='B'){ holder.rotation.y=Math.PI/2; holder.position.set(0,0,(pos+fp)/100); }
