@@ -5349,9 +5349,10 @@ async def t_kitchen_smart(p, b, port):
     await pg.evaluate("MZK3D.window(1)"); await pg.wait_for_function("MZK3D.winOpen()>0.2", timeout=15000); await pg.evaluate("MZK3D.window(0)")
     check(True, 'الشباك بيفتح بالثري دي')
     tr = await pg.evaluate("""(async()=>{ const d=%s; const want=[]; ['A','B','D'].forEach(r=>['base','up'].forEach(l=>(d[l][r]||[]).forEach(m=>{ if(!/^(gap|filler|window)$/.test(m.a)) want.push(MZK.BY[m.a].name); })));
-        const ids=MZK3D.ids(); const r=await MZK3D.tour({speed:40}); const caps=r.steps.join('|');
-        return {miss:want.filter(n=>caps.indexOf(n)<0), plan:caps.indexOf('المسقط')>=0, win:caps.indexOf('الشباك: همر سحاب 120 × 120')>=0, all:caps.indexOf('من كل الجهات')>=0, size:r.blob?r.blob.size:0, canRec:MZK3D.canRecord(), touring:MZK3D.touring(), shut:ids.every(i=>!MZK3D.isOpen(i)), win0:MZK3D.winOpen()}; })()""" % _j.dumps(d))
+        const ids=MZK3D.ids(); let bl=0, hid=0; const r=await MZK3D.tour({speed:40, onStep:()=>{ bl=Math.max(bl,MZK3D.blockedNow()); hid=Math.max(hid,MZK3D.wallsHidden()); }}); const caps=r.steps.join('|');
+        return {miss:want.filter(n=>caps.indexOf(n)<0), plan:caps.indexOf('المسقط')>=0, win:caps.indexOf('الشباك: همر سحاب 120 × 120')>=0, all:caps.indexOf('من كل الجهات')>=0, size:r.blob?r.blob.size:0, canRec:MZK3D.canRecord(), touring:MZK3D.touring(), shut:ids.every(i=>!MZK3D.isOpen(i)), win0:MZK3D.winOpen(), bl:bl, hid:hid, after:MZK3D.wallsHidden(), nw:MZK3D.wallsCount()}; })()""" % _j.dumps(d))
     check(tr['miss'] == [] and tr['plan'] and tr['win'] and tr['all'] and (tr['size'] > 1000 or not tr['canRec']) and tr['touring'] is False and tr['shut'] and tr['win0'] == 0, 'جولة التصوير: كل الجهات، المسقط، الشباك، وكل قطعة باسمها، وطلع فيديو، وبعدها كل شي مسكّر ' + str(tr))
+    check(tr['bl'] == 0 and tr['hid'] > 0 and tr['after'] == 0 and tr['nw'] > 0, 'جولة التصوير: ولا حيط بيسكّر الشوفة (بينشال بالحركة وبفتح القطع) وبيرجعوا كلهم بعدها ' + str({k: tr[k] for k in ('bl', 'hid', 'after', 'nw')}))
     await pg.click('#bTour'); await pg.wait_for_selector('#tStop', timeout=15000); await pg.wait_for_timeout(1500); await pg.click('#tStop')
     await pg.wait_for_function("/وقّفت/.test(document.getElementById('tourBox').textContent)", timeout=20000)
     tb = await pg.evaluate("[document.getElementById('tourBox').textContent, !!document.querySelector('#tourBox a#tDl'), (document.querySelector('#tourBox a#tDl')||{}).download||'']")
