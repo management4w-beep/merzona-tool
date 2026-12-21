@@ -157,7 +157,7 @@
   // ===== فحص تلقائي لآخر نسخة منشورة (يحل مشكلة "المتصفح عم يعرض نسخة قديمة مخزنة") =====
   // 🔔 لازم تتحدث CURRENT_VERSION هون كل مرة يصير فيها تعديل جديد على هاد الملف، بنفس الوقت يلي
   // بينحدث فيه رقم النسخة تبع "procurement" جوا ملف version.json (لازم يترفع مع كل تحديث كمان).
-  var CURRENT_VERSION = '2026-12-21.7';
+  var CURRENT_VERSION = '2026-12-21.8';
   window.__mzVersion = CURRENT_VERSION;
   var TOOL_KEY = 'procurement';
   var VERSION_URL = 'version.json';
@@ -675,6 +675,7 @@
   .extra-row .types-box{display:inline-flex;flex-wrap:wrap;gap:8px;padding:2px 6px;border:1px dashed var(--border);border-radius:6px;}
   .extra-note{width:100%;font-size:12px;color:#92400e;}
   .label-row{display:flex;gap:10px;align-items:center;margin:4px 0;}
+  .boq-table td.boq-sys{color:#c00000;font-weight:800;}
   .label-row .label-def{flex:0 0 42%;font-size:12.5px;color:#374151;}
   details.rules-section summary{cursor:pointer;font-weight:700;font-size:15px;}
 </style>
@@ -2299,7 +2300,8 @@ if (typeof module !== 'undefined') {
       var row = d.row;
       var tr = el('tr', { class: row.overridden ? 'overridden' : '' });
       tr.appendChild(el('td', { text: d.ref || '—' }));
-      tr.appendChild(el('td', { text: d.name }));
+      // اسم البند (= نوع السيستم، مثلاً Sliding Window X 300 S) بالأحمر العريض حتى ينتبه الشباب للسيستم
+      tr.appendChild(el('td', { class: 'boq-sys', text: d.name }));
       tr.appendChild(el('td', { text: d.type }));
       tr.appendChild(el('td', { text: row.material }));
       var qtyTd = el('td');
