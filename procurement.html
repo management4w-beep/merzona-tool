@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <script src="company.js?v=2026-11-13.1"></script><!-- 🏢 إعدادات الشركة -->
-<script src="mz-i18n.js?v=2026-11-14.2"></script><script src="i18n-en-acct.js?v=2026-11-14.1"></script><script src="i18n-en-dash.js?v=2026-11-14.1"></script><script src="i18n-en-proc.js?v=2026-11-14.1"></script><!-- 🌐 اللغة (عربي/English) -->
+<script src="mz-i18n.js?v=2026-11-14.2"></script><script src="i18n-en-acct.js?v=2026-11-14.1"></script><script src="i18n-en-dash.js?v=2026-11-14.1"></script><script src="i18n-en-proc.js?v=2026-12-21.1"></script><!-- 🌐 اللغة (عربي/English) -->
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="color-scheme" content="only light">
 <meta name="supported-color-schemes" content="light">
@@ -157,7 +157,7 @@
   // ===== فحص تلقائي لآخر نسخة منشورة (يحل مشكلة "المتصفح عم يعرض نسخة قديمة مخزنة") =====
   // 🔔 لازم تتحدث CURRENT_VERSION هون كل مرة يصير فيها تعديل جديد على هاد الملف، بنفس الوقت يلي
   // بينحدث فيه رقم النسخة تبع "procurement" جوا ملف version.json (لازم يترفع مع كل تحديث كمان).
-  var CURRENT_VERSION = '2026-12-14.1';
+  var CURRENT_VERSION = '2026-12-21.1';
   window.__mzVersion = CURRENT_VERSION;
   var TOOL_KEY = 'procurement';
   var VERSION_URL = 'version.json';
@@ -685,7 +685,8 @@
     <h1>🧾 أداة المشتريات — تفنيد بنود الألمنيوم</h1>
     <div id="settings-row">
       <label>اسم المشروع: <input id="projectName" type="text" placeholder="مثال: فيلا الرياض"></label>
-      <label>طول القضيب القياسي (م): <input id="barLength" type="number" step="0.1" min="1" value="6.4"></label>
+      <label>طول القضيب القياسي (م): <input id="barLength" type="number" step="0.1" min="1" value="6"></label>
+      <label title="هدر القص لهالمشروع - بينضاف على الأمتار الطولية قبل ما تنحسب القضبان">هدر القص (%): <input id="wastePct" type="number" step="1" min="0" max="100" value="10" style="width:64px"></label>
       <button id="btnSaveProject">💾 حفظ المشروع</button>
       <button id="btnLoadProjectTrigger">📂 فتح مشروع</button>
       <input id="fileLoadProject" type="file" accept=".json" style="display:none">
@@ -986,9 +987,11 @@ function getNodeSize(node) {
 function computeCurtainWall(root, W, H) {
   let internalLength = 0;
   const openables = [];
+  let fixedPanesPerimeter = 0; // 🆕 2026-12-21 (حمدي): الفيكس = كادر (كادر تكنال) + بار كلوزر حول الزجاج الثابت من الأربع جهات
   (function walk(node) {
     if (node.type === 'leaf') {
       if (node.openable) openables.push({ w: node.w, h: node.h });
+      else fixedPanesPerimeter += 2 * (node.w + node.h);
       return;
     }
     const size = getNodeSize(node);
@@ -1010,6 +1013,7 @@ function computeCurtainWall(root, W, H) {
     openCount: openables.length,
     openFrameLength: round2(openFrame),
     openShutterLength: round2(openShutter),
+    barCloserLength: round2(fixedPanesPerimeter),
     stayArms: openables.length * 3,
     handles: openables.length
   };
@@ -1145,6 +1149,26 @@ function computeFixParts(fixParts) {
 
 function round2(n) { return Math.round(n * 100) / 100; }
 
+// ✂️ 2026-12-21 - طلب حمدي: "إذا عندي الفتحة مترين بشيل 5 ملي من اليمين و5 من اليسار و5 من فوق و5 من تحت".
+// الخصمية من كل جهة من جهات الفتحة (بالمتر). الفتحة 2×2 بتصير 1.99×1.99.
+const CUT_DEDUCT_SIDE_M = 0.005;
+// نسخة من شجرة التقسيمات بعد خصم dW من العرض الكلي و dH من الارتفاع الكلي - كل قسم بيصغر بنفس النسبة
+// (درفتين متر متر بفتحة 2 م ← كل درفة 0.995 م). الشجرة الأصلية ما بتتغير.
+function deductTree(node, dW, dH) {
+  const size = getNodeSize(node);
+  const fw = size.w > 0 ? Math.max(0, size.w - dW) / size.w : 1;
+  const fh = size.h > 0 ? Math.max(0, size.h - dH) / size.h : 1;
+  return (function scale(n) {
+    if (n.type === 'leaf') return Object.assign({}, n, { w: n.w * fw, h: n.h * fh });
+    return Object.assign({}, n, { a: scale(n.a), b: scale(n.b) });
+  })(node);
+}
+// عدد القضبان لكمية أمتار طولية (بعد الهدر): دايماً قضبان كاملة لفوق (ما منقدر نشتري نص قضيب).
+function barsFor(meters, barLength) {
+  if (!(meters > 0) || !(barLength > 0)) return 0;
+  return Math.ceil(+(meters / barLength).toFixed(6));
+}
+
 // مساحة الزجاج (م²) = مجموع مساحات الأقسام (أجنحة/ثوابت) قبل خصم سماكة البروفايل - نفس تعريف نافذة المشتريات بالمصمم.
 function treeGlassArea(node) {
   if (node.type === 'leaf') return node.w * node.h;
@@ -1156,7 +1180,7 @@ function countLeaves(node, pred) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { computeCurtainWall, computeSlidingTree, computeHinged, computeFixParts, round2, getNodeSize, edgeLeaf, treeGlassArea, countLeaves };
+  module.exports = { computeCurtainWall, computeSlidingTree, computeHinged, computeFixParts, round2, getNodeSize, edgeLeaf, treeGlassArea, countLeaves, deductTree, barsFor, CUT_DEDUCT_SIDE_M };
 }
 
 </script>
@@ -1170,7 +1194,9 @@ if (typeof module !== 'undefined') {
 
   var state = {
     projectName: '',
-    barLength: 6.4,
+    barLength: 6,
+    wastePct: 10,         // ✂️ 2026-12-21: هدر القص لهالمشروع (%) - الافتراضي من الإعدادات وبيتعدل لكل مشروع
+    wasteTouched: false,  // true لو غيّرت الهدر يدوياً لهالمشروع
     activeItemId: null,
     activeTab: 'items',
     overrides: {}, // key: itemId+'|'+rowKey -> manual qty
@@ -1209,6 +1235,8 @@ if (typeof module !== 'undefined') {
   var EXTRA_TYPES = { curtainwall: 'كرتن وول', sliding: 'سحاب', hinged: 'أبواب مفصلية', generic: 'فولدينغ/شاور/هاندريل' };
   var LABEL_DEFS = {
     'curtainwall:main_tube': 'تيوب كرتن وول (رئيسي + تقسيمات)',
+    'curtainwall:fix_frame': 'كادر الشباك الفيكس (كادر تكنال) — محيط + تقسيمات',
+    'curtainwall:bar_closer': 'بار كلوزر الفيكس (حول الزجاج الثابت من الأربع جهات)',
     'curtainwall:open_frame': 'فريم فتحة متحركة',
     'curtainwall:open_shutter': 'شتر فتحة متحركة',
     'curtainwall:stay_arm': 'ذراع تحريك (Stay Arm)',
@@ -1217,11 +1245,12 @@ if (typeof module !== 'undefined') {
     'sliding:outer_frame': 'فريم خارجي',
     'sliding:shutter': 'شتر',
     'sliding:interlock': 'انترلوك',
-    'sliding:lock': 'قفل',
+    'sliding:lock': function (R) { return 'قفل سحّاب (' + R.sliding.locksPerLeaf + ' لكل درفة - يمين أو يسار)'; },
+    'sliding:keeper': function (R) { return 'مقابل القفل (القطعة يلي بتمسك القفل - ' + R.sliding.keepersPerLeaf + ' لكل درفة)'; },
     'sliding:fix_frame': 'فكس فريم (أقسام ثابتة داخل الفريم)',
     'sliding:bar_closer': 'بار كلوزر (أقسام ثابتة داخل الفريم)',
     'sliding:other_divider': '⚠️ قواطع إضافية (تقسيمة معقّدة - راجع يدوياً)',
-    'sliding:rollers': function (R) { return 'رولات سحّاب (تقدير: ' + R.sliding.rollersPerLeaf + ' لكل ورقة)'; },
+    'sliding:rollers': function (R) { return 'عجلات (رولات) سحّاب (' + R.sliding.rollersPerLeaf + ' لكل درفة)'; },
     'sliding:slide_handle': function (R) { return 'مسكة سحّاب (تقدير: ' + R.sliding.handlesPerLeaf + ' لكل ورقة)'; },
     'sliding:extra_fix_frame': 'فكس فريم إضافي (خارج الفريم)',
     'sliding:extra_bar_closer': 'بار كلوزر إضافي (خارج الفريم)',
@@ -1273,9 +1302,11 @@ if (typeof module !== 'undefined') {
   }
   function defaultRules() {
     return {
-      barLength: 6.4, wasteLinearPct: 0, wasteGlassPct: 0,
+      // ✂️ 2026-12-21 - حمدي: "القضيب دائماً بيجي 6 متر" + هدر القص الطبيعي 10% (كان 6.4 م وبلا هدر)
+      barLength: 6, wasteLinearPct: 10, wasteGlassPct: 0, barStd6: true,
       curtain: { stayArmsPerOpenable: 3, handlesPerOpenable: 1 },
-      sliding: { rollersPerLeaf: 2, handlesPerLeaf: 1 },
+      // حمدي: "كل ظرفة بدها قفل (يمين أو يسار) ومقابله قطعة لتمسك القفل، وكل ظرفة بدها عجلتين"
+      sliding: { rollersPerLeaf: 2, handlesPerLeaf: 1, locksPerLeaf: 1, keepersPerLeaf: 1 },
       hinged: { hingesPerLeaf: 3, locksPerLeaf: 1, handlesPerLeaf: 1 },
       labels: {}, extras: [], exclude: {},
       // 💲 2026-11-16 - طلب حمدي: "ضيف بتكاليف المشتريات الزجاج، وتكلفة المتر المربع 28 دولار - حط إعدادات لتغييرها"
@@ -1286,7 +1317,14 @@ if (typeof module !== 'undefined') {
     var d = defaultRules(), r = defaultRules();
     o = (o && typeof o === 'object' && !Array.isArray(o)) ? o : {};
     r.barLength = ruleNum(o.barLength, d.barLength, 1, 20);
-    r.wasteLinearPct = ruleNum(o.wasteLinearPct, 0, 0, 100);
+    r.wasteLinearPct = ruleNum(o.wasteLinearPct, d.wasteLinearPct, 0, 100);
+    // ✂️ 2026-12-21: القواعد المحفوظة قبل هاد التحديث (6.4 م وهدر 0) بتصير 6 م وهدر 10% مرة وحدة.
+    // بعدها (barStd6 محفوظة) أي رقم بتكتبه إنت بيضل متل ما هو.
+    if (o.barStd6 !== true && Object.keys(o).length) {
+      if (r.barLength === 6.4) r.barLength = 6;
+      if (r.wasteLinearPct === 0) r.wasteLinearPct = d.wasteLinearPct;
+    }
+    r.barStd6 = true;
     r.wasteGlassPct = ruleNum(o.wasteGlassPct, 0, 0, 100);
     var oc = (o.costs && typeof o.costs === 'object') ? o.costs : {};
     r.costs.glassPerM2 = ruleNum(oc.glassPerM2, d.costs.glassPerM2, 0, 100000);
@@ -1560,10 +1598,17 @@ if (typeof module !== 'undefined') {
     return { id: uid('hg'), type: 'hinged', name: 'باب مفصلي ' + n, width: 0.9, height: 2.1, qty: 1, fixParts: [], refCode: '' };
   }
 
+  // 🆕 2026-12-21: البند من نوع "شباك" يا فيكس (كادر تكنال + بار كلوزر) يا كرتن وول (ضغاطة + غطا + براغي، بلا بار كلوزر).
+  // إذا ما اخترت، منعرف من اسم البند بعرض السعر: فيه "كرتن/curtain" ← كرتن وول، غير هيك ← فيكس.
+  function isCurtainWallKind(item) {
+    if (item.frameKind === 'cw') return true;
+    if (item.frameKind === 'fix') return false;
+    return /curtain|كرتن/i.test(String(item.name || '') + ' ' + String(item.genericLabel || ''));
+  }
   function typeLabel(x) {
     var type = (x && typeof x === 'object') ? x.type : x;
     if (type === 'generic') return (x && x.genericLabel) || 'بند آخر';
-    return type === 'curtainwall' ? 'كرتن وول' : type === 'sliding' ? 'أبواب/نوافذ سحاب' : 'أبواب مفصلية';
+    return type === 'curtainwall' ? ((x && typeof x === 'object') ? (isCurtainWallKind(x) ? 'كرتن وول' : 'شباك فيكس') : 'شباك (فيكس / كرتن وول)') : type === 'sliding' ? 'أبواب/نوافذ سحاب' : 'أبواب مفصلية';
   }
 
   // ---------------- DOM helpers ----------------
@@ -1601,6 +1646,7 @@ if (typeof module !== 'undefined') {
   function renderTopbar() {
     q('projectName').value = state.projectName;
     q('barLength').value = state.barLength;
+    if (q('wastePct')) q('wastePct').value = projectWastePct();
     var statusEl = q('syncStatus');
     if (statusEl) {
       if (state.lastSyncAt == null) {
@@ -1732,6 +1778,19 @@ if (typeof module !== 'undefined') {
 
   // ---------------- Curtain wall editor ----------------
   function renderCurtainWallEditor(item, box) {
+    var kRow = el('div', { class: 'editor-ref' });
+    kRow.appendChild(el('label', { text: 'نوع الشباك: ' }));
+    var kSel = el('select', { id: 'frameKindSel' });
+    [['fix', 'فيكس (كادر تكنال + بار كلوزر)'], ['cw', 'كرتن وول (بلا بار كلوزر)']].forEach(function (o) {
+      var op = el('option', { value: o[0], text: o[1] }); if ((isCurtainWallKind(item) ? 'cw' : 'fix') === o[0]) op.selected = true; kSel.appendChild(op);
+    });
+    kSel.addEventListener('change', function () {
+      item.frameKind = kSel.value;
+      if (item.autoSynced && item.sourceDesignId != null) { itemOv.kind = itemOv.kind || {}; itemOv.kind[item.sourceDesignId] = kSel.value; saveItemOv(); }
+      renderApp();
+    });
+    kRow.appendChild(kSel);
+    box.appendChild(kRow);
     renderTreeEditor(item, box, {
       flagField: 'openable',
       hint: 'الأزرار الصغيرة أعلى كل قسم: ⇔ تقسيم عمودي (يفصل القسم لجزئين جنب بعض يمين/يسار)، ⇕ تقسيم أفقي (يفصله لفوق وتحت)، وزر "▲/✕" لتفعيل أو إلغاء "فتحة متحركة" (يُحسب لها فريم + شتر + 3 أذرع تحريك + مسكة). اضغط على الخط الفاصل بين أي قسمين لتعديل موقع القسمة، وزر "−" الدائري عليه يدمج القسمين برجوعهما قسم واحد.',
@@ -1998,11 +2057,17 @@ if (typeof module !== 'undefined') {
     var d = LABEL_DEFS[type + ':' + key];
     return typeof d === 'function' ? d(RULES) : (d || key);
   }
-  function computeItemBOQ(item) {
+  // ✂️ هدر القص المعمول فيه لهالمشروع (%): يلي كتبته فوق لهالمشروع، وإلا الافتراضي من الإعدادات
+  function projectWastePct() { return state.wasteTouched ? state.wastePct : RULES.wasteLinearPct; }
+  // opts.deduct = true ← نفس الحساب بس بعد خصمية القص (5 ملم من كل جهة من جهات الفتحة)
+  function computeItemBOQ(item, opts) {
     var rows = [];
     var qty = itemQty(item);
     var T = item.type;
-    var wl = 1 + RULES.wasteLinearPct / 100, wg = 1 + RULES.wasteGlassPct / 100;
+    var deduct = !!(opts && opts.deduct), DD = 2 * CUT_DEDUCT_SIDE_M;
+    function dTree(tree) { return deduct ? deductTree(tree, DD, DD) : tree; }
+    function dParts(parts) { return (parts || []).map(function (f) { return deduct ? Object.assign({}, f, { w: Math.max(0, f.w - DD), h: Math.max(0, f.h - DD) }) : f; }); }
+    var wl = 1 + projectWastePct() / 100, wg = 1 + RULES.wasteGlassPct / 100;
     var linPU = 0, glassPU = 0, leavesPU = 0; // للوحدة الواحدة (قبل الضرب بالعدد) - بتنستخدم لحساب المواد الإضافية
     // كل الأرقام هون محسوبة "للوحدة الواحدة" وبعدين بتنضرب بالعدد (نفس العدد اللي بجدول الكميات بعرض السعر).
     function add(key, val, unit) {
@@ -2013,10 +2078,14 @@ if (typeof module !== 'undefined') {
       rows.push({ key: key, material: matLabel(T, key), qty: round2(v * qty), unit: unit });
     }
     if (T === 'curtainwall') {
-      var size = getNodeSize(item.tree);
-      var r = computeCurtainWall(item.tree, size.w, size.h);
+      var cwTree = dTree(item.tree);
+      var size = getNodeSize(cwTree);
+      var r = computeCurtainWall(cwTree, size.w, size.h);
       leavesPU = r.openCount;
-      add('main_tube', r.mainTubeLength, 'متر طولي');
+      // الكرتن وول والفيكس بروفايلين مختلفين ← كل واحد بسطر لحاله (ما بينجمعوا على نفس القضبان)
+      var isCW = isCurtainWallKind(item);
+      add(isCW ? 'main_tube' : 'fix_frame', r.mainTubeLength, 'متر طولي');
+      if (r.barCloserLength > 0 && !isCW) add('bar_closer', r.barCloserLength, 'متر طولي');
       if (r.openCount > 0) {
         add('open_frame', r.openFrameLength, 'متر طولي');
         add('open_shutter', r.openShutterLength, 'متر طولي');
@@ -2025,35 +2094,51 @@ if (typeof module !== 'undefined') {
         if (arms > 0) add('stay_arm', arms, 'قطعة');
         if (hds > 0) add('handle', hds, 'طقم');
       }
-      add('glass', treeGlassArea(item.tree), 'م²');
+      add('glass', treeGlassArea(cwTree), 'م²');
     } else if (T === 'sliding') {
-      var slSize = getNodeSize(item.tree);
-      var rs = computeSlidingTree(item.tree, slSize.w, slSize.h);
+      // حمدي: الإطار (الكشف) = محيط الفتحة كامل، وكل درفة = محيطها الكامل (فوق + تحت + جنبين)؛
+      // من جنب القفل وفوق وتحت = بروفايل الشتر، والجنب يلي بيلاقي الدرفة التانية = البروفايل المسكّر (انترلوك).
+      var slTree = dTree(item.tree);
+      var slSize = getNodeSize(slTree);
+      var rs = computeSlidingTree(slTree, slSize.w, slSize.h);
+      var slideLeaves = countLeaves(slTree, function (l) { return !!l.sliding; });
+      leavesPU = slideLeaves;
       add('outer_frame', rs.outerFrameLength, 'متر طولي');
       if (rs.shutterLength > 0) add('shutter', rs.shutterLength, 'متر طولي');
       if (rs.interlockLength > 0) add('interlock', rs.interlockLength, 'متر طولي');
-      if (rs.locks > 0) add('lock', rs.locks, 'قطعة');
       if (rs.fixFrameLength > 0) add('fix_frame', rs.fixFrameLength, 'متر طولي');
       if (rs.barCloserLength > 0) add('bar_closer', rs.barCloserLength, 'متر طولي');
       if (rs.otherDividerLength > 0) add('other_divider', rs.otherDividerLength, 'متر طولي');
-      var slideLeaves = countLeaves(item.tree, function (l) { return !!l.sliding; });
-      leavesPU = slideLeaves;
       if (slideLeaves > 0) {
+        // 🆕 2026-12-21: قفل + مقابله لكل درفة (كان قفل واحد بين كل درفتين)
+        var lk1 = slideLeaves * RULES.sliding.locksPerLeaf, kp = slideLeaves * RULES.sliding.keepersPerLeaf;
         var rl = slideLeaves * RULES.sliding.rollersPerLeaf;
         var sh = slideLeaves * RULES.sliding.handlesPerLeaf;
+        if (lk1 > 0) add('lock', lk1, 'قطعة');
+        if (kp > 0) add('keeper', kp, 'قطعة');
         if (rl > 0) add('rollers', rl, 'قطعة');
         if (sh > 0) add('slide_handle', sh, 'قطعة');
       }
       var slFixArea = 0;
       if (item.fixParts && item.fixParts.length) {
-        var rsFix = computeFixParts(item.fixParts);
+        var slParts = dParts(item.fixParts);
+        var rsFix = computeFixParts(slParts);
         add('extra_fix_frame', rsFix.fixFrameLength, 'متر طولي');
         add('extra_bar_closer', rsFix.barCloserLength, 'متر طولي');
-        item.fixParts.forEach(function (f) { slFixArea += f.w * f.h; });
+        slParts.forEach(function (f) { slFixArea += f.w * f.h; });
       }
-      add('glass', treeGlassArea(item.tree) + slFixArea, 'م²');
+      add('glass', treeGlassArea(slTree) + slFixArea, 'م²');
     } else if (T === 'hinged') {
       var legs = (item.doorLeaves && item.doorLeaves.length) ? item.doorLeaves : [{ w: item.width, h: item.height }];
+      var hgParts = item.fixParts || [];
+      if (deduct) {
+        if (item.doorLeaves && item.doorLeaves.length && item.width > 0 && item.height > 0) {
+          // أقسام الباب من التصميم مقسّمة على الفتحة كاملة ← كل قسم بيصغر بنفس النسبة
+          var fw = Math.max(0, item.width - DD) / item.width, fh = Math.max(0, item.height - DD) / item.height;
+          var sc = function (f) { return Object.assign({}, f, { w: f.w * fw, h: f.h * fh }); };
+          legs = legs.map(sc); hgParts = hgParts.map(sc);
+        } else { legs = dParts(legs); hgParts = dParts(hgParts); }
+      }
       var tot = { doorFixFrameLength: 0, shutterZLength: 0, doorBarCloserLength: 0 };
       var hgArea = 0;
       legs.forEach(function (l) {
@@ -2062,7 +2147,7 @@ if (typeof module !== 'undefined') {
         hgArea += l.w * l.h;
       });
       leavesPU = legs.length;
-      var rh = computeFixParts(item.fixParts);
+      var rh = computeFixParts(hgParts);
       add('door_fix_frame', tot.doorFixFrameLength, 'متر طولي');
       add('shutter_z', tot.shutterZLength, 'متر طولي');
       add('door_bar_closer', tot.doorBarCloserLength, 'متر طولي');
@@ -2070,10 +2155,10 @@ if (typeof module !== 'undefined') {
       if (hn > 0) add('hinges', hn, 'قطعة');
       if (lk > 0) add('lock', lk, 'قطعة');
       if (hd2 > 0) add('handle', hd2, 'قطعة');
-      if (item.fixParts && item.fixParts.length) {
+      if (hgParts.length) {
         add('extra_fix_frame', rh.fixFrameLength, 'متر طولي');
         add('extra_bar_closer', rh.barCloserLength, 'متر طولي');
-        item.fixParts.forEach(function (f) { hgArea += f.w * f.h; });
+        hgParts.forEach(function (f) { hgArea += f.w * f.h; });
       }
       add('glass', hgArea, 'م²');
     } else if (T === 'generic') {
@@ -2114,7 +2199,9 @@ if (typeof module !== 'undefined') {
   // 🧪 للفحوصات بس (قراءة وحساب - ما بتغيّر شي)
   window.__mzProcTest = {
     rules: function () { return RULES; }, setRules: function (o) { RULES = normalizeRules(o); },
-    boq: function (item) { return computeItemBOQ(item); }, projectExtras: function () { return computeProjectExtras(); },
+    boq: function (item, o) { return computeItemBOQ(item, o); }, projectExtras: function () { return computeProjectExtras(); },
+    summary: function () { return summarizeEntries(collectBoqEntries()); }, state: function () { return state; },
+    setItems: function (arr) { state.items = arr; state.overrides = {}; renderApp(); },
     generic: function (label, summary) { var g = newGenericItem(label); g.summary = summary; return g; },
     productKeyOf: productKeyOf, normalize: normalizeRules, cost: function (row) { return rowCostUSD(row); },
     addItem: function (it) { state.items.push(it); renderApp(); }
@@ -2142,10 +2229,35 @@ if (typeof module !== 'undefined') {
   function collectBoqEntries() {
     var out = [];
     state.items.forEach(function (item) {
-      computeItemBOQ(item).forEach(function (row) { out.push({ ref: item.refCode || '', name: item.name, type: typeLabel(item), row: row }); });
+      var ded = {};
+      computeItemBOQ(item, { deduct: true }).forEach(function (r) { ded[r.key] = r; });
+      computeItemBOQ(item).forEach(function (row) { out.push({ ref: item.refCode || '', name: item.name, type: typeLabel(item), row: row, rowDed: ded[row.key] || row }); });
     });
-    computeProjectExtras().forEach(function (row) { out.push({ ref: '', name: '— للمشروع كامل —', type: 'مواد إضافية', row: row }); });
+    computeProjectExtras().forEach(function (row) { out.push({ ref: '', name: '— للمشروع كامل —', type: 'مواد إضافية', row: row, rowDed: row }); });
     return out;
+  }
+  // ✂️ 2026-12-21 - طلب حمدي: "قلي هالمشروع كله رح يلزمك هالعدد من القضبان".
+  // كل الأمتار من نفس المادة بكل بنود المشروع بتنجمع سوا (بعد الهدر)، وبعدين بتتحوّل لقضبان كاملة (6 م) - مو قضبان لكل شباك لحاله.
+  // ومحسوبة مرتين: بدون خصميات، ومع خصمية القص (5 ملم من كل جهة من جهات كل فتحة).
+  function summarizeEntries(entries) {
+    var groups = {}, order = [];
+    entries.forEach(function (d) {
+      var key = d.row.material + '|' + d.row.unit;
+      if (!groups[key]) { groups[key] = { material: d.row.material, unit: d.row.unit, qty: 0, qtyDed: 0, cost: null }; order.push(key); }
+      groups[key].qty += Number(d.row.qty) || 0;
+      groups[key].qtyDed += Number((d.rowDed || d.row).qty) || 0;
+      var rc = rowCostUSD(d.row); if (rc != null) groups[key].cost = (groups[key].cost || 0) + rc;
+    });
+    return order.map(function (key) {
+      var g = groups[key];
+      g.qty = round2(g.qty); g.qtyDed = round2(g.qtyDed);
+      var lin = g.unit === 'متر طولي';
+      g.bars = lin ? barsFor(g.qty, state.barLength) : '';
+      g.barsDed = lin ? barsFor(g.qtyDed, state.barLength) : '';
+      g.leftover = lin ? round2(g.bars * state.barLength - g.qty) : '';
+      if (g.cost != null) g.cost = round2(g.cost);
+      return g;
+    });
   }
 
   // ---------------- BOQ tab render ----------------
@@ -2165,7 +2277,7 @@ if (typeof module !== 'undefined') {
     var table = el('table', { class: 'boq-table' });
     var thead = el('thead', {}, [el('tr', {}, [
       el('th', { text: 'المرجع' }), el('th', { text: 'البند' }), el('th', { text: 'النوع' }), el('th', { text: 'المادة' }),
-      el('th', { text: 'الكمية' }), el('th', { text: 'الوحدة' }), el('th', { text: 'عدد القضبان' }), el('th', { text: 'التكلفة ($)' })
+      el('th', { text: 'الكمية (بدون خصميات)' }), el('th', { text: 'مع الخصميات' }), el('th', { text: 'الوحدة' }), el('th', { text: 'التكلفة ($)' })
     ])]);
     table.appendChild(thead);
     var tbody = el('tbody');
@@ -2189,9 +2301,8 @@ if (typeof module !== 'undefined') {
       });
       qtyTd.appendChild(qtyInput);
       tr.appendChild(qtyTd);
+      tr.appendChild(el('td', { text: String((d.rowDed || row).qty) }));
       tr.appendChild(el('td', { text: row.unit }));
-      var bars = row.unit === 'متر طولي' ? Math.ceil(+(row.qty / state.barLength).toFixed(6)) : '';
-      tr.appendChild(el('td', { text: String(bars) }));
       var c = rowCostUSD(row);
       tr.appendChild(el('td', { class: 'cost-cell', text: c == null ? '—' : fmtUSD(c) }));
       tbody.appendChild(tr);
@@ -2207,62 +2318,57 @@ if (typeof module !== 'undefined') {
       el('span', { class: 'hint', text: '  —  الزجاج: ' + round2(glassM2) + ' م² × ' + fmtUSD(RULES.costs.glassPerM2) + '. باقي المواد بتنحسب تكلفتها لما تنضاف أسعارها (تبويب الإعدادات ← التكاليف).' })
     ]));
 
-    // Summary grouped by material
-    var groups = {};
-    var order = [];
-    entries.forEach(function (d) {
-      var key = d.row.material + '|' + d.row.unit;
-      if (!groups[key]) { groups[key] = { material: d.row.material, unit: d.row.unit, qty: 0, cost: null }; order.push(key); }
-      groups[key].qty += d.row.qty;
-      var rc = rowCostUSD(d.row); if (rc != null) groups[key].cost = (groups[key].cost || 0) + rc;
-    });
-
-    box.appendChild(el('h3', { text: 'ملخص إجمالي المواد (كل البنود)' }));
-    var sumTable = el('table', { class: 'boq-table' });
+    // ✂️ ملخص المشروع كله: كل مادة مجموعة من كل البنود ← قضبان 6 م كاملة
+    var sums = summarizeEntries(entries);
+    box.appendChild(el('h3', { text: 'ملخص المشروع كامل: عدد القضبان لكل بروفايل (قضيب ' + state.barLength + ' م، هدر ' + projectWastePct() + '%)' }));
+    box.appendChild(el('div', { class: 'hint', text: 'الأمتار من نفس البروفايل بكل الفتحات بتنجمع سوا وبعدين بتنقسم على طول القضيب لفوق (قضبان كاملة). "مع الخصميات" = بعد خصم 5 ملم من كل جهة من جهات كل فتحة (يمين، يسار، فوق، تحت). الأمتار هون محسوب فيها الهدر.' }));
+    var sumTable = el('table', { class: 'boq-table', id: 'boqSummary' });
     sumTable.appendChild(el('thead', {}, [el('tr', {}, [
-      el('th', { text: 'المادة' }), el('th', { text: 'الكمية الإجمالية' }), el('th', { text: 'الوحدة' }), el('th', { text: 'عدد القضبان المقترح' }), el('th', { text: 'التكلفة ($)' })
+      el('th', { text: 'المادة' }), el('th', { text: 'الوحدة' }),
+      el('th', { text: 'الكمية بدون خصميات' }), el('th', { text: 'القضبان بدون خصميات' }),
+      el('th', { text: 'الكمية مع الخصميات' }), el('th', { text: 'القضبان مع الخصميات' }),
+      el('th', { text: 'الزيادة المتبقية (م)' }), el('th', { text: 'التكلفة ($)' })
     ])]));
     var sumBody = el('tbody');
-    order.forEach(function (key) {
-      var g = groups[key];
-      var tr = el('tr');
+    sums.forEach(function (g) {
+      var tr = el('tr', { 'data-unit': g.unit });
       tr.appendChild(el('td', { text: g.material }));
-      tr.appendChild(el('td', { text: String(round2(g.qty)) }));
       tr.appendChild(el('td', { text: g.unit }));
-      var bars = g.unit === 'متر طولي' ? Math.ceil(+(g.qty / state.barLength).toFixed(6)) : '';
-      tr.appendChild(el('td', { text: String(bars) }));
-      tr.appendChild(el('td', { class: 'cost-cell', text: g.cost == null ? '—' : fmtUSD(round2(g.cost)) }));
+      tr.appendChild(el('td', { text: String(g.qty) }));
+      tr.appendChild(el('td', { class: 'bars-cell', text: String(g.bars) }));
+      tr.appendChild(el('td', { text: String(g.qtyDed) }));
+      tr.appendChild(el('td', { class: 'bars-cell', text: String(g.barsDed) }));
+      tr.appendChild(el('td', { text: String(g.leftover) }));
+      tr.appendChild(el('td', { class: 'cost-cell', text: g.cost == null ? '—' : fmtUSD(g.cost) }));
       sumBody.appendChild(tr);
     });
     sumTable.appendChild(sumBody);
     box.appendChild(sumTable);
+    var totBars = 0, totBarsDed = 0;
+    sums.forEach(function (g) { if (g.unit === 'متر طولي') { totBars += g.bars; totBarsDed += g.barsDed; } });
+    box.appendChild(el('div', { class: 'cost-total', id: 'boqBarsTotal' }, [
+      el('b', { text: '📏 مجموع القضبان للمشروع: ' + totBars + ' قضيب بدون خصميات · ' + totBarsDed + ' مع الخصميات' })
+    ]));
   }
 
   // ---------------- Excel export ----------------
   function exportToExcel() {
-    var summaryRows = [['المادة', 'الكمية الإجمالية', 'الوحدة', 'عدد القضبان المقترح (طول القضيب ' + state.barLength + ' م)', 'التكلفة ($)']];
-    var detailRows = [['المرجع', 'اسم البند', 'نوع البند', 'المادة', 'الكمية', 'الوحدة', 'عدد القضبان', 'التكلفة ($)']];
-
-    var groups = {}, order = [];
-    collectBoqEntries().forEach(function (d) {
-      var row = d.row;
-      var bars = row.unit === 'متر طولي' ? Math.ceil(+(row.qty / state.barLength).toFixed(6)) : '';
-      var rc = rowCostUSD(row);
-      detailRows.push([d.ref, d.name, d.type, row.material, row.qty, row.unit, bars, rc == null ? '' : rc]);
-      var key = row.material + '|' + row.unit;
-      if (!groups[key]) { groups[key] = { material: row.material, unit: row.unit, qty: 0, cost: null }; order.push(key); }
-      groups[key].qty += row.qty;
-      if (rc != null) groups[key].cost = (groups[key].cost || 0) + rc;
+    var summaryRows = [['المادة', 'الوحدة', 'الكمية بدون خصميات', 'القضبان بدون خصميات (قضيب ' + state.barLength + ' م)', 'الكمية مع الخصميات (5 ملم من كل جهة)', 'القضبان مع الخصميات', 'الزيادة المتبقية (م)', 'التكلفة ($)']];
+    var detailRows = [['المرجع', 'اسم البند', 'نوع البند', 'المادة', 'الكمية (بدون خصميات)', 'الكمية مع الخصميات', 'الوحدة', 'التكلفة ($)']];
+    var entries = collectBoqEntries();
+    entries.forEach(function (d) {
+      var row = d.row, rc = rowCostUSD(row);
+      detailRows.push([d.ref, d.name, d.type, row.material, row.qty, (d.rowDed || row).qty, row.unit, rc == null ? '' : rc]);
     });
-    order.forEach(function (key) {
-      var g = groups[key];
-      var bars = g.unit === 'متر طولي' ? Math.ceil(+(g.qty / state.barLength).toFixed(6)) : '';
-      summaryRows.push([g.material, round2(g.qty), g.unit, bars, g.cost == null ? '' : round2(g.cost)]);
+    summarizeEntries(entries).forEach(function (g) {
+      summaryRows.push([g.material, g.unit, g.qty, g.bars, g.qtyDed, g.barsDed, g.leftover, g.cost == null ? '' : g.cost]);
     });
+    summaryRows.push([]);
+    summaryRows.push(['هدر القص المحسوب: ' + projectWastePct() + '% · طول القضيب: ' + state.barLength + ' م']);
 
     var sheets = [
-      { name: 'ملخص الطلبية', rows: summaryRows, colWidths: [32, 18, 14, 34, 14] },
-      { name: 'تفصيل حسب البند', rows: detailRows, colWidths: [16, 24, 18, 30, 12, 12, 12, 14] }
+      { name: 'ملخص الطلبية', rows: summaryRows, colWidths: [40, 12, 18, 26, 26, 20, 18, 14] },
+      { name: 'تفصيل حسب البند', rows: detailRows, colWidths: [16, 24, 18, 40, 18, 18, 12, 14] }
     ];
     var blob = window.XlsxWriter.makeXlsxBlob(sheets);
     var url = URL.createObjectURL(blob);
@@ -2347,7 +2453,7 @@ if (typeof module !== 'undefined') {
       numRow('تكلفة متر مربع الزجاج', function () { return RULES.costs.glassPerM2; }, function (v) { RULES.costs.glassPerM2 = v; }, { step: 0.5, min: 0, max: 100000, unit: '$ / م²' })
     ]);
 
-    section('عام', 'طول القضيب يلي منقسم عليه الأمتار الطولية لنحسب عدد القضبان. الهدر بيتضاف على الأمتار الطولية وعلى الزجاج بكل الجداول (0 = بدون هدر).', [
+    section('عام', 'طول القضيب يلي منقسم عليه الأمتار الطولية لنحسب عدد القضبان (القضيب 6 م). هدر الأمتار الطولية = هدر القص الافتراضي لكل مشروع جديد (10% طبيعي بشغل الألمنيوم) وبيتعدل لكل مشروع من فوق. هدر الزجاج بيتضاف على مساحة الزجاج (0 = بدون هدر).', [
       numRow('طول القضيب القياسي', function () { return RULES.barLength; }, function (v) { RULES.barLength = v; }, { step: 0.1, min: 1, max: 20, unit: 'متر' }),
       numRow('هدر الأمتار الطولية', function () { return RULES.wasteLinearPct; }, function (v) { RULES.wasteLinearPct = v; }, { step: 0.5, min: 0, max: 100, unit: '%' }),
       numRow('هدر الزجاج', function () { return RULES.wasteGlassPct; }, function (v) { RULES.wasteGlassPct = v; }, { step: 0.5, min: 0, max: 100, unit: '%' })
@@ -2356,9 +2462,11 @@ if (typeof module !== 'undefined') {
       numRow('أذرع تحريك (Stay Arm) لكل فتحة', function () { return RULES.curtain.stayArmsPerOpenable; }, function (v) { RULES.curtain.stayArmsPerOpenable = v; }),
       numRow('مسكات لكل فتحة', function () { return RULES.curtain.handlesPerOpenable; }, function (v) { RULES.curtain.handlesPerOpenable = v; })
     ]);
-    section('أبواب ونوافذ السحاب', 'الأعداد لكل ورقة سحاب (القفل بين ورقتين متجاورتين بيتحسب لحاله من التصميم).', [
-      numRow('رولات لكل ورقة', function () { return RULES.sliding.rollersPerLeaf; }, function (v) { RULES.sliding.rollersPerLeaf = v; }),
-      numRow('مسكات لكل ورقة', function () { return RULES.sliding.handlesPerLeaf; }, function (v) { RULES.sliding.handlesPerLeaf = v; })
+    section('أبواب ونوافذ السحاب', 'الأعداد لكل درفة سحاب (درفتين = ضرب 2).', [
+      numRow('عجلات (رولات) لكل درفة', function () { return RULES.sliding.rollersPerLeaf; }, function (v) { RULES.sliding.rollersPerLeaf = v; }),
+      numRow('أقفال لكل درفة', function () { return RULES.sliding.locksPerLeaf; }, function (v) { RULES.sliding.locksPerLeaf = v; }),
+      numRow('مقابل قفل لكل درفة', function () { return RULES.sliding.keepersPerLeaf; }, function (v) { RULES.sliding.keepersPerLeaf = v; }),
+      numRow('مسكات لكل درفة', function () { return RULES.sliding.handlesPerLeaf; }, function (v) { RULES.sliding.handlesPerLeaf = v; })
     ]);
     section('الأبواب المفصلية', 'الأعداد لكل ضلفة باب.', [
       numRow('مفصلات لكل ضلفة', function () { return RULES.hinged.hingesPerLeaf; }, function (v) { RULES.hinged.hingesPerLeaf = v; }),
@@ -2369,7 +2477,7 @@ if (typeof module !== 'undefined') {
     var resetBtn = mkBtn('↩️ إرجاع الأرقام أعلاه للقيم الافتراضية', function () {
       if (!confirm('بدك ترجّع كل الأرقام (طول القضيب، الهدر، الأذرع، الرولات، المفصلات...) للقيم الافتراضية؟ المواد الإضافية وأسماء المواد ما رح تتأثر.')) return;
       var d = defaultRules();
-      RULES.barLength = d.barLength; RULES.wasteLinearPct = 0; RULES.wasteGlassPct = 0;
+      RULES.barLength = d.barLength; RULES.wasteLinearPct = d.wasteLinearPct; RULES.wasteGlassPct = d.wasteGlassPct;
       RULES.curtain = d.curtain; RULES.sliding = d.sliding; RULES.hinged = d.hinged;
       rulesChanged(); renderSettingsTab();
     }, 'small');
@@ -2780,6 +2888,7 @@ if (typeof module !== 'undefined') {
       if (existing) converted.id = existing.id; // نفس رقم البند -> تعديلات الكميات اليدوية بتضل
       converted.autoSynced = true;
       converted.sourceDesignId = designId;
+      if (converted.type === 'curtainwall' && itemOv.kind && itemOv.kind[designId]) converted.frameKind = itemOv.kind[designId];
       newAutoItems.push(converted);
     });
 
@@ -2831,6 +2940,7 @@ if (typeof module !== 'undefined') {
   // ---------------- Save / Load project (JSON, no localStorage) ----------------
   function saveProject() {
     var data = { projectName: state.projectName, barLength: state.barLength, overrides: state.overrides, items: state.items };
+    if (state.wasteTouched) data.wastePct = state.wastePct;
     var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a');
@@ -2847,18 +2957,21 @@ if (typeof module !== 'undefined') {
     reader.onload = function (e) {
       try {
         var data = JSON.parse(e.target.result);
-        var _bak = { n: state.projectName, b: state.barLength, t: state.barLengthTouched, o: state.overrides, i: state.items, a: state.activeItemId };
+        var _bak = { n: state.projectName, b: state.barLength, t: state.barLengthTouched, o: state.overrides, i: state.items, a: state.activeItemId, w: state.wastePct, wt: state.wasteTouched };
         try {
         state.projectName = data.projectName || '';
         state.barLength = (isFinite(data.barLength) && data.barLength >= 1 && data.barLength <= 20) ? data.barLength : RULES.barLength;
         state.barLengthTouched = !!data.barLength;
+        var wp = parseFloat(data.wastePct);
+        state.wasteTouched = isFinite(wp) && wp >= 0 && wp <= 100;
+        state.wastePct = state.wasteTouched ? wp : RULES.wasteLinearPct;
         state.overrides = data.overrides || {};
         state.items = data.items || [];
         state.activeItemId = state.items.length ? state.items[0].id : null;
         renderApp();
         } catch (inner) {
           // الملف تالف أو شكله غلط: نرجّع الحالة السابقة بدل ما تبقى الأداة معطّلة
-          state.projectName = _bak.n; state.barLength = _bak.b; state.barLengthTouched = _bak.t; state.overrides = _bak.o; state.items = _bak.i; state.activeItemId = _bak.a;
+          state.projectName = _bak.n; state.barLength = _bak.b; state.barLengthTouched = _bak.t; state.overrides = _bak.o; state.items = _bak.i; state.activeItemId = _bak.a; state.wastePct = _bak.w; state.wasteTouched = _bak.wt;
           try { renderApp(); } catch (e2) {}
           throw inner;
         }
@@ -2883,6 +2996,13 @@ if (typeof module !== 'undefined') {
       if (bl > 20) bl = 20;
       state.barLength = bl; e.target.value = bl;
       state.barLengthTouched = true;
+      renderBOQTab();
+    });
+    var wEl = q('wastePct');
+    if (wEl) wEl.addEventListener('change', function (e) {
+      var wv = parseFloat(e.target.value);
+      if (!isFinite(wv) || wv < 0 || wv > 100) { e.target.value = projectWastePct(); return; }
+      state.wastePct = wv; state.wasteTouched = true;
       renderBOQTab();
     });
     q('btnSaveProject').addEventListener('click', saveProject);

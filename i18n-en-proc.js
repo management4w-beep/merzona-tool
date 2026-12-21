@@ -89,6 +89,13 @@
     'الأرقام': 'Numbers', 'أعلاه': 'above', 'تحت': 'below', 'يمين': 'Right', 'يسار': 'Left', 'عام': 'General', 'مثال': 'Example', 'اضغط': 'Click', 'وزر': 'and the button',
     'الساعة': 'at', 'بدون اسم': 'Unnamed', 'فيلا الرياض': 'Riyadh villa', 'الأزرار الصغيرة أعلى كل قسم': 'the small buttons above each section',
     'اضغط على الخط الفاصل بين أي قسمين لتعديل موقع القسمة، وزر': 'Click the line between any two sections to move the division, and the button',
-    'الدائري عليه يدمج القسمين برجوعهما قسم واحد': 'the round one on it merges the two sections back into one', 'الدائري يدمج القسمين برجوعهما قسم واحد': 'the round one merges the two sections back into one',
+    'الدائري عليه يدمج القسمين برجوعهما قسم واحد': 'the round one on it merges the two sections back into one', 'الدائري يدمج القسمين برجوعهما قسم واحد': 'the round one merges the two sections back into one',    // ---- ✂️ 2026-12-21: قضبان المشروع، الهدر، الخصميات ----
+    'هدر القص': 'Cutting waste', 'مع الخصميات': 'With cut deductions', 'بدون خصميات': 'Without deductions', 'الكمية بدون خصميات': 'Qty without deductions', 'الكمية مع الخصميات': 'Qty with deductions',
+    'القضبان بدون خصميات': 'Bars without deductions', 'القضبان مع الخصميات': 'Bars with deductions', 'الكمية (بدون خصميات)': 'Qty (without deductions)', 'الزيادة المتبقية (م)': 'Leftover (m)',
+    'مجموع القضبان للمشروع': 'Total bars for the project', 'ملخص المشروع كامل: عدد القضبان لكل بروفايل': 'Whole project summary: bars per profile',
+    'مقابل القفل': 'Lock keeper', 'مقابل قفل لكل درفة': 'Keepers per sash', 'أقفال لكل درفة': 'Locks per sash', 'عجلات (رولات) لكل درفة': 'Wheels (rollers) per sash', 'مسكات لكل درفة': 'Handles per sash',
+    'عجلات (رولات) سحّاب': 'Sliding wheels (rollers)', 'قفل سحّاب': 'Sliding lock', 'بار كلوزر الفيكس (حول الزجاج الثابت من الأربع جهات)': 'Fixed window bar closer (around fixed glass, all four sides)', 'نوع الشباك': 'Window type', 'شباك فيكس': 'Fixed window',
+    'فيكس (كادر تكنال + بار كلوزر)': 'Fixed (Technal frame + bar closer)', 'كرتن وول (بلا بار كلوزر)': 'Curtain wall (no bar closer)',
+    'كادر الشباك الفيكس (كادر تكنال) — محيط + تقسيمات': 'Fixed window frame (Technal frame) — perimeter + divisions', 'شباك (فيكس / كرتن وول)': 'Window (fixed / curtain wall)',
   });
 })();
