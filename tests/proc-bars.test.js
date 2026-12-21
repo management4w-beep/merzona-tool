@@ -72,5 +72,19 @@ eq([T.rules().barLength, T.rules().wasteLinearPct, T.rules().sliding.locksPerLea
 T.setRules({ barLength: 6.4, wasteLinearPct: 15, barStd6: true });
 eq([T.rules().barLength, T.rules().wasteLinearPct], [6.4, 15], 'بعد التحديث: أي رقم بتكتبه بالإعدادات بيضل متل ما هو');
 
+/* 🆕 حمدي: "درفة سحاب ثابتة يعني بدون عجلات ونفس المواد" - القسم الثابت جوّا السحّاب = درفة ثابتة (شتر + انترلوك + قفل + مقابل + مسكة، بلا عجلات، بلا فكس فريم ولا بار كلوزر) */
+C = load(); T = C.__mzProcTest;
+let half = { id: 'H1', type: 'sliding', name: 'H1', qty: 1, fixParts: [], refCode: '', tree: { type: 'split', dir: 'v', a: leaf(1, 2, 'sliding', true), b: leaf(1, 2, 'sliding', false) } };
+eq(byKey(T.boq(half)), { outer_frame: 8.8, shutter: 8.8, interlock: 4.4, lock: 1, keeper: 1, rollers: 2, slide_handle: 2, glass: 4 }, 'سحاب 2×2 درفة متحركة + درفة ثابتة: نفس بروفايلات الدرفتين، قفل ومقابل وعجلتين للمتحركة بس');
+eq(byKey(T.boq(s)).rollers, 4, 'سحاب درفتين متحركتين: 4 عجلات متل قبل');
+let allFix = { id: 'F0', type: 'sliding', name: 'F0', qty: 1, fixParts: [], refCode: '', tree: leaf(1, 1, 'sliding', false) };
+eq(byKey(T.boq(allFix)), { outer_frame: 4.4, shutter: 4.4, slide_handle: 1, glass: 1 }, 'سحاب كله قسم ثابت = درفة ثابتة وحدة بلا عجلات ولا قفل ولا مقابل');
+eq(half.tree.b.sliding, false, 'الشجرة الأصلية ما بتتغيّر');
+
+/* 🆕 حمدي: الباب = كادر عالحيط + زد بيتحرك، والزد غالباً قد الكادر */
+let door = { id: 'D1', type: 'hinged', name: 'D1', qty: 1, width: 1, height: 2, fixParts: [], refCode: '' };
+let db = byKey(T.boq(door));
+eq([db.door_fix_frame, db.shutter_z], [5.5, 5.5], 'باب 1×2: الكادر 5 م (فوق + جنبين) والزد قده، +10% هدر');
+
 console.log(fail ? '✗ ' + fail + ' فشل، ' + pass + ' نجح' : '✓ كل فحوصات قضبان المشتريات نجحت (' + pass + ')');
 process.exit(fail ? 1 : 0);

@@ -157,7 +157,7 @@
   // ===== فحص تلقائي لآخر نسخة منشورة (يحل مشكلة "المتصفح عم يعرض نسخة قديمة مخزنة") =====
   // 🔔 لازم تتحدث CURRENT_VERSION هون كل مرة يصير فيها تعديل جديد على هاد الملف، بنفس الوقت يلي
   // بينحدث فيه رقم النسخة تبع "procurement" جوا ملف version.json (لازم يترفع مع كل تحديث كمان).
-  var CURRENT_VERSION = '2026-12-21.1';
+  var CURRENT_VERSION = '2026-12-21.4';
   window.__mzVersion = CURRENT_VERSION;
   var TOOL_KEY = 'procurement';
   var VERSION_URL = 'version.json';
@@ -1110,7 +1110,9 @@ function computeSlidingTree(root, W, H) {
 function computeHinged(width, height, qty, fixParts) {
   fixParts = fixParts || [];
   const doorFixFrameLength = qty * (width + 2 * height);
-  const shutterZLength = qty * 2 * (width + height);
+  // 🆕 2026-12-21 - حمدي: "الباب عبارة عن زد وكادر، الكادر بيركب عالحيط والزد هوي يللي بيتحرك... وغالباً هدول بكونوا قد بعض"
+  // ← الزد بيمشي متل الكادر (فوق + جنبين)، مو محيط كامل.
+  const shutterZLength = qty * (width + 2 * height);
   const doorBarCloserLength = qty * 2 * (width + height);
   const hinges = qty * 3;
   const locks = qty;
@@ -1149,6 +1151,14 @@ function computeFixParts(fixParts) {
 
 function round2(n) { return Math.round(n * 100) / 100; }
 
+// 🆕 2026-12-21 - حمدي: "درفة سحاب ثابتة يعني بدون عجلات ونفس المواد" + "فكس وسحاب ما عملت".
+// القسم الثابت جوّا شباك/باب السحّاب = درفة سحّاب ثابتة: نفس بروفايلات الدرفة (شتر + انترلوك) ونفس القطع، بس بلا عجلات.
+// يعني ما في فكس فريم ولا بار كلوزر جوّا فريم السحّاب. الشجرة الأصلية ما بتتغيّر.
+function fixedSashTree(node) {
+  if (node.type === 'leaf') return node.sliding ? node : Object.assign({}, node, { sliding: true, fixedSash: true });
+  return Object.assign({}, node, { a: fixedSashTree(node.a), b: fixedSashTree(node.b) });
+}
+
 // ✂️ 2026-12-21 - طلب حمدي: "إذا عندي الفتحة مترين بشيل 5 ملي من اليمين و5 من اليسار و5 من فوق و5 من تحت".
 // الخصمية من كل جهة من جهات الفتحة (بالمتر). الفتحة 2×2 بتصير 1.99×1.99.
 const CUT_DEDUCT_SIDE_M = 0.005;
@@ -1180,7 +1190,7 @@ function countLeaves(node, pred) {
 }
 
 if (typeof module !== 'undefined') {
-  module.exports = { computeCurtainWall, computeSlidingTree, computeHinged, computeFixParts, round2, getNodeSize, edgeLeaf, treeGlassArea, countLeaves, deductTree, barsFor, CUT_DEDUCT_SIDE_M };
+  module.exports = { computeCurtainWall, computeSlidingTree, computeHinged, computeFixParts, round2, getNodeSize, edgeLeaf, treeGlassArea, countLeaves, deductTree, barsFor, CUT_DEDUCT_SIDE_M, fixedSashTree };
 }
 
 </script>
@@ -1245,12 +1255,12 @@ if (typeof module !== 'undefined') {
     'sliding:outer_frame': 'فريم خارجي',
     'sliding:shutter': 'شتر',
     'sliding:interlock': 'انترلوك',
-    'sliding:lock': function (R) { return 'قفل سحّاب (' + R.sliding.locksPerLeaf + ' لكل درفة - يمين أو يسار)'; },
-    'sliding:keeper': function (R) { return 'مقابل القفل (القطعة يلي بتمسك القفل - ' + R.sliding.keepersPerLeaf + ' لكل درفة)'; },
+    'sliding:lock': function (R) { return 'قفل سحّاب (' + R.sliding.locksPerLeaf + ' لكل درفة متحركة - يمين أو يسار)'; },
+    'sliding:keeper': function (R) { return 'مقابل القفل (القطعة يلي بتمسك القفل - ' + R.sliding.keepersPerLeaf + ' لكل درفة متحركة)'; },
     'sliding:fix_frame': 'فكس فريم (أقسام ثابتة داخل الفريم)',
     'sliding:bar_closer': 'بار كلوزر (أقسام ثابتة داخل الفريم)',
     'sliding:other_divider': '⚠️ قواطع إضافية (تقسيمة معقّدة - راجع يدوياً)',
-    'sliding:rollers': function (R) { return 'عجلات (رولات) سحّاب (' + R.sliding.rollersPerLeaf + ' لكل درفة)'; },
+    'sliding:rollers': function (R) { return 'عجلات (رولات) سحّاب (' + R.sliding.rollersPerLeaf + ' لكل درفة متحركة - الدرفة الثابتة بلا عجلات)'; },
     'sliding:slide_handle': function (R) { return 'مسكة سحّاب (تقدير: ' + R.sliding.handlesPerLeaf + ' لكل ورقة)'; },
     'sliding:extra_fix_frame': 'فكس فريم إضافي (خارج الفريم)',
     'sliding:extra_bar_closer': 'بار كلوزر إضافي (خارج الفريم)',
@@ -1805,7 +1815,7 @@ if (typeof module !== 'undefined') {
   function renderSlidingEditor(item, box) {
     renderTreeEditor(item, box, {
       flagField: 'sliding',
-      hint: 'الأزرار الصغيرة أعلى كل قسم: ⇔ تقسيم عمودي (ورقة/قسم جنب بعض يمين/يسار)، ⇕ تقسيم أفقي (قسم فوق/تحت)، وزر "⇄/✕" لتحويل القسم لورقة سحاب متحركة أو رجوعه ثابت (F). حيثما يتلاقى قسمان سحاب جنب بعض يُحتسب انترلوك + قفل تلقائياً، وأي قسم ثابت ياخد فكس فريم + بار كلوزر لحاله. اضغط على الخط الفاصل بين أي قسمين لتعديل موقع القسمة، وزر "−" الدائري يدمج القسمين برجوعهما قسم واحد.',
+      hint: 'الأزرار الصغيرة أعلى كل قسم: ⇔ تقسيم عمودي (ورقة/قسم جنب بعض يمين/يسار)، ⇕ تقسيم أفقي (قسم فوق/تحت)، وزر "⇄/✕" لتحويل القسم لورقة سحاب متحركة أو رجوعه ثابت (F). حيثما يتلاقى قسمان سحاب جنب بعض يُحتسب انترلوك + قفل تلقائياً، وأي قسم ثابت (F) بيتحسب درفة سحّاب ثابتة: نفس مواد الدرفة بس بلا عجلات. اضغط على الخط الفاصل بين أي قسمين لتعديل موقع القسمة، وزر "−" الدائري يدمج القسمين برجوعهما قسم واحد.',
       onLabel: '✕ رجّعه ثابت (F)',
       offLabel: '🔀 سحاب متحرك',
       markerClass: 'cw-slide-icon',
@@ -2098,10 +2108,12 @@ if (typeof module !== 'undefined') {
     } else if (T === 'sliding') {
       // حمدي: الإطار (الكشف) = محيط الفتحة كامل، وكل درفة = محيطها الكامل (فوق + تحت + جنبين)؛
       // من جنب القفل وفوق وتحت = بروفايل الشتر، والجنب يلي بيلاقي الدرفة التانية = البروفايل المسكّر (انترلوك).
-      var slTree = dTree(item.tree);
+      // 🆕 2026-12-21: أي قسم ثابت جوّا السحّاب = درفة ثابتة (نفس مواد الدرفة، بلا عجلات)
+      var slTree = fixedSashTree(dTree(item.tree));
       var slSize = getNodeSize(slTree);
       var rs = computeSlidingTree(slTree, slSize.w, slSize.h);
       var slideLeaves = countLeaves(slTree, function (l) { return !!l.sliding; });
+      var movingLeaves = countLeaves(slTree, function (l) { return !!l.sliding && !l.fixedSash; });
       leavesPU = slideLeaves;
       add('outer_frame', rs.outerFrameLength, 'متر طولي');
       if (rs.shutterLength > 0) add('shutter', rs.shutterLength, 'متر طولي');
@@ -2111,8 +2123,8 @@ if (typeof module !== 'undefined') {
       if (rs.otherDividerLength > 0) add('other_divider', rs.otherDividerLength, 'متر طولي');
       if (slideLeaves > 0) {
         // 🆕 2026-12-21: قفل + مقابله لكل درفة (كان قفل واحد بين كل درفتين)
-        var lk1 = slideLeaves * RULES.sliding.locksPerLeaf, kp = slideLeaves * RULES.sliding.keepersPerLeaf;
-        var rl = slideLeaves * RULES.sliding.rollersPerLeaf;
+        var lk1 = movingLeaves * RULES.sliding.locksPerLeaf, kp = movingLeaves * RULES.sliding.keepersPerLeaf; // حمدي: "الدرف الثابتة ما بدها قفل ابدا ولا مقابلها"
+        var rl = movingLeaves * RULES.sliding.rollersPerLeaf; // الدرفة الثابتة بلا عجلات
         var sh = slideLeaves * RULES.sliding.handlesPerLeaf;
         if (lk1 > 0) add('lock', lk1, 'قطعة');
         if (kp > 0) add('keeper', kp, 'قطعة');
