@@ -157,7 +157,7 @@
   // ===== فحص تلقائي لآخر نسخة منشورة (يحل مشكلة "المتصفح عم يعرض نسخة قديمة مخزنة") =====
   // 🔔 لازم تتحدث CURRENT_VERSION هون كل مرة يصير فيها تعديل جديد على هاد الملف، بنفس الوقت يلي
   // بينحدث فيه رقم النسخة تبع "procurement" جوا ملف version.json (لازم يترفع مع كل تحديث كمان).
-  var CURRENT_VERSION = '2026-12-21.6';
+  var CURRENT_VERSION = '2026-12-21.7';
   window.__mzVersion = CURRENT_VERSION;
   var TOOL_KEY = 'procurement';
   var VERSION_URL = 'version.json';
@@ -1261,7 +1261,7 @@ if (typeof module !== 'undefined') {
     'sliding:bar_closer': 'بار كلوزر (أقسام ثابتة داخل الفريم)',
     'sliding:other_divider': '⚠️ قواطع إضافية (تقسيمة معقّدة - راجع يدوياً)',
     'sliding:rollers': function (R) { return 'عجلات (رولات) سحّاب (' + R.sliding.rollersPerLeaf + ' لكل درفة متحركة - الدرفة الثابتة بلا عجلات)'; },
-    'sliding:slide_handle': function (R) { return 'مسكة سحّاب (تقدير: ' + R.sliding.handlesPerLeaf + ' لكل ورقة)'; },
+    'sliding:slide_handle': function (R) { return 'مسكة سحّاب (' + R.sliding.handlesPerLeaf + ' لكل درفة متحركة)'; },
     'sliding:extra_fix_frame': 'فكس فريم إضافي (خارج الفريم)',
     'sliding:extra_bar_closer': 'بار كلوزر إضافي (خارج الفريم)',
     'sliding:glass': 'زجاج (مساحة الأقسام قبل خصم البروفايل — تقدير)',
@@ -2125,7 +2125,7 @@ if (typeof module !== 'undefined') {
         // 🆕 2026-12-21: قفل + مقابله لكل درفة (كان قفل واحد بين كل درفتين)
         var lk1 = movingLeaves * RULES.sliding.locksPerLeaf, kp = movingLeaves * RULES.sliding.keepersPerLeaf; // حمدي: "الدرف الثابتة ما بدها قفل ابدا ولا مقابلها"
         var rl = movingLeaves * RULES.sliding.rollersPerLeaf; // الدرفة الثابتة بلا عجلات
-        var sh = slideLeaves * RULES.sliding.handlesPerLeaf;
+        var sh = movingLeaves * RULES.sliding.handlesPerLeaf; // حمدي: "الثابتة ما بدها قفل ومسكة"
         if (lk1 > 0) add('lock', lk1, 'قطعة');
         if (kp > 0) add('keeper', kp, 'قطعة');
         if (rl > 0) add('rollers', rl, 'قطعة');
