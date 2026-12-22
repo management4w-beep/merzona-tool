@@ -5452,6 +5452,28 @@ async def t_kitchen_smart(p, b, port):
     d2 = await pg.evaluate(st)
     check(d2['base']['D'][0].get('ng') == 1 and d2['shape'] == 'L', 'الزاوية العمياء بتضل بعد إعادة الفتح ' + str(d2['base']['D'][:1]))
     await pg.screenshot(path=os.environ.get('KSHOT', os.devnull) or os.devnull, type='png') if os.environ.get('KSHOT') else None
+    # 2026-12-22 (حمدي: «بدي تفاصيل التصنيع كاملة»): قائمة قص لكل كبينة، الدرف بمقاساتها، والإكسسوارات بنفس عدد «اختيارك»
+    mk = await pg.evaluate("""(()=>{ const d=%s, L={door:'wood',color:'beige',color2:'walnut',handle:'gola',top:'black',splash:'beige',appl:'steel',hob:'gas',sink:'double',led:'1'};
+        const t=JSON.parse(JSON.stringify(d)); t.top2=40; t.base.A=[MZK.M('door',45),MZK.M('hob',90),MZK.M('tower',60),MZK.M('filler',5),MZK.M('fridge',90)];
+        const x=MZKMAKE.make(t,L), bom=MZK.bom(t,{}), sum={}; x.cabs.forEach(c=>c.hw.forEach(h=>{ const m=/\\((\\w+)\\)$/.exec(h.n); if(m) sum[m[1]]=(sum[m[1]]||0)+h.q; }));
+        const keys=Object.keys(bom).filter(k=>/^\\d+$/.test(k)), same=keys.every(k=>bom[k]===sum[k]);
+        const tw=x.cabs.find(c=>c.code==='tower'), hob=x.cabs.find(c=>c.code==='hob'), dr=x.cabs.find(c=>c.code==='door'), tf=x.fillers.find(f=>f.tall);
+        const h=MZKMAKE.html(x,'t'), nd=JSON.parse(JSON.stringify(t)); nd.base.A=[MZK.M('door',45),MZK.M('hob',90)];
+        const cs=JSON.parse(JSON.stringify(t)); cs.base.A=[MZK.M('cshelf',90),MZK.M('door',45)];
+        return {same:same, keys:keys.length, tw:tw.fronts.map(f=>f.h), twH:tw.size[1], hob:/ثابت/.test(hob.fronts[0].n)&&hob.fronts.length===3, dr:[dr.fronts[0].w,dr.fronts[0].h], tf:tf&&tf.h, tallF:MZK.tallFill(t,'A',3),
+          legs:(bom['26021']||0)-(MZK.bom(nd,{})['26021']||0), hinges:(bom['813034']||0)-(MZK.bom(nd,{})['813034']||0), cs:MZK.bom(cs,{})['813034']-MZK.bom(nd,{})['813034'],
+          parts:x.totals.pieces, bad:/NaN|undefined|null/.test(h), sec:['الكباين','الإكسسوارات','أنواع الخشب','أنواع الدرف','الفيلرات'].every(k=>h.indexOf(k)>=0)}; })()""" % _j.dumps(d))
+    check(mk['same'] and mk['keys'] > 2 and mk['twH'] == 214 and mk['tw'] == [74.7, 37.1] and mk['hob'] and mk['dr'] == [44.7, 69] and mk['tf'] == 214 and mk['tallF'], 'تفاصيل التصنيع: إكسسوارات كل كبينة مجموعها نفس «اختيارك»، درف العمود 74.7 و37.1، الوجه فوق الغاز ثابت، الدرفة 44.7×69 مع الجولا، والفيلر بين العمود والبراد لفوق ' + str(mk))
+    check(mk['legs'] == 4 and mk['hinges'] == 4 and mk['cs'] == 2 and mk['parts'] > 20 and not mk['bad'] and mk['sec'], 'العمود إلو 4 رجول و4 مفصلات بـ«اختيارك»، والزاوية العادية درفة وحدة (مفصلتين)، والصفحة كاملة بلا NaN ' + str(mk))
+    mb = [await pg.is_visible('#bMake')]; await pg.click('#bMake'); await pg.wait_for_selector('#mkBox:not([hidden])')
+    mb.append(await pg.evaluate("[document.getElementById('mkBody').innerText.indexOf('الكباين')>=0, document.getElementById('mkBody').innerText.indexOf('مفصلة هيدروليك')>=0]"))
+    await pg.click('#mkClose'); mb.append(await pg.evaluate("document.getElementById('mkBox').hidden"))
+    check(mb == [True, [True, True], True], 'زر «تفاصيل التصنيع» عند المالك بيفتح الورقة وبيتسكّر ' + str(mb))
+    # الفيلر بين العمود والبراد بالثري دي طالع لفوق، والوجه فوق الغاز ما بيتحرك
+    f3 = await pg.evaluate("""(()=>{ const d=%s, t=JSON.parse(JSON.stringify(d)); t.base.A=[MZK.M('door',45),MZK.M('hob',90),MZK.M('tower',60),MZK.M('filler',5),MZK.M('fridge',90)];
+        MZK3D.rebuild(t); const g=MZK3D.boxOf('A:base:1'); MZK3D.setOpen('A:base:1',1); const o=MZK3D.boxOf('A:base:1'); MZK3D.setOpen('A:base:1',0); MZK3D.rebuild(d); return {ok:!!g, out:Math.round(o[1][2]-g[1][2])}; })()""" % _j.dumps(d))
+    check(f3['ok'] and f3['out'] > 20, 'أدراج الغاز بتطلع بالثري دي ' + str(f3))
+
     # رابط فيه الشكل الجديد بينفتح متل ما هو (اللون العلوي، بلا مقابض، الصف التاني، الفيترين)
     lk = dict(door='wood', color='beige', color2='walnut', handle='gola', top='black', splash='beige', appl='steel', hob='gas', sink='double', led='1')
     dd = _j.loads(_j.dumps(d)); dd['top2'] = 40; ia = next(i for i, m in enumerate(dd['up']['A']) if m['a'] == 'udoor'); dd['up']['A'][ia]['g'] = 1; dd['base']['A'][0]['g'] = 1
@@ -5466,6 +5488,7 @@ async def t_kitchen_smart(p, b, port):
     gl2 = await pg3.evaluate("document.getElementById('list').innerText.indexOf('فيترين')<0")
     await pg3.click('#runs button[data-id="A:base:0"]'); await pg3.wait_for_timeout(200)
     check(gl[0] == 'on' and 'زجاج' in gl[1] and gl2 and not await pg3.evaluate("!!document.getElementById('sGlass')"), 'زر الفيترين بس عالدرفة الفوقانية وبيتشال ' + str(gl))
+    check(not await pg3.is_visible('#bMake'), 'زر «تفاصيل التصنيع» مخفي عند الزبون')
     await pg3.close()
     check(not errs, 'بلا أخطاء ' + str(errs[:2]))
     await ctx.close()

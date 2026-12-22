@@ -101,7 +101,7 @@ function hinged(p,parts,x,y,w,h,z,side,ang,t0,t1){
 /* الفيترين: رفوف زجاج وإنارة ليد جوّا وظهر بلون الخشب (للدرفة العادية وللقلاب لفوق) */
 function vitrine(g,w,h,d,y0,iw,t){ box(g,iw,h-2*t,.4,t,y0+t,.8,doorMat(.55,.05)); box(g,1,h-2*t-4,1,t+.8,y0+t+2,d-3,glow(0xfff1c8)); box(g,1,h-2*t-4,1,w-t-1.8,y0+t+2,d-3,glow(0xfff1c8));
   for(var gi=1;gi<3;gi++){ box(g,iw,.8,d-6,t,y0+gi*h/3,2,std(0xd9e6ea,0.03,0.1,0.35)); basket(g,t+2,y0+gi*h/3+.8,5,iw-4,d-14,false,1); } }
-function topTier(g,parts,m,w){ var y=m.a==='gap'?H.plinth+H.tall:H.wallY+H.wall, hh=H.wallY+H.wall+m.t2-y, d=m.a==='gap'?H.bd:H.wd, t=K.BOARD; CUR.tier=true; CUR.up=true;
+function topTier(g,parts,m,w){ var y=m.a==='gap'||m.overTall?H.plinth+H.tall:H.wallY+H.wall, hh=H.wallY+H.wall+m.t2-y, d=m.a==='gap'?H.bd:H.wd, t=K.BOARD; CUR.tier=true; CUR.up=true;
   if(m.a==='filler'){ box(g,w,hh,1.8,0,y,(m.deep?H.bd:d)-1,std(COLORS[LOOK.color],.45,.4,1)); CUR.tier=false; return; }
   carcass(g,w,hh,d,y); box(g,w-2*t,1.4,d-6,t,y+hh/2,2,WOOD()); basket(g,t+2,y+t,6,w-2*t-4,d-12,false,1);
   /* 2026-12-21 (حمدي): الصف التاني درف بمفصلات عالجنب، مو قلاب لفوق (القلاب لفوق بيعلق عالسقف وما بتطالو وانت واقف) */
@@ -123,7 +123,9 @@ function build(m,level){
     var c=new T.Group(); c.position.x=cx/100; g.add(c); corner(m,a,c,parts,w,h,d,y0); deco(m,c,w,y0,h,d); return {g:g,parts:parts}; }
   var done={g:g,parts:parts};
   if(!isUp && !isTall) splash(g,0,w);
-  if(m.a==='filler' && isUp){ box(g,w,H.wall,1.8,0,y0,d-1,std(COLORS[LOOK.color],.45,.4,1)); return done; }
+  if(m.a==='filler' && isUp){ if(!m.overTall) box(g,w,H.wall,1.8,0,y0,d-1,std(COLORS[LOOK.color],.45,.4,1)); return done; }
+  /* 2026-12-22: فيلر بين عمودين بيطلع لفوق متلهم */
+  if(m.a==='filler' && m.tallF){ box(g,w,H.plinth+H.tall,1.8,0,0,d-1,std(COLORS[LOOK.color],.45,.4,1)); return done; }
   if(m.a==='filler'){ box(g,w,H.plinth+H.base,1.8,0,0,d-1,std(COLORS[LOOK.color],.45,.4,1)); box(g,w,H.top,d+3,0,H.plinth+H.base,0,TOPMAT()); return done; }
   if(m.a==='gap') return done;
   if(m.a==='fridge'||m.a==='fridge2'||m.a==='freezer'){ var fm=APL(), fh=186; inside(g,2,3,w-4,fh,d-6);
@@ -161,6 +163,8 @@ function build(m,level){
     var n=an==='drawers'?3:2, dh=h/n;
     for(var k=0;k<n;k++){ (function(k){ var s=slider(), y=y0+k*dh, top=k===n-1;
       front(s,0,y,w,dh,z); handleH(s,0,y+dh-6,w,z);
+      /* 2026-12-22: تحت الغاز الوجه الفوقاني ثابت (جسم الغاز وراه)، والدرجين تحته بيسحبوا */
+      if(top && m.a==='hob') return;
       /* درج المعالق والسكاكين: تقطيعات بالدرج الفوقاني */
       if(top && an==='drawers' && (m.x||[]).some(function(c){ return /N$/.test(c)||c==='26031'; })){ var tw2=iw-4; for(var q=1;q<5;q++) box(s,.6,4.5,d-14,t+2+q*tw2/5,y+4,8,WOOD()); box(s,tw2,4.5,.6,t+2,y+4,8+(d-14)*.35,WOOD()); }
       var bx=t+1, bw=iw-2, bd=d-8;
@@ -341,6 +345,7 @@ function rebuild(design, look){
       design[level][r].forEach(function(m,i){
         var fp=K.footprint(m), mm=m, hs=K.hingeSide&&K.hingeSide(design,level,r,i); if(hs) mm={a:m.a,w:m.w,x:m.x,hs:hs,run:r,g:m.g};
         if(level==='up' && tf[i]){ var ul=design.up[r]; mm={a:mm.a,w:mm.w,x:mm.x,hs:mm.hs,run:mm.run,g:mm.g,ng:mm.ng,t2:K.tierH(design),ts:K.tierHinge(design,r,i),tl:r==='A'||r==='C',deep:m.a==='filler'&&((ul[i-1]&&ul[i-1].a==='gap')||(ul[i+1]&&ul[i+1].a==='gap'))}; }
+        if(m.a==='filler' && K.tallFill){ if(level==='base' && K.tallFill(design,r,i)) mm={a:m.a,w:m.w,x:m.x,tallF:1}; if(level==='up' && K.upOverTallFill(design,r,i)) mm={a:mm.a,w:mm.w,x:mm.x,overTall:1,t2:mm.t2,deep:mm.deep,ts:mm.ts,tl:mm.tl}; }
         if(K.BY[m.a].where==='corner') mm={a:m.a,w:m.w,x:m.x,ng:m.ng,flip: r==='D' || r==='A' && design.shape==='U' && i===design.base.A.length-1};
         var b=build(mm,level), holder=new T.Group(); holder.add(b.g);
         if(r==='A'){ holder.position.set(pos/100,0,0); }

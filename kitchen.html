@@ -35,6 +35,8 @@ textarea{font:inherit;font-size:14px;width:100%;border:1px solid #cfd3d9;border-
 @media(max-width:800px){ main{display:block;height:auto} #view{height:38vh;position:sticky;top:0;z-index:2} #side{overflow:visible} header h1{font-size:14px} }
 /* باللمس: السحب لفوق ولتحت بيمرّر الشاشة حتى فوق المجسم، ويمين وشمال بيبرمه */
 @media(pointer:coarse){ #view canvas{touch-action:pan-y!important} #side button{min-height:40px} }
+#mkBox{position:fixed;inset:0;background:#fff;z-index:80;overflow:auto;padding:0 12px 20px}#mkBar{position:sticky;top:0;background:#fff;display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid #e3e5e8;z-index:1}
+@media print{body.mkp>*{display:none!important}body.mkp #side,body.mkp main{display:block!important}body.mkp #side>*:not(#mkBox),body.mkp #view{display:none!important}body.mkp #mkBox{position:static;display:block!important;overflow:visible}body.mkp #mkBar{display:none}}
 </style>
 </head>
 <body>
@@ -87,15 +89,17 @@ textarea{font:inherit;font-size:14px;width:100%;border:1px solid #cfd3d9;border-
   <div class="card"><h2>فحص التصميم</h2><div id="chk"></div></div>
   <div class="card"><h2>الكباين</h2><div id="runs"></div></div>
   <div class="card"><h2>اختيارك</h2><div id="list"></div>
-    <div class="row" style="margin-top:8px"><button class="p" id="bSend">أرسل التصميم عالواتساب</button><button id="bLink">رابط للزبون</button><button id="bImport">📥 افتح من رابط</button></div>
+    <div class="row" style="margin-top:8px"><button class="p" id="bSend">أرسل التصميم عالواتساب</button><button id="bLink">رابط للزبون</button><button id="bImport">📥 افتح من رابط</button><button id="bMake">🪚 تفاصيل التصنيع</button></div>
     <div class="muted">التصميم تصوّري. المقاسات النهائية بتتأكد بعد أخذ القياس.</div>
   </div>
+  <div id="mkBox" hidden><div id="mkBar"><b>🪚 تفاصيل التصنيع</b><span style="flex:1"></span><button id="mkPrint">🖨️ اطبع أو PDF</button><button id="mkClose">✕ سكّر</button></div><div id="mkBody"></div></div>
   <div class="card" id="owner" hidden><h2>إلي بس</h2><div id="cost"></div></div>
 </div>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 <script src="kitchen-core.js"></script>
+<script src="kitchen-make.js"></script>
 <script src="kitchen3d.js"></script>
 <script src="kitchen-plan.js"></script>
 <script src="kitchen-draw.js"></script>
@@ -355,6 +359,12 @@ $('bImport').hidden=CLIENT;
 $('bImport').onclick=function(){ var u=window.prompt('الصق رابط تصميم المطبخ (فيه #d=)'); if(!u) return; var i=String(u).indexOf('#d=');
   try{ if(i<0) throw 0; var o=clean(JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(String(u).slice(i+3).trim())))))); V.openAll(0); design=o.d; look=o.l; if(!design.room) design.room={open:[]}; sel=null; opts=[]; note='انفتح التصميم من الرابط.'; update(true); }
   catch(e){ note='الرابط مو رابط تصميم مطبخ من ميرزونا.'; renderWhy(); } };
+/* 2026-12-22 (حمدي): تفاصيل التصنيع الكاملة (الخشب وقائمة القص والدرف والإكسسوارات) من نفس التصميم - مو للزبون */
+$('bMake').hidden=CLIENT;
+$('bMake').onclick=function(){ if(!window.MZKMAKE) return; if(!$('mkCss')){ var st=document.createElement('style'); st.id='mkCss'; st.textContent=MZKMAKE.CSS; document.head.appendChild(st); }
+  $('mkBody').innerHTML=MZKMAKE.html(MZKMAKE.make(design,look),'تفاصيل تصنيع المطبخ'); $('mkBox').hidden=false; $('mkBox').scrollTop=0; };
+$('mkClose').onclick=function(){ $('mkBox').hidden=true; };
+$('mkPrint').onclick=function(){ document.body.classList.add('mkp'); window.print(); setTimeout(function(){ document.body.classList.remove('mkp'); },500); };
 $('bSend').onclick=function(){ var ap=K.appliances(design); var t='تصميم مطبخ ميرزونا\n'+accessories().map(function(r){return r[2]+' × '+r[1]+' ('+r[0]+')';}).concat(Object.keys(ap).map(function(n){return ap[n]+' × '+n;})).join('\n')+'\n'+clientUrl(); window.open('https://wa.me/'+(CLIENT?WA[BRANCH]:'')+'?text='+encodeURIComponent(t),'_blank'); };
 update(true);
 if(EMBED){
