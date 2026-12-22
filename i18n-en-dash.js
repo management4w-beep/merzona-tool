@@ -138,4 +138,18 @@
     'شريط واحد مع قوائم منسدلة': 'One bar with drop-down menus', 'قائمة جانبية': 'Side menu', 'متل': 'like', 'مربعات بأيقونات كبيرة': 'Tiles with large icons', 'نمط': 'Style',
     'النظام': 'System', 'المشاريع': 'Projects', 'المالية': 'Finance', 'الملفات': 'Files', 'و': 'and', 'أدمن': 'Admin', 'المالك': 'Owner', 'تصفير كلمة السر': 'Reset password', 'ما في مستخدمين لسا': 'No users yet',
   });
+  // ---- 🔗 ربط العقود بالمحاسبة (2026-12-22) ----
+  window.MZ_I18N.add({
+    'كل عقد بعملته: الإمارات بالدرهم، وسوريا حسب عملة عرض السعر. المستلم 🔗 = سندات القبض بالمحاسبة يلي عليها رقم العرض (كل عقود سوريا، وعقود الإمارات يلي إلها سندات)، وغير هيك = الدفعات المعلّمة "مستلمة".': 'Each contract in its own currency: UAE in AED, Syria in the quotation currency. Received 🔗 = accounting receipt vouchers that carry the quotation number (all Syria contracts, and UAE contracts that have vouchers); otherwise = payments marked "Received".',
+    'سندات القبض بالمحاسبة يلي عليها رقم العرض': 'accounting receipt vouchers that carry the quotation number', 'كل عقود سوريا، وعقود الإمارات يلي إلها سندات': 'all Syria contracts, and UAE contracts that have vouchers',
+    'وغير هيك': 'otherwise', 'الدفعات المعلّمة': 'payments marked', 'المستلم': 'Received',
+    'الباقي بعد': 'remaining after', 'مقبوضة': 'received', 'انقبض منها': 'of which received', 'انقبض': 'Received', 'باقي': 'remaining', 'منهم': 'of which', 'منها': 'of which', 'مجموعها': 'total',
+    'إذا استلمتها سجّل سند قبض بالمحاسبة عليه رقم العرض': 'if you received it, record a receipt voucher in accounting with the quotation number',
+    'عقود سوريا بتنحسب من المحاسبة': 'Syria contracts are counted from accounting', 'ما في ولا سند قبض عليه هالرقم': 'no receipt voucher carries this number',
+    'من سندات القبض بالمحاسبة': 'from accounting receipt vouchers', 'من سندات القبض': 'from receipt vouchers', 'سند': 'voucher(s)',
+    'زيادة عن العقد': 'above the contract', 'زيادة عن قيمة العقد': 'above the contract value', 'مربوط بالمحاسبة': 'Linked to accounting',
+    'المستلم هلق حسب المحاسبة': 'Received so far per accounting', 'اكبس لتغيير الحالة': 'Click to change the status',
+    'الحالة بتنحسب من سندات القبض بالمحاسبة': 'Status is computed from accounting receipt vouchers', 'دفعات متأخرة عن موعدها': 'Payments past their due date', 'دفعة': 'payment',
+    'هالعقد مربوط بالمحاسبة': 'This contract is linked to accounting', 'الدفعة بتصير «مستلمة» لحالها لما يتسجّل سند قبض بالمحاسبة عليه رقم العرض': 'a payment becomes "Received" by itself once a receipt voucher with the quotation number is recorded in accounting'
+  });
 })();
