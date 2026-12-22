@@ -157,7 +157,7 @@
   // ===== فحص تلقائي لآخر نسخة منشورة (يحل مشكلة "المتصفح عم يعرض نسخة قديمة مخزنة") =====
   // 🔔 لازم تتحدث CURRENT_VERSION هون كل مرة يصير فيها تعديل جديد على هاد الملف، بنفس الوقت يلي
   // بينحدث فيه رقم النسخة تبع "procurement" جوا ملف version.json (لازم يترفع مع كل تحديث كمان).
-  var CURRENT_VERSION = '2026-12-21.8';
+  var CURRENT_VERSION = '2026-12-22.1';
   window.__mzVersion = CURRENT_VERSION;
   var TOOL_KEY = 'procurement';
   var VERSION_URL = 'version.json';
@@ -272,7 +272,8 @@
       '<input id="mz-acct-pass" type="password" placeholder="كلمة المرور (6 أحرف عالأقل)" autocomplete="new-password" style="width:100%;padding:10px 12px;border-radius:8px;border:1px solid #333;background:#0f1115;color:#eee;font-size:14px;box-sizing:border-box;margin-bottom:10px" />' +
       '<input id="mz-acct-pass2" type="password" placeholder="أعد كتابة كلمة المرور" autocomplete="new-password" style="width:100%;padding:10px 12px;border-radius:8px;border:1px solid #333;background:#0f1115;color:#eee;font-size:14px;box-sizing:border-box;margin-bottom:10px" />' +
       '<button id="mz-acct-btn" style="width:100%;padding:10px 12px;border-radius:8px;border:none;background:#0f88cd;color:#fff;font-size:14px;font-weight:600;cursor:pointer">إنشاء الحساب</button>' +
-      '<div id="mz-acct-err" style="color:#e0554f;font-size:12px;margin-top:10px;min-height:16px"></div>';
+      '<div id="mz-acct-err" style="color:#e0554f;font-size:12px;margin-top:10px;min-height:16px"></div>' +
+      '<div style="margin-top:12px;text-align:center"><a href="#" id="mz-acct-have" style="color:#5fb3e8;font-size:13px;text-decoration:underline">عندي حساب، بدي فوت</a></div>';
     var btn = box.querySelector('#mz-acct-btn');
     var userInput = box.querySelector('#mz-acct-user');
     var passInput = box.querySelector('#mz-acct-pass');
@@ -304,6 +305,8 @@
       });
     }
     btn.addEventListener('click', submit);
+    // 🔑 2026-12-22 (حمدي: عبد الرحمن انكسر موبايلو): جهاز جديد (موافق عليه) والحساب موجود من قبل ← دخول عادي باسمو وكلمة سرّو
+    box.querySelector('#mz-acct-have').addEventListener('click', function(e){ e.preventDefault(); showLoginForm(deviceToken, ''); });
     pass2Input.addEventListener('keydown', function(e){ if(e.key === 'Enter') submit(); });
     setTimeout(function(){ userInput.focus(); }, 50);
   }
@@ -365,7 +368,13 @@
           else { showLoginForm(deviceToken, r.username); }
         }).catch(function(){ showLoginForm(deviceToken, r.username); });
       } else if(r && r.hasAccount === false){
-        showCreateAccountForm(deviceToken);
+        // 🔑 2026-12-22: إذا فات بحسابو القديم على هالجهاز الجديد (زر «عندي حساب») جلستو محفوظة ← ما منرجع نطلب إنشاء حساب
+        var tk = getSessionToken();
+        if(!tk){ showCreateAccountForm(deviceToken); return; }
+        apiUsers('/users/me?token=' + encodeURIComponent(tk)).then(function(me){
+          if(me && me.permissions){ try{ if(window.MZ_I18N) MZ_I18N.applyUser(me.lang); }catch(_){} proceedIfPermitted(me.permissions); }
+          else { showCreateAccountForm(deviceToken); }
+        }).catch(function(){ showCreateAccountForm(deviceToken); });
       } else {
         // رد غير متوقع (مثلاً الجهاز مش approved من نظام الواتساب لأي سبب) - منكمل بالوضع
         // القديم حتى ما حدا ينحبس برا الأداة بسبب ميزة جديدة.

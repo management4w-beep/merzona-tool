@@ -268,7 +268,7 @@
     'الصفحة رح تفتح تلقائيًا أول ما توافق الإدارة': 'The page will open automatically once management approves', 'ما توفرت الموافقة': 'Approval not granted',
     'هالجهاز مش معتمد': 'This device is not approved', 'تواصل مع الإدارة، أو جرب تطلب دخول من جديد': 'Contact management, or request access again',
     'تعذر الاتصال بسيرفر الموافقات': 'Could not reach the approvals server', 'تواصل مع الإدارة لتفعيل رابط سيرفر الموافقات': 'Contact management to enable the approvals server link',
-    'نظام الدخول مش جاهز بعد': 'The sign-in system is not ready yet', 'أنشئ حسابك': 'Create your account', 'إنشاء الحساب': 'Create account',
+    'نظام الدخول مش جاهز بعد': 'The sign-in system is not ready yet', 'أنشئ حسابك': 'Create your account', 'إنشاء الحساب': 'Create account', 'عندي حساب، بدي فوت': 'I already have an account - sign in',
     'اختار اسم مستخدم وكلمة مرور خاصين فيك، رح تحتاجهم بالمرات الجاية': 'Choose your own username and password; you will need them next time',
     'اسم المستخدم': 'Username', 'كلمة المرور': 'Password', 'أعد كتابة كلمة المرور': 'Repeat password', 'كلمتا المرور مش متطابقتين': 'Passwords do not match',
     'كلمة المرور لازم تكون': 'Password must be', 'اكتب اسم مستخدم صحيح': 'Enter a valid username', 'عبي الاسم وكلمة المرور': 'Enter username and password',

@@ -5874,6 +5874,57 @@ async def t_offline_acct(p, b, port):
     finally:
         await ctx.close(); proc.kill()
 
+async def t_new_device_login(p, b, port):
+    """🔑 موبايل جديد (موافق عليه) والحساب موجود من قبل: زر «عندي حساب» بيفتح الدخول العادي، كلمة سر غلط بتنرفض، وبعد الدخول ما بيرجع يطلب إنشاء حساب (كل الصفحات)"""
+    print('• 🔑 جهاز جديد + حساب قديم (عندي حساب)')
+    perms = {k: True for k in ['dashboard', 'quotation', 'procurement', 'accounting', 'survey', 'contracts', 'clients', 'dashboardHome']}
+    for page in ['Dashboard.html', 'index.html', 'procurement.html', 'accounting.html', 'survey.html']:
+        ctx = await b.new_context(viewport={"width": 1300, "height": 900})
+        await ctx.add_init_script("try{ if(!localStorage.getItem('merzona-device-token')) localStorage.setItem('merzona-device-token','NEWPHONE01'); localStorage.setItem('merzona-access-status','approved'); }catch(e){}")
+        calls = {'register': 0, 'login': []}
+        async def srv(route, _r=None):
+            u = route.request.url
+            if '/users/status' in u: body = {'hasAccount': False}
+            elif '/users/register' in u: calls['register'] += 1; body = {'error': 'اسم المستخدم هاد مستخدم من حدا تاني'}
+            elif '/users/login' in u:
+                d = json.loads(route.request.post_data or '{}'); calls['login'].append(d)
+                body = {'token': 'TOKA', 'username': 'abd', 'isAdmin': False, 'permissions': perms, 'lang': 'ar'} if d.get('password') == 'right123' and d.get('username') == 'abd' else {'error': 'اسم المستخدم أو كلمة المرور غير صحيحة'}
+            elif '/users/me' in u: body = {'username': 'abd', 'permissions': perms, 'lang': 'ar'} if 'token=TOKA' in u else {}
+            elif '/access/status' in u: body = {'status': 'approved', 'isOwner': False}
+            else: body = {}
+            await route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
+        await ctx.route(SRV + '/**', srv)
+        await ctx.route('https://www.googleapis.com/**', lambda r: r.fulfill(status=401, body='{}'))
+        pg = await ctx.new_page(); pg.on('dialog', lambda d: asyncio.ensure_future(d.accept()))
+        await pg.goto(f'http://127.0.0.1:{port}/{page}'); await pg.wait_for_timeout(2500)
+        has = lambda sel: pg.evaluate("(s) => !!document.querySelector(s)", sel)
+        check(await has('#mz-acct-pass2') and await has('#mz-acct-have'), page + ': جهاز بلا حساب بيعرض «أنشئ حساب» ومعو زر «عندي حساب»')
+        await pg.click('#mz-acct-have'); await pg.wait_for_timeout(300)
+        check(not await has('#mz-acct-pass2') and await has('#mz-acct-pass') and await has('#mz-gate-overlay'), page + ': الزر بيفتح شاشة الدخول العادية')
+        await pg.fill('#mz-acct-user', 'abd'); await pg.fill('#mz-acct-pass', 'wrong999'); await pg.click('#mz-acct-btn'); await pg.wait_for_timeout(500)
+        err = await pg.evaluate("(document.getElementById('mz-acct-err')||{}).textContent || ''")
+        check(await has('#mz-gate-overlay') and 'غير صحيحة' in err, page + ': كلمة سر غلط بتنرفض وما بيفوت ' + err)
+        await pg.fill('#mz-acct-pass', 'right123'); await pg.click('#mz-acct-btn'); await pg.wait_for_timeout(800)
+        tok = await pg.evaluate("localStorage.getItem('merzona-session-token')")
+        check(not await has('#mz-gate-overlay') and tok == 'TOKA', page + ': بالاسم وكلمة السر الصح بيفوت ' + str(tok))
+        await pg.reload(); await pg.wait_for_timeout(2500)
+        check(not await has('#mz-gate-overlay') and not await has('#mz-acct-pass2'), page + ': بعد التحديث بيفوت دغري بلا ما يطلب إنشاء حساب')
+        check(calls['register'] == 0 and all(set(c.keys()) == {'username', 'password'} for c in calls['login']), page + ': ما انطلب إنشاء حساب، والدخول بالاسم وكلمة السر بس ' + str(calls))
+        await ctx.close()
+    # بلا جلسة: جهاز جديد فعلاً بيضل يشوف «أنشئ حساب» (ما تغيّر شي للموظف الجديد)
+    ctx = await b.new_context(viewport={"width": 1300, "height": 900})
+    await ctx.add_init_script("try{ localStorage.setItem('merzona-device-token','NEWPHONE02'); localStorage.setItem('merzona-access-status','approved'); localStorage.setItem('merzona-session-token','EXPIRED'); }catch(e){}")
+    async def srv2(route, _r=None):
+        u = route.request.url
+        body = {'hasAccount': False} if '/users/status' in u else ({'status': 'approved', 'isOwner': False} if '/access/status' in u else {})
+        await route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
+    await ctx.route(SRV + '/**', srv2)
+    await ctx.route('https://www.googleapis.com/**', lambda r: r.fulfill(status=401, body='{}'))
+    pg = await ctx.new_page(); await pg.goto(f'http://127.0.0.1:{port}/Dashboard.html'); await pg.wait_for_timeout(2500)
+    check(await pg.evaluate("!!document.querySelector('#mz-acct-pass2') && !!document.getElementById('mz-gate-overlay')"), 'جلسة منتهية على جهاز بلا حساب ← «أنشئ حساب» متل قبل')
+    await ctx.close()
+
+
 async def main():
     tmp = prepare(); httpd = serve(tmp); port = httpd.server_address[1]
     print('فحص:', SRC)
@@ -5881,7 +5932,7 @@ async def main():
         b = await p.chromium.launch(**({'executable_path': os.environ['MZ_CHROMIUM'], 'args': ['--no-sandbox']} if os.environ.get('MZ_CHROMIUM') else {}))
         only = sys.argv[sys.argv.index('--only') + 1].split(',') if '--only' in sys.argv else None
         for fn, args in [(t_types_and_roundtrip, ()), (t_slow_diag, ()), (t_item_keypick, ()), (t_old_misguessed, ()), (t_handrail_plan, ()), (t_handrail_template, ()), (t_note_pdf_import, ()), (t_supply_item_change, ()), (t_syria_wording, ()), (t_quote_options, ()), (t_glass_partition, ()), (t_dup_quote_new_client, ()), (t_glass_on_sketch, ()), (t_hr_print_total, ()), (t_row_insert_below, ()), (t_items_manager_audit, ()), (t_print_hides_toasts, ()), (t_plan_any_item, ()), (t_wd_header_toggle, ()), (t_shower_mount, ()), (t_design_partial_ref, ()), (t_handrail_draw, (False,)), (t_handrail_draw, (True,)), (t_edit_panel, (False,)), (t_edit_panel, (True,)), (t_catalog, ()), (t_drive_proxy, ()),
-                         (t_share_pdf, ()), (t_deck3d, ()), (t_acct_partners, ()), (t_share_pick, ()), (t_cad_import, ()), (t_quotes_server, ()), (t_company, ()), (t_fx_bar, ()), (t_acct_ai, ()), (t_acct_en, ()), (t_acct_review, ()), (t_dash_en, ()), (t_auth_headers, ()), (t_payroll_auto, ()), (t_warranty_template, ()), (t_hr3d_toolbar, ()), (t_print_titles, ()), (t_dash_accountant, ()), (t_quote_status, ()), (t_tickets, ()), (t_sliding_ids, ()), (t_view_version, ()), (t_shower_wall, ()), (t_camera_quad, ()), (t_house3d, ()), (t_room3d_scenes, ()), (t_room_open_seg, ()), (t_room_giy3d, ()), (t_house3d_items, ()), (t_louver_roof, ()), (t_merge_rows, ()), (t_subtotals, ()), (t_guillotine, ()), (t_real3d, ()), (t_real3d_pergola, ()), (t_pergola_posts, ()), (t_hr_sizes_steppers, ()), (t_survey, ()), (t_cutplan, ()), (t_install_checklist, ()), (t_techcat, ()), (t_catalog_manage, ()), (t_techcat_video_edit, ()), (t_drafts_back, ()), (t_back_button, ()), (t_design_new_item_confirm, ()), (t_mobile_delete_item, ()), (t_refresh_restore, ()), (t_items_sync, ()), (t_dash_items_mgr, ()), (t_activity_log, ()), (t_proc_products, ()), (t_proc_bars, ()), (t_collections, ()), (t_acct_statement_wa, ()), (t_acct_syp_invoice, ()), (t_owner_stale_session, ()), (t_dash_seed_load, ()), (t_users_columns, ()), (t_save_speed, ()), (t_fast_save, ()), (t_fast_save_real_pdf, ()), (t_wa_quote_draft, ()), (t_wa_pdf, ()), (t_price_sync, ()), (t_kitchen, ()), (t_kitchen_smart, ()), (t_kitchen_quote, ()), (t_offline_app, ()), (t_offline_acct, ()), (t_sufiya_site, (tmp,))]:
+                         (t_share_pdf, ()), (t_deck3d, ()), (t_acct_partners, ()), (t_share_pick, ()), (t_cad_import, ()), (t_quotes_server, ()), (t_company, ()), (t_fx_bar, ()), (t_acct_ai, ()), (t_acct_en, ()), (t_acct_review, ()), (t_dash_en, ()), (t_auth_headers, ()), (t_payroll_auto, ()), (t_warranty_template, ()), (t_hr3d_toolbar, ()), (t_print_titles, ()), (t_dash_accountant, ()), (t_quote_status, ()), (t_tickets, ()), (t_sliding_ids, ()), (t_view_version, ()), (t_shower_wall, ()), (t_camera_quad, ()), (t_house3d, ()), (t_room3d_scenes, ()), (t_room_open_seg, ()), (t_room_giy3d, ()), (t_house3d_items, ()), (t_louver_roof, ()), (t_merge_rows, ()), (t_subtotals, ()), (t_guillotine, ()), (t_real3d, ()), (t_real3d_pergola, ()), (t_pergola_posts, ()), (t_hr_sizes_steppers, ()), (t_survey, ()), (t_cutplan, ()), (t_install_checklist, ()), (t_techcat, ()), (t_catalog_manage, ()), (t_techcat_video_edit, ()), (t_drafts_back, ()), (t_back_button, ()), (t_design_new_item_confirm, ()), (t_mobile_delete_item, ()), (t_refresh_restore, ()), (t_items_sync, ()), (t_dash_items_mgr, ()), (t_activity_log, ()), (t_proc_products, ()), (t_proc_bars, ()), (t_collections, ()), (t_acct_statement_wa, ()), (t_acct_syp_invoice, ()), (t_owner_stale_session, ()), (t_new_device_login, ()), (t_dash_seed_load, ()), (t_users_columns, ()), (t_save_speed, ()), (t_fast_save, ()), (t_fast_save_real_pdf, ()), (t_wa_quote_draft, ()), (t_wa_pdf, ()), (t_price_sync, ()), (t_kitchen, ()), (t_kitchen_smart, ()), (t_kitchen_quote, ()), (t_offline_app, ()), (t_offline_acct, ()), (t_sufiya_site, (tmp,))]:
             if only and fn.__name__ not in only: continue
             await fn(p, b, port, *args)
         await b.close()
