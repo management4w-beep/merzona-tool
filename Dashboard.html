@@ -2,7 +2,7 @@
 <!-- saved from url=(0162)file:///C:/Users/Ard%20Jood/Downloads/%D9%84%D9%88%D8%AD%D8%A9_%D8%A5%D8%AD%D8%B5%D8%A7%D8%A6%D9%8A%D8%A7%D8%AA_%D9%85%D9%8A%D8%B1%D8%B2%D9%88%D9%86%D8%A7_41.html -->
 <html lang="ar" dir="rtl"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
 <script src="company.js?v=2026-12-15.1"></script><!-- 🏢 إعدادات الشركة -->
-<script src="mz-i18n.js?v=2026-11-14.2"></script><script src="i18n-en-acct.js?v=2026-12-15.1"></script><script src="i18n-en-dash.js?v=2026-11-15.1"></script><!-- 🌐 اللغة (عربي/English) -->
+<script src="mz-i18n.js?v=2026-11-14.2"></script><script src="i18n-en-acct.js?v=2026-12-15.1"></script><script src="i18n-en-dash.js?v=2026-12-22.1"></script><!-- 🌐 اللغة (عربي/English) -->
 <!-- ===== MERZONA ACCESS GATE - START (لا تحذف هاد القسم إلا إذا بديت تستخدم حماية أقوى متل Cloudflare Access) ===== -->
 <style id="mz-gate-style">body{display:none!important;}</style>
 <script id="mz-error-reporter">
@@ -156,7 +156,7 @@
   // ===== فحص تلقائي لآخر نسخة منشورة (يحل مشكلة "المتصفح عم يعرض نسخة قديمة مخزنة") =====
   // 🔔 لازم تتحدث CURRENT_VERSION هون كل مرة يصير فيها تعديل جديد على هاد الملف، بنفس الوقت يلي
   // بينحدث فيه رقم النسخة تبع "dashboard" جوا ملف version.json (لازم يترفع مع كل تحديث كمان).
-  var CURRENT_VERSION = '2026-12-21.1';
+  var CURRENT_VERSION = '2026-12-22.1';
   window.__mzVersion = CURRENT_VERSION;
   var TOOL_KEY = 'dashboard';
   var VERSION_URL = 'version.json';
@@ -1563,7 +1563,7 @@ table.settlement-sign td b{ display:block; margin-bottom:6px; font-size:13px; }
             <tr>
               <th>الوصف</th>
               <th>النسبة (٪)</th>
-              <th style="text-align:left;">القيمة (د.إ)</th>
+              <th style="text-align:left;">القيمة</th>
               <th>تاريخ الاستحقاق</th>
               <th>الحالة</th>
               <th></th>
@@ -3493,7 +3493,8 @@ function setActiveTable(idx){
 }
 function renderPaymentTableSelect(){
   const sel = document.getElementById('paymentTableSelect');
-  sel.innerHTML = tempPaymentTables.map((t,i)=>'<option value="'+i+'">'+escapeHtml(t.name)+' ('+fmt(t.total||0)+' د.إ)</option>').join('');
+  const curL = currencyLabel(ctCurrencyOf(currentContractRef)); // 🛠️ 2026-12-22: عقود سوريا بالدولار مو بالدرهم
+  sel.innerHTML = tempPaymentTables.map((t,i)=>'<option value="'+i+'">'+escapeHtml(t.name)+' ('+fmt(t.total||0)+' '+curL+')</option>').join('');
   sel.value = activeTableIdx;
 }
 
@@ -3536,6 +3537,7 @@ function showContractsView(){
   document.getElementById('contractsTabBtn').classList.add('active');
   populateContractRefSelect();
   renderContractsList();
+  acctLinkRefresh();
 }
 function showPayrollView(){
   hideAllViews();
@@ -5379,16 +5381,18 @@ function buildClientsDirectoryAggregate(){
     const key = normalizeClientKey(phone, name);
     const c = ensureClient(key, name, phone);
     c.contractCount++;
-    const tables = getPaymentTables(con);
+    const tables = getPaymentTablesEff(ref, con);
     let contractValue = 0;
     tables.forEach(t=>{
       const total = t.total || 0;
       contractValue += total;
       c.contractTotal += total;
+      if(tables._acct) return; // 🔗 المستلم من سندات القبض بالمحاسبة (تحت)
       (t.payments||[]).forEach(p=>{
         if(getPayStatus(p) === 'received') c.received += total * (p.pct||0) / 100;
       });
     });
+    if(tables._acct) c.received += tables._acct.amount;
     // لو العقد أصلًا موجود ضمن نفس المرجع بعروض الأسعار (الحالة الشائعة - تحويل عرض سعر لعقد)،
     // منحدّث نفس السطر بدل ما نكرره بقائمة التفاصيل.
     const existingDetail = c.details.find(x=>x.ref===ref);
@@ -7709,7 +7713,7 @@ function renderContractSummary(){
   if(!currentContractRef){ summaryEl.textContent = ''; return; }
   const rawClientName = getClientNameByRef(currentContractRef);
   const clientName = rawClientName === '—' ? 'بدون اسم زبون (اضغط للتعديل)' : rawClientName;
-  const totalHtml = d ? (' — قيمة العرض الإجمالية: <b>'+fmt(d.total)+' د.إ</b>') : ' — <span style="color:var(--muted);">📝 عقد يدوي (مش مرتبط بعرض سعر مسجّل بالنظام)</span>';
+  const totalHtml = d ? (' — قيمة العرض الإجمالية: <b>'+fmt(d.total)+' '+currencyLabel(ctCurrencyOf(currentContractRef))+'</b>') : ' — <span style="color:var(--muted);">📝 عقد يدوي (مش مرتبط بعرض سعر مسجّل بالنظام)</span>';
   summaryEl.innerHTML = '<span class="contract-client-edit" data-ref="'+escapeHtml(currentContractRef)+'" title="اضغط لتعديل اسم الزبون" style="cursor:pointer;font-weight:600;color:var(--main);border-bottom:1px dashed var(--line);">'+escapeHtml(clientName)+'</span>'+totalHtml;
   const span = summaryEl.querySelector('.contract-client-edit');
   span.addEventListener('click', function(){
@@ -8483,6 +8487,113 @@ const PAY_STATUS_META = {
   received: { label:'✓ مستلمة',      bg:'rgba(30,122,61,.12)', color:'var(--ok)' }
 };
 
+/* 🔗 2026-12-22: ربط العقود بالمحاسبة (طلب حمدي: "حدث العقود واربطها مع الحسابات" - "ما انقبض الا يللي تسجل").
+   المرجع للمستلم صار سندات القبض بدفتر المحاسبة (كل سند قبض عليه رقم العرض بخانة المشروع)، مش العلامة اليدوية "مستلمة":
+   - عقود سوريا: دايماً من دفتر سوريا (حتى لو ما في ولا سند = ما انقبض شي).
+   - عقود الإمارات: من دفتر الإمارات بس إذا في سند قبض مربوط بنفس الرقم، وإلا بتضل العلامات اليدوية متل قبل.
+   - المبلغ المقبوض بيتوزع على الدفعات بالترتيب: الدفعة يلي بتتغطى كلها = مستلمة (بتاريخ السند يلي كمّلها)، ويلي بتتغطى جزئياً بيبين الباقي منها.
+   - إذا المستخدم ما عندو صلاحية المحاسبة، أو لسا ما انقرأ الدفتر، بتضل العلامات اليدوية. */
+var ACCT_LINK_KEY = 'merzona_acct_project_receipts_v1'; // var مش const: الجدول بينرسم قبل ما يوصل التنفيذ لهون
+function acctLinkLoad(){ try{ return JSON.parse(localStorage.getItem(ACCT_LINK_KEY) || '{}') || {}; }catch(e){ return {}; } }
+function acctLinkSummarize(book){
+  const out = {}; const base = (book && book.base) || '';
+  Object.keys((book && book.docs) || {}).forEach(id=>{
+    const d = book.docs[id];
+    if(!d || d.void || d.type !== 'receipt') return;
+    const ref = stripRefSpaces(String(d.project || '')).toUpperCase(); if(!ref) return;
+    let amt = Number(d.amount) || 0;
+    if(d.currency && d.currency !== base){ const fx = Number(d.fx); if(!(fx > 0 && isFinite(fx))) return; amt = amt / fx; }
+    amt = Math.round(amt * 100) / 100; if(!amt) return;
+    const o = out[ref] || (out[ref] = { amount: 0, items: [] });
+    o.amount = Math.round((o.amount + amt) * 100) / 100;
+    o.items.push({ no: d.no || '', date: d.date || '', amount: amt });
+  });
+  Object.keys(out).forEach(r=> out[r].items.sort((a,b)=> String(a.date).localeCompare(String(b.date)) || String(a.no).localeCompare(String(b.no))));
+  return out;
+}
+function acctLinkFor(ref){
+  const r = stripRefSpaces(String(ref || '')).toUpperCase(); if(!r) return null;
+  const all = acctLinkLoad();
+  const br = getDashBranchFromRef(r) === 'syria' ? 'syria' : 'uae';
+  const b = all[br]; if(!b || !b.refs) return null;
+  const hit = b.refs[r];
+  if(br === 'syria') return { amount: hit ? hit.amount : 0, items: hit ? hit.items.slice() : [], book: br, at: b.at || '' };
+  return hit ? { amount: hit.amount, items: hit.items.slice(), book: br, at: b.at || '' } : null;
+}
+// الجداول بعد ما تنحسب حالة كل دفعة من سندات القبض (نسخة - الجداول المحفوظة ما بتتغير)
+function acctEffTables(ref, tables){
+  const link = acctLinkFor(ref);
+  if(!link) return tables;
+  let left = link.amount, cum = 0;
+  const when = (target)=>{ let s = 0; for(const it of link.items){ s = Math.round((s + it.amount) * 100) / 100; if(s >= target - 0.5) return it.date || ''; } return ''; };
+  const out = (tables || []).map(t=> Object.assign({}, t, { payments: (t.payments || []).map(p=>{
+    const q = Object.assign({}, p); delete q.received;
+    const amt = Math.round((Number(t.total) || 0) * (Number(p.pct) || 0) / 100);
+    const cover = Math.max(0, Math.min(amt, left));
+    left = Math.round((left - cover) * 100) / 100; cum += amt;
+    q._acct = true; q._acctAmt = amt; q._acctPaid = Math.round(cover * 100) / 100; q._acctLeft = Math.round((amt - cover) * 100) / 100;
+    if(amt > 0 && q._acctLeft <= 0.5){ q.status = 'received'; q.receivedAt = when(cum); q._acctLeft = 0; }
+    else { const st = getPayStatus(p); q.status = st === 'received' ? 'due' : st; delete q.receivedAt; delete q.fxSyp; }
+    return q;
+  }) }));
+  out._acct = link; out._acctExtra = Math.max(0, Math.round(left * 100) / 100);
+  return out;
+}
+function getPaymentTablesEff(ref, c){ return acctEffTables(ref, getPaymentTables(c)); }
+// تحديث العلامات المحفوظة بالعقود حسب المحاسبة (حتى يلي ما عندو صلاحية المحاسبة يشوف نفس الشي): بس للدفاتر يلي انقرت هلق
+function acctLinkWriteBack(fresh){
+  const contracts = loadContracts(); let n = 0;
+  Object.keys(contracts).forEach(ref=>{
+    const link = acctLinkFor(ref); if(!link || !fresh[link.book]) return;
+    const c = contracts[ref]; const tables = getPaymentTables(c); const eff = acctEffTables(ref, tables);
+    tables.forEach((t, ti)=> (t.payments || []).forEach((p, pi)=>{
+      const e = eff[ti] && eff[ti].payments[pi]; if(!e) return;
+      const was = getPayStatus(p), now = e.status;
+      const sameDate = now !== 'received' || (p.receivedAt || '') === (e.receivedAt || '');
+      if(was === now && sameDate && !('received' in p)) return;
+      p.status = now; delete p.received;
+      if(now === 'received'){ if(e.receivedAt) p.receivedAt = e.receivedAt; }
+      else { delete p.receivedAt; delete p.fxSyp; }
+      try{ touchPayRow(p); }catch(_){ p._modifiedAt = Date.now(); }
+      n++;
+    }));
+  });
+  if(n) saveContracts(contracts);
+  return n;
+}
+var __acctLinkBusy = false;
+async function acctLinkRefresh(){
+  if(__acctLinkBusy) return; __acctLinkBusy = true;
+  try{
+    const srv = window.MERZONA_ACCESS_SERVER_URL || '';
+    const dev = localStorage.getItem('merzona-device-token') || '';
+    if(!srv || !dev) return;
+    const hdr = { 'x-device': dev }; const ss = localStorage.getItem('merzona-session-token'); if(ss) hdr['x-session'] = ss;
+    const all = acctLinkLoad(); let changed = false; const fresh = {};
+    for(const bid of ['syria', 'uae']){
+      const r = await fetch(srv + '/acct/' + bid, { headers: hdr, cache: 'no-store' }).catch(()=> null);
+      if(!r) continue;                                   // بلا نت: منضل على آخر نسخة
+      if(r.status === 403 || r.status === 404){ if(all[bid]){ delete all[bid]; changed = true; } continue; } // ما عندو صلاحية هالدفتر
+      if(r.status === 401) continue;                     // الجلسة خلصت: منضل على آخر نسخة لحد ما يرجع يدخل
+      if(!r.ok) continue;
+      const j = await r.json().catch(()=> null);
+      if(!j || !j.book) continue;
+      const refs = acctLinkSummarize(j.book);
+      const prev = all[bid] ? JSON.stringify(all[bid].refs) : '';
+      if(prev !== JSON.stringify(refs)) changed = true;
+      all[bid] = { at: new Date().toISOString(), rev: j.book.rev || 0, refs }; fresh[bid] = true;
+    }
+    try{ localStorage.setItem(ACCT_LINK_KEY, JSON.stringify(all)); }catch(e){}
+    try{ if(acctLinkWriteBack(fresh)) changed = true; }catch(e){ console.warn('[ربط العقود] تحديث العلامات', e); }
+    if(changed){
+      try{ renderExpectedPayments(); }catch(e){}
+      try{ const cv = document.getElementById('contractsView'); if(cv && cv.style.display !== 'none') renderContractsList(); }catch(e){}
+      try{ const kv = document.getElementById('clientsView'); if(kv && kv.style.display !== 'none') renderClientsDirectory(); }catch(e){}
+    }
+  }catch(e){ console.warn('[ربط العقود بالمحاسبة]', e); }
+  finally{ __acctLinkBusy = false; }
+}
+
 function fmtDueDate(iso){
   if(!iso) return '—';
   const [y,m,d] = iso.split('-');
@@ -8526,14 +8637,21 @@ function renderPaymentRows(){
   const tbody = document.getElementById('paymentRowsBody');
   tbody.innerHTML = '';
   let sumPct = 0, sumAed = 0;
+  // 🔗 2026-12-22: إذا العقد مربوط بالمحاسبة، الحالة بتنحسب من سندات القبض (الكبس عليها ما بيغيّرها)
+  const effT = activeTable ? acctEffTables(currentContractRef, tempPaymentTables) : null;
+  const effP = (effT && effT._acct && effT[activeTableIdx]) ? effT[activeTableIdx].payments : null;
   tempPayments.forEach((p,i)=>{
     const aed = Math.round(total * p.pct / 100);
     sumPct += p.pct;
     sumAed += aed;
     const tr = document.createElement('tr');
-    const st = getPayStatus(p);
+    const ep = effP && effP[i];
+    const st = ep ? ep.status : getPayStatus(p);
     const meta = PAY_STATUS_META[st];
-    const statusBtn = '<span class="pay-status '+st+'" data-toggle="'+i+'" title="اكبس لتغيير الحالة" style="cursor:pointer;padding:3px 10px;border-radius:99px;font-size:11.5px;font-weight:600;background:'+meta.bg+';color:'+meta.color+';">'+meta.label+'</span>';
+    let label = meta.label, bg = meta.bg, color = meta.color;
+    if(ep && st === 'received' && ep.receivedAt) label = '✓ مستلمة ' + fmtDueDate(ep.receivedAt);
+    else if(ep && ep._acctPaid > 0){ label = '◐ انقبض ' + fmt(ep._acctPaid) + ' · باقي ' + fmt(ep._acctLeft); bg = 'rgba(201,138,0,.14)'; color = '#8a5a00'; }
+    const statusBtn = '<span class="pay-status '+st+'" data-toggle="'+i+'" title="'+(ep ? 'الحالة بتنحسب من سندات القبض بالمحاسبة' : 'اكبس لتغيير الحالة')+'" style="cursor:pointer;padding:3px 10px;border-radius:99px;font-size:11.5px;font-weight:600;background:'+bg+';color:'+color+';">'+(ep ? '🔗 ' : '')+label+'</span>';
     // الوصف والنسبة صاروا قابلين للتعديل مباشرة (زي تاريخ الاستحقاق) - حتى لو انسحبوا تلقائيًا من
     // ملف العقد، المستخدم فيه يعدّل أي شي فيهم يدوي بعدين
     tr.innerHTML =
@@ -8660,6 +8778,7 @@ function renderPaymentRows(){
   tbody.querySelectorAll('[data-toggle]').forEach(el=>{
     el.addEventListener('click', ()=>{
       const i = +el.dataset.toggle;
+      if(effP){ alert('هالعقد مربوط بالمحاسبة: الدفعة بتصير «مستلمة» لحالها لما يتسجّل سند قبض بالمحاسبة عليه رقم العرض ' + currentContractRef + '.\nالمستلم هلق حسب المحاسبة: ' + fmt(effT._acct.amount) + (effT._acct.items.length ? ' (' + effT._acct.items.map(x=> x.no).join('، ') + ')' : '') + '.'); return; }
       const cur = getPayStatus(tempPayments[i]);
       const next = cur==='due' ? 'notdue' : (cur==='notdue' ? 'received' : 'due');
       tempPayments[i].status = next;
@@ -8682,6 +8801,7 @@ function renderPaymentRows(){
     const pctHtml = pctOk
       ? '<span style="color:var(--ok);">✅ مجموع نسب الدفعات: '+sumPct+'٪ (مطابق للقيمة الكاملة)</span>'
       : '<span style="color:var(--danger);">⚠️ مجموع نسب الدفعات: '+sumPct+'٪ — لازم يكون 100٪ بالضبط (الناقص/الزيادة: '+(Math.round((100-sumPct)*100)/100)+'٪) — عدّل النسب أو أضف/احذف دفعات قبل ما تحفظ</span>';
+    const linkHtml = effP ? '<br><span style="color:var(--aux1);">🔗 مربوط بالمحاسبة: المستلم ' + fmt(effT._acct.amount) + (effT._acct.items.length ? ' من سندات القبض ' + effT._acct.items.map(x=> escapeHtml(x.no) + ' (' + fmtDueDate(x.date) + ')').join('، ') : ' - ما في ولا سند قبض عليه هالرقم') + (effT._acctExtra > 0.5 ? ' · منهم ' + fmt(effT._acctExtra) + ' زيادة عن قيمة العقد' : '') + '</span>' : '';
     const startDate = getContractStartDateISO(currentContractRef);
     let daysHtml;
     if(startDate){
@@ -8690,7 +8810,7 @@ function renderPaymentRows(){
     } else {
       daysHtml = '<span style="color:var(--muted);font-weight:400;">ما في تاريخ عقد محدد لسا لحتى نحسب الأيام</span>';
     }
-    totalsEl.innerHTML = pctHtml + '<br>' + daysHtml;
+    totalsEl.innerHTML = pctHtml + '<br>' + daysHtml + linkHtml;
   } else {
     totalsEl.textContent = '';
   }
@@ -8752,7 +8872,7 @@ function ctYearOf(ref){
   return m ? ('20' + m[1]) : '';
 }
 function ctSummarize(ref, c){
-  const tables = getPaymentTables(c);
+  const tables = getPaymentTablesEff(ref, c);
   const today = new Date().toISOString().slice(0,10);
   let total = 0, received = 0, overdue = 0, overdueN = 0, dueThisMonth = 0, payN = 0, next = null;
   const ym = today.slice(0,7);
@@ -8760,19 +8880,21 @@ function ctSummarize(ref, c){
     const tt = Number(t.total)||0; total += tt;
     (t.payments||[]).forEach(p=>{
       payN++;
-      const amt = Math.round(tt * (Number(p.pct)||0) / 100);
+      const amt = p._acct ? p._acctLeft : Math.round(tt * (Number(p.pct)||0) / 100);
       const st = getPayStatus(p);
-      if(st === 'received'){ received += amt; return; }
+      if(st === 'received'){ if(!p._acct) received += amt; return; }
       if(st !== 'due') return;
       if(p.dueDate && String(p.dueDate) < today){ overdue += amt; overdueN++; }
       if(p.dueDate && String(p.dueDate).slice(0,7) === ym) dueThisMonth += amt;
       if(p.dueDate && (!next || String(p.dueDate) < next.date)) next = { date: String(p.dueDate), amt, desc: p.desc || '' };
     });
   });
-  const remaining = Math.max(0, total - received);
+  if(tables._acct) received = tables._acct.amount;
+  const remaining = Math.max(0, Math.round((total - received) * 100) / 100);
   const pct = total > 0 ? Math.round(received / total * 100) : 0;
   const status = overdueN > 0 ? 'overdue' : (total > 0 && remaining <= 0.5 ? 'paid' : 'active');
   return { ref, client: c.client || getClientNameByRef(ref) || '', total, received, remaining, pct, overdue, overdueN, dueThisMonth, payN, tables: tables.length, next,
+           acct: tables._acct ? { book: tables._acct.book, n: tables._acct.items.length, extra: tables._acctExtra || 0 } : null,
            cur: ctCurrencyOf(ref), year: ctYearOf(ref), branch: getDashBranchFromRef(ref), status,
            days: countWorkingDaysElapsed(getContractStartDateISO(ref)) };
 }
@@ -8802,7 +8924,7 @@ function renderContractsStats(rows){
   const lbl = document.getElementById('ctStatsBranch');
   if(lbl) lbl.textContent = activeBranch === 'all' ? '(كل الفروع)' : '(' + branchLabel(activeBranch) + ')';
   const note = document.getElementById('ctStatsNote');
-  if(note) note.textContent = 'كل عقد بعملته: الإمارات بالدرهم، وسوريا حسب عملة عرض السعر. المستلم = الدفعات المعلّمة "مستلمة".';
+  if(note) note.textContent = 'كل عقد بعملته: الإمارات بالدرهم، وسوريا حسب عملة عرض السعر. المستلم 🔗 = سندات القبض بالمحاسبة يلي عليها رقم العرض (كل عقود سوريا، وعقود الإمارات يلي إلها سندات)، وغير هيك = الدفعات المعلّمة "مستلمة".';
 }
 function ctFilteredRows(){
   let rows = ctAllRows();
@@ -8847,7 +8969,7 @@ function renderContractsList(){
       '<td style="white-space:nowrap;"><span class="year-tag">'+escapeHtml(r.year)+'</span><span class="ref-badge">'+escapeHtml(ref)+'</span></td>'+
       '<td>'+escapeHtml(r.client)+'</td>'+
       '<td class="num">'+fmt(r.total)+' <small style="color:var(--muted);font-size:10.5px;">'+cl+'</small></td>'+
-      '<td class="num" style="color:var(--ok);">'+fmt(r.received)+'</td>'+
+      '<td class="num" style="color:var(--ok);"'+(r.acct ? ' title="من سندات القبض بالمحاسبة ('+r.acct.n+' سند)"' : '')+'>'+fmt(r.received)+(r.acct ? ' <small style="font-size:10.5px;">🔗</small>' : '')+(r.acct && r.acct.extra > 0.5 ? '<div style="font-size:10.5px;color:var(--muted);">منها '+fmt(r.acct.extra)+' زيادة عن العقد</div>' : '')+'</td>'+
       '<td class="num">'+fmt(r.remaining)+(r.overdue ? '<div style="font-size:11px;color:var(--danger);">متأخر '+fmt(r.overdue)+'</div>' : '')+'</td>'+
       '<td>'+bar+'</td>'+
       '<td>'+nextCell+'</td>'+
@@ -9344,9 +9466,9 @@ function mzFxToday(){ try{ const j = JSON.parse(localStorage.getItem('mz-fx-usd-
 function mzStatement(ref){
   const c = loadContracts()[ref] || {};
   const sum = ctSummarize(ref, c), cur = currencyLabel(sum.cur);
-  const tables = getPaymentTables(c), rows = [];
+  const tables = getPaymentTablesEff(ref, c), rows = [];
   tables.forEach(t => (t.payments || []).forEach(p => {
-    rows.push({ table: tables.length > 1 ? (t.name || '') : '', desc: p.desc || 'دفعة', pct: Number(p.pct) || 0, amt: Math.round((Number(t.total) || 0) * (Number(p.pct) || 0) / 100),
+    rows.push({ table: tables.length > 1 ? (t.name || '') : '', desc: (p.desc || 'دفعة') + (p._acct && p.status !== 'received' && p._acctPaid > 0 ? ' - انقبض منها ' + fmt(p._acctPaid) : ''), pct: Number(p.pct) || 0, amt: Math.round((Number(t.total) || 0) * (Number(p.pct) || 0) / 100),
       status: getPayStatus(p), due: p.dueDate || '', receivedAt: p.receivedAt || '', fxSyp: p.fxSyp || null });
   }));
   return { ref, sum, cur, rows, client: sum.client || '' };
@@ -9437,11 +9559,13 @@ function getAllPendingPayments(){
   const list = [];
   Object.keys(contracts).forEach(ref=>{
     const c = contracts[ref];
-    const tables = getPaymentTables(c);
+    const tables = getPaymentTablesEff(ref, c);
     tables.forEach(t=>{
-      t.payments.forEach(p=>{
+      (t.payments||[]).forEach(p=>{
         if(getPayStatus(p) !== 'due') return;
-        list.push({ref, branch:getDashBranchFromRef(ref), client:c.client, tableName:t.name, total:t.total, desc:p.desc, pct:p.pct, dueDate:p.dueDate, aed: Math.round((t.total||0)*p.pct/100)});
+        const amt = p._acct ? p._acctLeft : Math.round((t.total||0)*p.pct/100);
+        if(p._acct && !(amt > 0)) return;
+        list.push({ref, branch:getDashBranchFromRef(ref), client:c.client, tableName:t.name, total:t.total, desc:p.desc + (p._acct && p._acctPaid > 0 ? ' (الباقي بعد ' + fmt(p._acctPaid) + ' مقبوضة)' : ''), pct:p.pct, dueDate:p.dueDate, aed: amt});
       });
     });
   });
@@ -9517,6 +9641,10 @@ document.getElementById('payDayPicker').addEventListener('change', (e)=>{
 });
 
 renderExpectedPayments();
+// 🔗 2026-12-22: ربط العقود بالمحاسبة - قراية سندات القبض من الدفترين عند الفتح، وكل 5 دقايق، ولما ترجع عالصفحة
+setTimeout(function(){ acctLinkRefresh(); }, 1200);
+setInterval(function(){ if(document.visibilityState === 'visible') acctLinkRefresh(); }, 5 * 60 * 1000);
+document.addEventListener('visibilitychange', function(){ if(document.visibilityState === 'visible') acctLinkRefresh(); });
 
 /* ---------- PMP project schedule ---------- */
 const PMP_KEY = 'merzona_pmp';
@@ -11581,7 +11709,7 @@ async function stepBusinessAudit(onProg){
   Object.keys(contracts).forEach(function(ref){
     var c = contracts[ref] || {}; var r = stripRefSpaces(ref);
     if(!byRef[r] && !c.manual) orphanC.push(r);
-    var tables = []; try{ tables = getPaymentTables(c); }catch(e){}
+    var tables = []; try{ tables = getPaymentTablesEff(ref, c); }catch(e){}
     tables.forEach(function(t){
       var pays = t.payments || [];
       var tn = r + (tables.length > 1 ? ' / ' + (t.name || '') : '');
@@ -11607,7 +11735,7 @@ async function stepBusinessAudit(onProg){
         if(p.dueDate && !/^\d{4}-\d{2}-\d{2}$/.test(String(p.dueDate))) badDate.push(tn + ': "' + p.dueDate + '"');
         if(st === 'due'){
           if(!p.dueDate) dueNoDate.push(tn + ' - ' + (p.desc || 'دفعة'));
-          else if(String(p.dueDate) < today){ var amt = Math.round((audNum(t.total) || 0) * (audNum(p.pct) || 0) / 100); overdue.push(tn + ' - ' + (p.desc || '') + ' (' + p.dueDate + ') ' + fmt(amt)); overdueSum += amt; }
+          else if(String(p.dueDate) < today){ var amt = p._acct ? p._acctLeft : Math.round((audNum(t.total) || 0) * (audNum(p.pct) || 0) / 100); overdue.push(tn + ' - ' + (p.desc || '') + ' (' + p.dueDate + ') ' + fmt(amt)); overdueSum += amt; }
         }
       });
     });
@@ -11618,7 +11746,7 @@ async function stepBusinessAudit(onProg){
   if(totBad.length) fail('جداول دفعات بدون قيمة (' + totBad.length + ')', audList(totBad) + ' - كل دفعاتها بتنحسب صفر');
   if(badDate.length) fail('تواريخ دفعات بصيغة غلط (' + badDate.length + ')', audList(badDate) + ' - ما رح تبين بالدفعات المتوقعة');
   if(dueNoDate.length) warn('دفعات مستحقة بدون تاريخ (' + dueNoDate.length + ')', audList(dueNoDate) + ' - ما بتطلع بفلتر الأيام/الأسابيع');
-  if(overdue.length) warn('دفعات متأخرة عن موعدها (' + overdue.length + ' - مجموعها ' + fmt(overdueSum) + ')', audList(overdue, 10) + ' - إذا استلمتها علّمها "مستلمة"');
+  if(overdue.length) warn('دفعات متأخرة عن موعدها (' + overdue.length + ' - مجموعها ' + fmt(overdueSum) + ')', audList(overdue, 10) + ' - إذا استلمتها سجّل سند قبض بالمحاسبة عليه رقم العرض (عقود سوريا بتنحسب من المحاسبة)');
   if(!orphanC.length && !pctBad.length && !totBad.length && !badDate.length) ok('العقود والدفعات (' + nC + ' عقد)', 'الروابط والنسب والتواريخ سليمة');
 
   /* ملفات العقود ← عقود موجودة */
