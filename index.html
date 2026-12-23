@@ -1,6 +1,9 @@
 <!DOCTYPE html>
 <html lang="en"><head>
 <meta charset="UTF-8">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="img/app-icon-192.png">
+<link rel="apple-touch-icon" href="img/app-icon-180.png">
 <script id="mz-view-mode">
 /* 👁️ 2026-11-18 (حمدي: "لازم يكون عندي صلاحية فوت شوف تاريخ التغييرات، اختار كل تاريخ وشوف عرض السعر كيف كان، بس
    دايمًا آخر ابديت هوي الأساس"): صفحة "نسخة قديمة للعرض بس" (#mzview=1) - بتنفتح بتاب جديد من سجل النسخ.
@@ -5586,10 +5589,14 @@ function captureFullQuotationData(){
   // ما بيتحدّث تلقائيًا - فلازم "نخبز" القيمة الحالية بالattribute/النص قبل ما نقرأ innerHTML،
   // وإلا رح نلتقط القيمة الأصلية القديمة بس مش يلي كتبها المستخدم فعليًا (نفس خطوة buildBakedHtmlSnapshot).
   document.querySelectorAll('#qty-rows input, #supply-rows input, #alum-spec-rows input, #specs-rows input, #acc-rows input, #pay-rows input, #notes-rows input').forEach(el=>{
-    el.setAttribute('value', el.value);
+    if(el.getAttribute('value') !== el.value) el.setAttribute('value', el.value);
   });
+  // 🐞 2026-12-23 (حمدي: عرض السعر «كتير عم يعلق»): كنا نكتب نص كل خانة نصية من جديد بكل لقطة حتى لو ما تغيّر،
+  // وهالكتابة بتنعدّ «تعديل» بالصفحة ← بتطلب لقطة تانية بعد 2.5 ث ← وهيك للأبد: الصفحة ما كانت ترتاح أبداً، وكل
+  // 2.5 ث تلتقط العرض كلو (مع التصميم والأوبشنات) حتى لو ما حدا عم يلمس شي. هلق منكتب بس إذا النص تغيّر فعلاً.
   document.querySelectorAll('#qty-rows textarea, #supply-rows textarea, #alum-spec-rows textarea, #specs-rows textarea, #acc-rows textarea, #pay-rows textarea, #notes-rows textarea').forEach(el=>{
-    el.textContent = (el.value.charAt(0) === '\n' ? '\n' : '') + el.value;
+    const t = (el.value.charAt(0) === '\n' ? '\n' : '') + el.value;
+    if(el.textContent !== t) el.textContent = t;
   });
   const data = { schema:'merzona-quotation-data-v1', fields:{}, rows:{}, qtyRowsHtml:'' };
   QUOTATION_FIELD_IDS.forEach(id=>{
