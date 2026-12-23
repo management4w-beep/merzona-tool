@@ -74,6 +74,12 @@ async function next(spec){ const dv = drive(spec); return ctxFor(dv).computeNext
   { const dv = drive({ year: true, finals: ['S-Q-260001'], drafts: [{ ref: 'S-Q-260002' }] }); const c = ctxFor(dv);
     await c.computeNextReferenceSeq('S-Q-260', 't', 'ROOT'); const r1 = dv.reads.n; await c.computeNextReferenceSeq('S-Q-260', 't', 'ROOT');
     eq([r1, dv.reads.n], [1, 1], 'كل ملف مسودة بيتقرا مرة وحدة'); }
+  // تصاميم برقم الإمارات (M-Q) محفوظة بمجلد سوريا ما بتنحسب لسوريا (الحالة الحقيقية: M-Q-260225 كانت تخلّي الاقتراح S-Q-260226)
+  eq(await next({ year: true, finals: ['S-Q-260002', 'S-Q-260017', 'S-Q-260018'].concat(Array.from({ length: 14 }, (_, k) => 'S-Q-2600' + String(k + 3).padStart(2, '0'))),
+    drafts: [{ ref: 'S-Q-260019' }, { ref: 'S-Q-260020' }, { ref: 'S-Q-260021' }], designs: ['M-Q-260221', 'M-Q-260225', 'S-Q-260018'] }), '022', 'تصاميم برقم الإمارات ما بتأثر على رقم سوريا');
+  eq(await next({ year: false, drafts: [{ ref: 'M-Q-260300' }] }), null, 'رقم فرع تاني لحالو: ما في اقتراح');
+  { const dv = drive({ year: false }); const c = ctxFor(dv);
+    eq([c.mzSeqOfRef('S-Q-260019', '26', 'S'), c.mzSeqOfRef('M-Q-260019', '26', 'S'), c.mzSeqOfRef('s-q-260019', '26', 'S'), c.mzSeqOfRef('M-Q-260019', '26')], [19, null, 19, 19], 'البادئة بتنفحص بس إذا انعطت'); }
 
   // ===== حفظ المسودة =====
   async function save(spec, state, ref){
