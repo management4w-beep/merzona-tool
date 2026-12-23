@@ -150,6 +150,12 @@
     'زيادة عن العقد': 'above the contract', 'زيادة عن قيمة العقد': 'above the contract value', 'مربوط بالمحاسبة': 'Linked to accounting',
     'المستلم هلق حسب المحاسبة': 'Received so far per accounting', 'اكبس لتغيير الحالة': 'Click to change the status',
     'الحالة بتنحسب من سندات القبض بالمحاسبة': 'Status is computed from accounting receipt vouchers', 'دفعات متأخرة عن موعدها': 'Payments past their due date', 'دفعة': 'payment',
-    'هالعقد مربوط بالمحاسبة': 'This contract is linked to accounting', 'الدفعة بتصير «مستلمة» لحالها لما يتسجّل سند قبض بالمحاسبة عليه رقم العرض': 'a payment becomes "Received" by itself once a receipt voucher with the quotation number is recorded in accounting'
+    'هالعقد مربوط بالمحاسبة': 'This contract is linked to accounting', 'الدفعة بتصير «مستلمة» لحالها لما يتسجّل سند قبض بالمحاسبة عليه رقم العرض': 'a payment becomes "Received" by itself once a receipt voucher with the quotation number is recorded in accounting',
+    // 🆕 2026-12-23: تاريخ توقيع العقد
+    'تاريخ توقيع العقد': 'Contract signing date', 'أيام العمل عم تنحسب من هالتاريخ': 'Working days are counted from this date',
+    'فاضي = أيام العمل بتنحسب من تاريخ عرض السعر': 'Empty = working days are counted from the quotation date',
+    'بينحفظ مع العقد لما تكبس "حفظ العقد"': 'Saved with the contract when you press "Save contract"',
+    'التاريخ مش صحيح': 'The date is not valid', 'تاريخ التوقيع ما بيصير يكون بعد اليوم': 'The signing date cannot be after today',
+    'ما قدرنا نحفظ تاريخ التوقيع': 'We could not save the signing date',
   });
 })();
