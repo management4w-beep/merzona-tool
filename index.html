@@ -7497,13 +7497,15 @@ async function findYearFolderIfExists(year, token, rootFolderId){
 async function computeNextReferenceSeq(defaultVal, token, rootFolderId){
   const year = getYearFromReference(defaultVal);
   const yearFolderId = await findYearFolderIfExists(year, token, rootFolderId);
-  if(!yearFolderId) return null; // ما في مجلد سنة بعد
-
-  const q = encodeURIComponent(`'${yearFolderId}' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false`);
-  const res = await fetchWithTimeout(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(name)&pageSize=1000`, {
-    headers: { Authorization: 'Bearer ' + token }
-  }, 30000);
-  const data = await res.json();
+  // ما في مجلد سنة بعد = ولا عرض محفوظ نهائيًا هالسنة، بس ممكن يكون في مسودات/تصاميم بأرقام - منكمّل ومنشوفها.
+  let data = { files: [] };
+  if(yearFolderId){
+    const q = encodeURIComponent(`'${yearFolderId}' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false`);
+    const res = await fetchWithTimeout(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(name)&pageSize=1000`, {
+      headers: { Authorization: 'Bearer ' + token }
+    }, 30000);
+    data = await res.json();
+  }
   let minSeq = null, maxSeq = null;
   const seqSet = new Set();
   (data.files || []).forEach(f=>{
@@ -7516,17 +7518,77 @@ async function computeNextReferenceSeq(defaultVal, token, rootFolderId){
       if(maxSeq === null || seq > maxSeq) maxSeq = seq;
     }
   });
-  if(maxSeq === null) return null; // ما لقينا أي رقم مرجعي مفهوم داخل مجلد السنة
+  // 🛠️ 2026-12-23 (حمدي: صار في مسودتين بنفس الرقم S-Q-260019): الاقتراح كان يشوف مجلدات العروض المحفوظة نهائيًا بس،
+  // فرقم مسودة (أو تصميم) لسا ما انحفظت نهائيًا كان يرجع ينقترح لعرض جديد. هلق منضيف أرقام المسودات والتصاميم كمان.
+  const yy = ((defaultVal.match(/\d+/g) || []).join('')).slice(0, 2);
+  const extraSet = new Set();
+  try{
+    (await mzRefsInDraftsAndDesigns(rootFolderId || DRIVE_ROOT_FOLDER_ID, token)).forEach(function(x){
+      const seq = mzSeqOfRef(x.ref, yy);
+      if(seq !== null) extraSet.add(seq);
+    });
+  }catch(e){ console.warn('[ref] تعذّر قراءة أرقام المسودات/التصاميم - الاقتراح من العروض المحفوظة بس:', e && e.message); }
+  return mzPickNextSeq(seqSet, extraSet, minSeq, maxSeq);
+}
 
-  // منلاقي أصغر رقم متاح (فجوة) بين أصغر وأكبر رقم مستخدم فعليًا - مثلاً لو 210 انحذف وباقي
-  // الأرقام موجودة (...209, 211...)، أول عرض سعر جديد ياخد 210 تلقائيًا بدل ما يقفز لـ 212.
-  // إذا ما في فجوات (تسلسل كامل بدون نقص)، منرجع لنفس السلوك القديم: أكبر رقم + 1.
+// أصغر رقم متاح: أول فجوة بين أصغر وأكبر رقم عرض محفوظ (العادة القديمة)، بشرط ما يكون مستعمل بمسودة/تصميم،
+// وإلا أكبر رقم مستعمل بأي مكان + 1. بترجع null لو ما في ولا رقم بنوب.
+function mzPickNextSeq(seqSet, extraSet, minSeq, maxSeq){
+  const used = new Set(Array.from(seqSet || []).concat(Array.from(extraSet || [])));
+  if(!used.size) return null;
   let nextSeq = null;
-  for(let s = minSeq; s <= maxSeq; s++){
-    if(!seqSet.has(s)){ nextSeq = s; break; }
+  if(minSeq !== null && minSeq !== undefined && maxSeq !== null && maxSeq !== undefined){
+    for(let s = minSeq; s <= maxSeq; s++){
+      if(!used.has(s)){ nextSeq = s; break; }
+    }
   }
-  if(nextSeq === null) nextSeq = maxSeq + 1;
+  if(nextSeq === null){
+    nextSeq = Math.max.apply(null, Array.from(used)) + 1;
+    while(used.has(nextSeq)) nextSeq++;
+  }
   return String(nextSeq).padStart(3, '0');
+}
+// رقم التسلسل من رقم مرجعي كامل (S-Q-260019 → 19) بشرط يكون من نفس السنة yy، وإلا null.
+function mzSeqOfRef(ref, yy){
+  const digits = (String(ref || '').match(/\d+/g) || []).join('');
+  const m = digits.match(/^(\d{2})0(\d+)$/);
+  if(!m || (yy && m[1] !== yy)) return null;
+  return parseInt(m[2], 10);
+}
+// الأرقام المرجعية يلي عليها مسودات (_Drafts) أو تصاميم (_Designs) بجذر الفرع - قراءة بس، ما منكتب ولا منعمل مجلد.
+// كل ملف بيتقرا مرة وحدة بالجلسة (لحد ما يتعدّل).
+const __mzJsonRefCache = {};
+async function mzRefsInJsonFolder(folderName, rootFolderId, token){
+  const q = encodeURIComponent(`name = '${folderName}' and '${rootFolderId}' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false`);
+  const r = await fetchWithTimeout(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)`, { headers: { Authorization: 'Bearer ' + token } }, 20000);
+  if(!r.ok) throw new Error(folderName + ' ' + r.status);
+  const folder = ((await r.json()).files || [])[0];
+  if(!folder) return [];
+  const q2 = encodeURIComponent(`'${folder.id}' in parents and mimeType != 'application/vnd.google-apps.folder' and trashed = false`);
+  const r2 = await fetchWithTimeout(`https://www.googleapis.com/drive/v3/files?q=${q2}&fields=files(id,name,modifiedTime)&pageSize=1000`, { headers: { Authorization: 'Bearer ' + token } }, 20000);
+  if(!r2.ok) throw new Error(folderName + ' list ' + r2.status);
+  const files = ((await r2.json()).files || []).filter(function(f){ return /\.json$/i.test(f.name) && f.name.charAt(0) !== '_'; });
+  const out = [];
+  for(let i = 0; i < files.length; i += 6){
+    await Promise.all(files.slice(i, i + 6).map(async function(f){
+      const key = f.id + '|' + (f.modifiedTime || '');
+      let ref = __mzJsonRefCache[key];
+      if(ref === undefined){
+        const rr = await fetchWithTimeout(`https://www.googleapis.com/drive/v3/files/${f.id}?alt=media`, { headers: { Authorization: 'Bearer ' + token } }, 20000);
+        if(!rr.ok) throw new Error(folderName + ' read ' + rr.status);
+        let j = null; try{ j = await rr.json(); }catch(e){}
+        ref = (j && typeof j.ref === 'string') ? j.ref : '';
+        __mzJsonRefCache[key] = ref;
+      }
+      if(ref && mzIsCompleteRef(ref)) out.push({ ref: ref, kind: folderName, fileName: f.name });
+    }));
+  }
+  return out;
+}
+async function mzRefsInDraftsAndDesigns(rootFolderId, token){
+  const a = await mzRefsInJsonFolder('_Drafts', rootFolderId, token);
+  const b = await mzRefsInJsonFolder('_Designs', rootFolderId, token);
+  return a.concat(b);
 }
 
 async function autoSuggestNextReference(){
@@ -8065,13 +8127,32 @@ async function saveDraftToDrive(evt, opts){
     const token = silent ? await getGoogleAccessToken(true) : await getGoogleAccessToken();
     { const __r = normalizeRefForCompare(document.getElementById('m-ref') && document.getElementById('m-ref').value);
       if(currentDraftId && window.__mzDraftBoundRef && window.__mzDraftBoundRef !== __r) currentDraftId = null;
-      if(!currentDraftId) currentDraftId = generateDraftId();
+      if(!currentDraftId){ currentDraftId = generateDraftId(); window.__mzNewDraftId = currentDraftId; }
       window.__mzDraftBoundRef = __r; }
+    const __draftIsNew = !!currentDraftId && window.__mzNewDraftId === currentDraftId; // انولدت هون ولسا ما انحفظت ولا مرة
     const data = captureFullQuotationData(); // بتحمل draftId تلقائيًا لأنو currentDraftId اتحدد فوق
     const refRaw = (data.fields && data.fields['m-ref']) || '';
     const clientName = (data.fields && data.fields['m-client']) || '';
     const branch = getBranchFromRef(refRaw);
     const rootFolderId = getDriveRootFolderIdForBranch(branch);
+    // 🛠️ 2026-12-23 (حمدي: مسودتين بنفس الرقم S-Q-260019): مسودة جديدة ما بتاخد رقم مرجعي مستعمل بمسودة تانية.
+    // المسودة القائمة (نفس draftId) بتنحفظ عادي. ما منغيّر رقم أي مسودة قديمة.
+    if(__draftIsNew && refRaw && mzIsCompleteRef(refRaw)){
+      const __want = normalizeRefForCompare(refRaw);
+      let __clash = [];
+      try{
+        __clash = (await mzRefsInJsonFolder('_Drafts', rootFolderId, token)).filter(function(x){
+          return normalizeRefForCompare(x.ref) === __want && x.fileName !== (currentDraftId + '.json');
+        });
+      }catch(e){ console.warn('[حفظ كمسودة] تعذّر فحص تكرار الرقم المرجعي - منكمّل الحفظ:', e && e.message); }
+      if(__clash.length){
+        const __msg = 'الرقم المرجعي ' + refRaw + ' مستعمل بمسودة تانية. اختار رقم تاني (زر 🔄 جمب الرقم بيقترح رقم فاضي) وبعدين احفظ.';
+        if(!silent) alert(__msg);
+        else if(!(opts && opts.autosave) || Date.now() - __mzAutoLastToast > 600000){ if(opts && opts.autosave) __mzAutoLastToast = Date.now(); showMerzonaToast('⚠️ ما انحفظت المسودة: ' + __msg, false); }
+        if(btn){ btn.textContent = originalLabel; btn.disabled = false; }
+        return false;
+      }
+    }
     const draftsFolderId = await findOrCreateDriveFolder('_Drafts', rootFolderId, token);
     const label = refRaw || clientName || 'مسودة بدون رقم مرجعي';
     const envelope = {
@@ -8079,6 +8160,7 @@ async function saveDraftToDrive(evt, opts){
       client: clientName || null, branch, savedAt: Date.now(), data
     };
     await saveJsonToDriveFolder(currentDraftId + '.json', envelope, draftsFolderId, token);
+    if(window.__mzNewDraftId === currentDraftId) window.__mzNewDraftId = null;
     mzMarkClean();
     if(btn){
       btn.textContent = '✅ انحفظت المسودة';
