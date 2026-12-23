@@ -145,6 +145,7 @@ def run_tests():
     print('… فحوصات المحاسبة'); sh('node', 'tests/acct-core.test.js')
     print('… فحوصات قضبان المشتريات'); sh('node', 'tests/proc-bars.test.js')
     print('… فحوصات ربط العقود بالمحاسبة'); sh('node', 'tests/contracts-acct-link.test.js')
+    print('… فحوصات اقتراح الرقم المرجعي (المسودات والتصاميم)'); sh('node', 'tests/ref-seq.test.js')
     print('… فحوصات قراءة المخططات (DXF / PDF / DWG)'); sh('node', 'tests/cad-import.test.js'); sh('node', 'tests/pdf-import.test.js'); sh('node', 'tests/dwg-import.test.js')
     print('… فحوصات المتصفح (المصمم، الكتالوج)')
     r = subprocess.run([sys.executable, 'tests/e2e/run_all.py'], cwd=ROOT, text=True, capture_output=True)
