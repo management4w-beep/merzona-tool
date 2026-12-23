@@ -6001,6 +6001,92 @@ async def t_new_device_login(p, b, port):
     await ctx.close()
 
 
+async def t_agent_key(p, b, port):
+    """🤖 دخول Claude الدائم: ملف المفتاح بيفوّت بلا موافقة ولا كلمة سر، المفتاح الغلط بينرفض، وزر الإيقاف بتبويب المستخدمين"""
+    print('• 🤖 دخول Claude بملف المفتاح + زر الإيقاف')
+    perms = {k: True for k in ['dashboard', 'quotation', 'clients', 'dashboardHome']}
+    KEY = 'K' * 43
+    ctx = await b.new_context(viewport={"width": 1300, "height": 900})
+    calls = {'enter': [], 'request': 0, 'login': 0}
+    async def srv(route, _r=None):
+        u = route.request.url
+        if '/agent/enter' in u:
+            d = json.loads(route.request.post_data or '{}'); calls['enter'].append(d)
+            body = {'ok': True, 'deviceToken': 'agent-DEV1', 'token': 'AGTOK', 'username': 'Claude', 'isAdmin': False, 'permissions': perms, 'lang': 'ar'} if d.get('key') == KEY else {'error': 'wrong-key'}
+            return await route.fulfill(status=200 if d.get('key') == KEY else 401, content_type='application/json', body=json.dumps(body))
+        if '/access/request' in u: calls['request'] += 1; body = {'status': 'pending'}
+        elif '/users/login' in u: calls['login'] += 1; body = {}
+        elif '/users/status' in u: body = {'hasAccount': True, 'username': 'Claude'} if 'agent-DEV1' in u else {'error': 'device not approved'}
+        elif '/users/me' in u: body = {'username': 'Claude', 'permissions': perms, 'lang': 'ar'} if 'token=AGTOK' in u else {}
+        elif '/access/status' in u: body = {'status': 'approved', 'isOwner': False} if 'agent-DEV1' in u else {'status': 'unknown'}
+        else: body = {}
+        await route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
+    await ctx.route(SRV + '/**', srv)
+    await ctx.route('https://www.googleapis.com/**', lambda r: r.fulfill(status=401, body='{}'))
+    pg = await ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
+    has = lambda sel: pg.evaluate("(s) => !!document.querySelector(s)", sel)
+    # بلا #claude-key: صفحة الدخول العادية متل ما هي، بلا زر المفتاح
+    await pg.goto(f'http://127.0.0.1:{port}/Dashboard.html'); await pg.wait_for_timeout(2000)
+    check(await has('#mz-gate-name') and not await has('#mz-agent-btn'), 'الدخول العادي ما تغيّر وما فيه زر المفتاح')
+    await pg.goto(f'http://127.0.0.1:{port}/Dashboard.html#claude-key'); await pg.wait_for_timeout(2000)
+    check(await has('#mz-agent-btn') and not await has('#mz-gate-name'), 'مع #claude-key بيطلع «اختار ملف المفتاح»')
+    tmpd = tempfile.mkdtemp(prefix='mz-key-'); bad = os.path.join(tmpd, 'bad.key'); good = os.path.join(tmpd, 'good.key')
+    open(bad, 'w').write('x' * 43 + '\n'); open(good, 'w').write(KEY + '\n')
+    async with pg.expect_file_chooser() as fc: await pg.click('#mz-agent-btn')
+    await (await fc.value).set_files(bad); await pg.wait_for_timeout(800)
+    err = await pg.evaluate("(document.getElementById('mz-agent-err')||{}).textContent || ''")
+    check(await has('#mz-gate-overlay') and 'غلط' in err and not await pg.evaluate("localStorage.getItem('merzona-session-token')"), 'المفتاح الغلط بينرفض وما بيفوت ' + err)
+    async with pg.expect_file_chooser() as fc: await pg.click('#mz-agent-btn')
+    await (await fc.value).set_files(good); await pg.wait_for_timeout(1500)
+    st = await pg.evaluate("[localStorage.getItem('merzona-device-token'), localStorage.getItem('merzona-access-status'), localStorage.getItem('merzona-session-token'), location.hash]")
+    check(not await has('#mz-gate-overlay') and st[:3] == ['agent-DEV1', 'approved', 'AGTOK'] and st[3] == '', 'بالمفتاح الصح بيفوت دغري ' + str(st))
+    check(calls['request'] == 0 and calls['login'] == 0 and calls['enter'][-1] == {'key': KEY}, 'بلا طلب موافقة وبلا كلمة سر، والمفتاح بيروح للسيرفر بس ' + str(calls['request']) + str(calls['login']))
+    check(not await pg.evaluate("(k) => document.documentElement.outerHTML.includes(k) || JSON.stringify(Object.assign({}, localStorage)).includes(k)", KEY), 'المفتاح ما بينحفظ بالصفحة ولا بالمتصفح')
+    await pg.reload(); await pg.wait_for_timeout(2500)
+    check(not await has('#mz-gate-overlay'), 'بعد التحديث بيضل فايت')
+    for f in (bad, good): os.remove(f)
+    os.rmdir(tmpd)
+    await ctx.close()
+    # كرت الإيقاف بتبويب المستخدمين (المالك)
+    ctx = await new_ctx(p, b)
+    state = {'enabled': True, 'toggles': []}
+    async def srv2(route):
+        u = route.request.url
+        if '/agent-key/status' in u: body = {'available': True, 'configured': True, 'enabled': state['enabled'], 'lastUsedAt': 1766484000000, 'uses': 3, 'activeDevices': 1}
+        elif '/agent-key/toggle' in u:
+            d = json.loads(route.request.post_data or '{}'); state['toggles'].append(d); state['enabled'] = d.get('enabled')
+            body = {'ok': True, 'available': True, 'configured': True, 'enabled': state['enabled'], 'lastUsedAt': 1766484000000, 'uses': 3, 'activeDevices': 0}
+        elif '/users/list' in u: body = {'users': []}
+        else: body = {'status': 'approved', 'isOwner': True} if '/access/status' in u else {}
+        await route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
+    await ctx.route(SRV + '/**', srv2)
+    pg = await ctx.new_page(); pg.on('pageerror', lambda e: errs.append(str(e)[:200])); pg.on('dialog', lambda d: asyncio.ensure_future(d.accept()))
+    await pg.goto(f'http://127.0.0.1:{port}/Dashboard.html'); await pg.wait_for_timeout(2500)
+    await pg.evaluate("showUsersView()"); await pg.wait_for_timeout(800)
+    t = await pg.evaluate("(document.getElementById('mzAgentKeyCard')||{}).innerText || ''")
+    check('شغّال' in t and 'أوقف دخول Claude' in t, 'الكرت بيبيّن «شغّال» وزر «أوقف» ' + t[:80])
+    await pg.click('#mzAgentKeyBtn'); await pg.wait_for_timeout(800)
+    t = await pg.evaluate("(document.getElementById('mzAgentKeyCard')||{}).innerText || ''")
+    check(state['toggles'] and state['toggles'][-1].get('enabled') is False and 'موقوف' in t and 'شغّل دخول Claude' in t, 'زر الإيقاف بيوقف وبيبيّن «موقوف» ' + str(state['toggles']))
+    await pg.click('#mzAgentKeyBtn'); await pg.wait_for_timeout(800)
+    check(state['toggles'][-1].get('enabled') is True, 'وبيرجع يشغّل')
+    await ctx.close()
+    # مستخدم عادي: السيرفر بيرفض ← الكرت ما بيطلع
+    ctx = await new_ctx(p, b)
+    async def srv3(route):
+        u = route.request.url
+        if '/agent-key/status' in u: return await route.fulfill(status=401, content_type='application/json', body='{"error":"unauthorized"}')
+        body = {'users': []} if '/users/list' in u else ({'status': 'approved', 'isOwner': True} if '/access/status' in u else {})
+        await route.fulfill(status=200, content_type='application/json', body=json.dumps(body))
+    await ctx.route(SRV + '/**', srv3)
+    pg = await ctx.new_page()
+    await pg.goto(f'http://127.0.0.1:{port}/Dashboard.html'); await pg.wait_for_timeout(2500)
+    await pg.evaluate("showUsersView()"); await pg.wait_for_timeout(800)
+    check(await pg.evaluate("getComputedStyle(document.getElementById('mzAgentKeyCard')).display") == 'none', 'لغير المالك الكرت مخفي')
+    check(not errs, 'بلا أخطاء ' + str(errs[:2]))
+    await ctx.close()
+
+
 async def main():
     tmp = prepare(); httpd = serve(tmp); port = httpd.server_address[1]
     print('فحص:', SRC)
@@ -6008,7 +6094,7 @@ async def main():
         b = await p.chromium.launch(**({'executable_path': os.environ['MZ_CHROMIUM'], 'args': ['--no-sandbox']} if os.environ.get('MZ_CHROMIUM') else {}))
         only = sys.argv[sys.argv.index('--only') + 1].split(',') if '--only' in sys.argv else None
         for fn, args in [(t_types_and_roundtrip, ()), (t_slow_diag, ()), (t_item_keypick, ()), (t_item_dropdown, ()), (t_old_misguessed, ()), (t_handrail_plan, ()), (t_handrail_template, ()), (t_note_pdf_import, ()), (t_supply_item_change, ()), (t_syria_wording, ()), (t_quote_options, ()), (t_glass_partition, ()), (t_dup_quote_new_client, ()), (t_glass_on_sketch, ()), (t_hr_print_total, ()), (t_row_insert_below, ()), (t_items_manager_audit, ()), (t_print_hides_toasts, ()), (t_plan_any_item, ()), (t_wd_header_toggle, ()), (t_shower_mount, ()), (t_design_partial_ref, ()), (t_handrail_draw, (False,)), (t_handrail_draw, (True,)), (t_edit_panel, (False,)), (t_edit_panel, (True,)), (t_catalog, ()), (t_drive_proxy, ()),
-                         (t_share_pdf, ()), (t_deck3d, ()), (t_acct_partners, ()), (t_share_pick, ()), (t_cad_import, ()), (t_quotes_server, ()), (t_company, ()), (t_fx_bar, ()), (t_acct_ai, ()), (t_acct_en, ()), (t_acct_review, ()), (t_dash_en, ()), (t_auth_headers, ()), (t_payroll_auto, ()), (t_warranty_template, ()), (t_hr3d_toolbar, ()), (t_print_titles, ()), (t_dash_accountant, ()), (t_quote_status, ()), (t_tickets, ()), (t_sliding_ids, ()), (t_view_version, ()), (t_shower_wall, ()), (t_camera_quad, ()), (t_house3d, ()), (t_room3d_scenes, ()), (t_room_open_seg, ()), (t_room_giy3d, ()), (t_house3d_items, ()), (t_louver_roof, ()), (t_merge_rows, ()), (t_subtotals, ()), (t_guillotine, ()), (t_real3d, ()), (t_real3d_pergola, ()), (t_pergola_posts, ()), (t_hr_sizes_steppers, ()), (t_survey, ()), (t_cutplan, ()), (t_install_checklist, ()), (t_techcat, ()), (t_catalog_manage, ()), (t_techcat_video_edit, ()), (t_drafts_back, ()), (t_back_button, ()), (t_design_new_item_confirm, ()), (t_mobile_delete_item, ()), (t_refresh_restore, ()), (t_items_sync, ()), (t_dash_items_mgr, ()), (t_activity_log, ()), (t_proc_products, ()), (t_proc_bars, ()), (t_collections, ()), (t_acct_statement_wa, ()), (t_acct_syp_invoice, ()), (t_owner_stale_session, ()), (t_new_device_login, ()), (t_dash_seed_load, ()), (t_users_columns, ()), (t_save_speed, ()), (t_fast_save, ()), (t_fast_save_real_pdf, ()), (t_wa_quote_draft, ()), (t_wa_pdf, ()), (t_price_sync, ()), (t_kitchen, ()), (t_kitchen_smart, ()), (t_kitchen_quote, ()), (t_offline_app, ()), (t_offline_acct, ()), (t_sufiya_site, (tmp,))]:
+                         (t_share_pdf, ()), (t_deck3d, ()), (t_acct_partners, ()), (t_share_pick, ()), (t_cad_import, ()), (t_quotes_server, ()), (t_company, ()), (t_fx_bar, ()), (t_acct_ai, ()), (t_acct_en, ()), (t_acct_review, ()), (t_dash_en, ()), (t_auth_headers, ()), (t_payroll_auto, ()), (t_warranty_template, ()), (t_hr3d_toolbar, ()), (t_print_titles, ()), (t_dash_accountant, ()), (t_quote_status, ()), (t_tickets, ()), (t_sliding_ids, ()), (t_view_version, ()), (t_shower_wall, ()), (t_camera_quad, ()), (t_house3d, ()), (t_room3d_scenes, ()), (t_room_open_seg, ()), (t_room_giy3d, ()), (t_house3d_items, ()), (t_louver_roof, ()), (t_merge_rows, ()), (t_subtotals, ()), (t_guillotine, ()), (t_real3d, ()), (t_real3d_pergola, ()), (t_pergola_posts, ()), (t_hr_sizes_steppers, ()), (t_survey, ()), (t_cutplan, ()), (t_install_checklist, ()), (t_techcat, ()), (t_catalog_manage, ()), (t_techcat_video_edit, ()), (t_drafts_back, ()), (t_back_button, ()), (t_design_new_item_confirm, ()), (t_mobile_delete_item, ()), (t_refresh_restore, ()), (t_items_sync, ()), (t_dash_items_mgr, ()), (t_activity_log, ()), (t_proc_products, ()), (t_proc_bars, ()), (t_collections, ()), (t_acct_statement_wa, ()), (t_acct_syp_invoice, ()), (t_owner_stale_session, ()), (t_new_device_login, ()), (t_agent_key, ()), (t_dash_seed_load, ()), (t_users_columns, ()), (t_save_speed, ()), (t_fast_save, ()), (t_fast_save_real_pdf, ()), (t_wa_quote_draft, ()), (t_wa_pdf, ()), (t_price_sync, ()), (t_kitchen, ()), (t_kitchen_smart, ()), (t_kitchen_quote, ()), (t_offline_app, ()), (t_offline_acct, ()), (t_sufiya_site, (tmp,))]:
             if only and fn.__name__ not in only: continue
             await fn(p, b, port, *args)
         await b.close()
