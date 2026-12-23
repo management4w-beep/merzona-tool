@@ -169,7 +169,7 @@
   // ===== فحص تلقائي لآخر نسخة منشورة (يحل مشكلة "المتصفح عم يعرض نسخة قديمة مخزنة") =====
   // 🔔 لازم تتحدث CURRENT_VERSION هون كل مرة يصير فيها تعديل جديد على هاد الملف، بنفس الوقت يلي
   // بينحدث فيه رقم النسخة تبع "index" جوا ملف version.json (لازم يترفع مع كل تحديث كمان).
-  var CURRENT_VERSION = '2026-12-23.4';
+  var CURRENT_VERSION = '2026-12-23.5';
   window.__mzVersion = CURRENT_VERSION;
   // 🆕 2026-09-25: باغ خطير لقيناه بطلب حمدي "لما بفتح تصميم من الداشبورد بيفتحلي عرض السعر، ولا تغيير
   // بيضبط الموضوع" - السبب الحقيقي: فحص "آخر نسخة منشورة" تحت (checkForUpdate) بيصير أحيانًا (خصوصًا
@@ -5657,6 +5657,7 @@ function applyFullQuotationData(data){
   try{ mzOptOnApply(data); }catch(e){ console.warn('[أوبشنات]', e); }
   window.__mzDupFromRef = null; // (فتح أي عرض بيلغي قفل «نسخة لزبون جديد» - mzDuplicateQuote بترجع تحطه بعد الفتح)
   currentDraftId = data.draftId || null;
+  window.__mzRefAutoValue = null; // 🆕 2026-12-23: عرض مفتوح من الحفظ - رقمه ما بيتغيّر بتبديل الفرع
   window.__mzDraftBoundRef = (data.fields && data.fields['m-ref']) ? String(data.fields['m-ref']).replace(/\s+/g,'').toUpperCase() : null;
   window.__mzDesignBoundRef = window.__mzDraftBoundRef;
   // 🆕 2026-09-30: نفس فكرة currentDraftId فوق بالضبط - نرجع نربط أي تصميم كان محفوظ سابقًا بسجل
@@ -6603,6 +6604,22 @@ function onBranchChange(){
   if(__mzLastBranchValue !== branch && !window.__mzRestoringQuote){ setTimeout(function(){ if(!window.__mzRestoringQuote) mzWarrantySetDefault(); }, 0); }
   __mzLastBranchValue = branch;
   const refEl = document.getElementById('m-ref');
+  // 🛠️ 2026-12-23 (حمدي: «صلّح تغيير الفرع»): عرض جديد بالإمارات أخد رقم مقترح (M-Q-260226)، ولما تحوّل لسوريا كان
+  // يضل نفس التسلسل بحرف S (S-Q-260226) لحد ما تكبس 🔄. هلق: إذا الرقم الحالي هو يلي اقترحه السيستم (أو لسا الرقم
+  // الافتراضي الفاضي)، منرجّعه لافتراضي الفرع الجديد ومنطلب اقتراح جديد من أرقام الفرع الجديد. رقم مكتوب باليد
+  // أو رقم عرض/مسودة مفتوحة بيضل متل ما هو (بيتبدل الحرف بس، متل قبل).
+  if(refEl && !window.__mzRestoringQuote && !currentDraftId){
+    const cur = (refEl.value||'').trim();
+    const yyNow = new Date().getFullYear().toString().slice(-2);
+    const isBareDefault = /^[A-Za-z]-?Q-\d{2}0$/i.test(cur);
+    if(isBareDefault || (window.__mzRefAutoValue && cur === String(window.__mzRefAutoValue).trim())){
+      refEl.value = getBranchConfig(branch).refPrefix + '-Q-' + yyNow + '0';
+      window.__mzRefAutoValue = null;
+      syncPage2Header();
+      try{ autoSuggestNextReference(); }catch(e){}
+      return;
+    }
+  }
   if(refEl){
     const prefix = getBranchConfig(branch).refPrefix;
     const current = (refEl.value||'').trim();
@@ -7614,6 +7631,7 @@ async function autoSuggestNextReference(){
     if(nextSeqStr === null) return;
     if(refInput.value.trim() === defaultVal.trim()){ // نتأكد تاني إنو المستخدم ما كتب شي بالفترة يلي استغرقتها العملية
       refInput.value = `${branchCfg.refPrefix}-Q-${yy}0${nextSeqStr}`;
+      window.__mzRefAutoValue = refInput.value; // 🆕 2026-12-23: رقم اقترحه السيستم (مش مكتوب باليد) - تبديل الفرع بيعيد حسابه
       syncPage2Header();
     }
   }catch(e){
@@ -7651,6 +7669,7 @@ async function manualSuggestNextReference(){
       throw new Error('ما لقينا رقم مرجعي سابق مفهوم بمجلد سنة "' + getYearFromReference(defaultVal) + '" بجوجل درايف (فرع ' + (branchNow==='syria' ? 'دمشق-سوريا' : 'الإمارات') + '). إذا هاد أول عرض سعر بهاي السنة لهالفرع، فالرقم الافتراضي "' + defaultVal + '" صحيح - كمّل الرقم يدويًا (مثلاً ' + defaultVal + '001).');
     }
     refInput.value = `${branchCfg.refPrefix}-Q-${yy}0${nextSeqStr}`;
+    window.__mzRefAutoValue = refInput.value;
     syncPage2Header();
   }catch(e){
     alert('⚠️ تعذّر اقتراح رقم مرجعي جديد تلقائيًا:\n' + (e && e.message ? e.message : e) + '\n\nفيك تكتب الرقم يدويًا - بس تأكد ما في تعارض مع عرض سعر تاني بنفس الرقم (راجع مجلد السنة بجوجل درايف).');
@@ -8102,6 +8121,7 @@ window.mzRestoreHandlers = mzRestoreHandlers;
    بنفس الشكل يلي بينحفظ عالدرايف بالضبط، وبتنرفع على مجلد _Drafts تبع فرعها لحالها أول ما يرجع النت. */
 function mzIsNetErr(e){ const m = String((e && (e.message || e.name)) || e || ''); return !navigator.onLine || (e && (e.name === 'TypeError' || e.name === 'AbortError')) || /Failed to fetch|NetworkError|network|Load failed|timeout|مهلة|اتصال/i.test(m); }
 async function mzSaveDraftOffline(btn, originalLabel, silent){
+  window.__mzRefAutoValue = null; // 🆕 2026-12-23: بعد أي حفظ الرقم صار محجوز - تبديل الفرع ما بيعيد اقتراحه
   if(!(window.MZOff && MZOff.quotes)) throw new Error('الحفظ على الجهاز مش متاح بهالمتصفح');
   { const __r = normalizeRefForCompare(document.getElementById('m-ref') && document.getElementById('m-ref').value);
     if(currentDraftId && window.__mzDraftBoundRef && window.__mzDraftBoundRef !== __r) currentDraftId = null;
@@ -8121,6 +8141,7 @@ async function mzSaveDraftOffline(btn, originalLabel, silent){
   return true;
 }
 async function saveDraftToDrive(evt, opts){
+  window.__mzRefAutoValue = null; // 🆕 2026-12-23: بعد أي حفظ الرقم صار محجوز - تبديل الفرع ما بيعيد اقتراحه
   const silent = !!(opts && opts.silent === true);
   const btn = evt && evt.target;
   const originalLabel = btn ? btn.textContent : null;
@@ -8984,6 +9005,7 @@ function mzDupSaveGuard(){
 }
 
 async function saveToGoogleDriveInner(opts){
+  window.__mzRefAutoValue = null; // 🆕 2026-12-23: بعد أي حفظ الرقم صار محجوز - تبديل الفرع ما بيعيد اقتراحه
   opts = opts || {};
   mzDupSaveGuard();
   // حفظتين بنفس اللحظة: التانية بتستنى الأولى تخلص قراءة الصفحة والـPDF (ما في PDF-ين على نفس الصفحة بنفس الوقت)
