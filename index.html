@@ -169,7 +169,7 @@
   // ===== فحص تلقائي لآخر نسخة منشورة (يحل مشكلة "المتصفح عم يعرض نسخة قديمة مخزنة") =====
   // 🔔 لازم تتحدث CURRENT_VERSION هون كل مرة يصير فيها تعديل جديد على هاد الملف، بنفس الوقت يلي
   // بينحدث فيه رقم النسخة تبع "index" جوا ملف version.json (لازم يترفع مع كل تحديث كمان).
-  var CURRENT_VERSION = '2026-12-23.3';
+  var CURRENT_VERSION = '2026-12-23.4';
   window.__mzVersion = CURRENT_VERSION;
   // 🆕 2026-09-25: باغ خطير لقيناه بطلب حمدي "لما بفتح تصميم من الداشبورد بيفتحلي عرض السعر، ولا تغيير
   // بيضبط الموضوع" - السبب الحقيقي: فحص "آخر نسخة منشورة" تحت (checkForUpdate) بيصير أحيانًا (خصوصًا
@@ -7521,10 +7521,12 @@ async function computeNextReferenceSeq(defaultVal, token, rootFolderId){
   // 🛠️ 2026-12-23 (حمدي: صار في مسودتين بنفس الرقم S-Q-260019): الاقتراح كان يشوف مجلدات العروض المحفوظة نهائيًا بس،
   // فرقم مسودة (أو تصميم) لسا ما انحفظت نهائيًا كان يرجع ينقترح لعرض جديد. هلق منضيف أرقام المسودات والتصاميم كمان.
   const yy = ((defaultVal.match(/\d+/g) || []).join('')).slice(0, 2);
+  // 🛠️ 2026-12-23: بادئة الفرع (S أو M) لازم تطابق - بمجلد تصاميم سوريا في تصاميم برقم إماراتي (M-Q-260225) وما لازم تنحسب لسوريا.
+  const refPrefix = (String(defaultVal).match(/^\s*([A-Za-z]+)-/) || [])[1] || '';
   const extraSet = new Set();
   try{
     (await mzRefsInDraftsAndDesigns(rootFolderId || DRIVE_ROOT_FOLDER_ID, token)).forEach(function(x){
-      const seq = mzSeqOfRef(x.ref, yy);
+      const seq = mzSeqOfRef(x.ref, yy, refPrefix);
       if(seq !== null) extraSet.add(seq);
     });
   }catch(e){ console.warn('[ref] تعذّر قراءة أرقام المسودات/التصاميم - الاقتراح من العروض المحفوظة بس:', e && e.message); }
@@ -7548,8 +7550,12 @@ function mzPickNextSeq(seqSet, extraSet, minSeq, maxSeq){
   }
   return String(nextSeq).padStart(3, '0');
 }
-// رقم التسلسل من رقم مرجعي كامل (S-Q-260019 → 19) بشرط يكون من نفس السنة yy، وإلا null.
-function mzSeqOfRef(ref, yy){
+// رقم التسلسل من رقم مرجعي كامل (S-Q-260019 → 19) بشرط يكون من نفس السنة yy ونفس بادئة الفرع (إذا انعطت)، وإلا null.
+function mzSeqOfRef(ref, yy, prefix){
+  if(prefix){
+    const p = (String(ref || '').match(/^\s*([A-Za-z]+)-/) || [])[1] || '';
+    if(p.toUpperCase() !== String(prefix).toUpperCase()) return null;
+  }
   const digits = (String(ref || '').match(/\d+/g) || []).join('');
   const m = digits.match(/^(\d{2})0(\d+)$/);
   if(!m || (yy && m[1] !== yy)) return null;
