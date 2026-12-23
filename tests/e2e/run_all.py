@@ -5654,6 +5654,44 @@ async def t_item_dropdown(p, b, port):
     check(not errs, '📱 بلا أخطاء ' + str(errs[:3]))
     await ctx.close()
 
+async def t_idle_no_snapshot_loop(p, b, port):
+    """🐢 2026-12-23 حمدي: عرض السعر «كتير عم يعلق» - لقطة التراجع كانت تعيد كتابة الخانات النصية فتطلب لقطة تانية، للأبد (كل 2.5 ث)"""
+    print('• عرض السعر وهو واقف: ما في لقطات للأبد، والتراجع لسا شغّال')
+    ctx = await new_ctx(p, b); pg = await ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
+    await open_tool(pg, port, [[1000 + k * 100, 1200, 'Hinged Window'] for k in range(5)])
+    await pg.wait_for_timeout(4000)
+    await pg.evaluate("window.__cap = 0; var o = captureFullQuotationData; captureFullQuotationData = function(){ window.__cap++; return o.apply(this, arguments); }; 0")
+    await pg.wait_for_timeout(8000)
+    n = await pg.evaluate('window.__cap')
+    check(n == 0, 'واقف 8 ثواني بلا لمس: ولا لقطة (كانت وحدة كل 2.5 ث) ' + str(n))
+    st0 = await pg.evaluate('quotationHistoryStack.length')
+    ta = await pg.query_selector('#notes-rows textarea, #supply-rows textarea')
+    await ta.click(); await pg.keyboard.type(' تجربة'); await pg.wait_for_timeout(3500)
+    st1 = await pg.evaluate('quotationHistoryStack.length')
+    check(st1 == st0 + 1, 'كتبت بخانة نصية: انضافت خطوة تراجع وحدة ' + str([st0, st1]))
+    await pg.wait_for_timeout(6000)
+    check(await pg.evaluate('quotationHistoryStack.length') == st1, 'وبعدها هديت الصفحة (ما في خطوات زيادة)')
+    snap = await pg.evaluate("JSON.stringify(captureFullQuotationData()).indexOf('تجربة') > -1")
+    check(snap, 'الكلام الجديد موجود باللقطة')
+    check(not errs, 'بلا أخطاء ' + str(errs[:3]))
+    await ctx.close()
+
+async def t_app_icons(p, b, port):
+    """🖼️ 2026-12-23 حمدي: التطبيق عالكمبيوتر لما بيتثبّت عالتاسك بار ما بيطلع اللوجو"""
+    print('• أيقونة التطبيق: كل صفحات السيستم فيها ملف التطبيق والأيقونة')
+    import re as _re
+    man = json.load(open(os.path.join(SRC, 'manifest.webmanifest'), encoding='utf8'))
+    check(all(os.path.isfile(os.path.join(SRC, i['src'])) for i in man['icons']) and any(i['sizes'] == '512x512' and 'any' in i.get('purpose', 'any') for i in man['icons']), 'أيقونات ملف التطبيق موجودة (فيها 512)')
+    for f in ['Dashboard.html', 'index.html', 'accounting.html', 'procurement.html', 'designer.html']:
+        h = open(os.path.join(SRC, f), encoding='utf8').read(); h = h[:h.find('</head>') if '</head>' in h else 200000]
+        icon = _re.search(r'<link rel="icon"[^>]*href="([^"]+)"', h)
+        check('<link rel="manifest" href="manifest.webmanifest">' in h and icon and os.path.isfile(os.path.join(SRC, icon.group(1))), f + ': ملف التطبيق + أيقونة')
+    ctx = await new_ctx(p, b); pg = await ctx.new_page()
+    await pg.goto(f'http://127.0.0.1:{port}/index.html'); await pg.wait_for_timeout(1500)
+    ok = await pg.evaluate("(async function(){ var l = document.querySelector('link[rel=icon]'); if(!l) return false; var r = await fetch(l.href); return r.ok && (r.headers.get('content-type') || '').indexOf('image') > -1; })()")
+    check(ok, 'صفحة عرض السعر: الأيقونة بتنفتح')
+    await ctx.close()
+
 async def t_slow_diag(p, b, port):
     """🐢 2026-12-19 حمدي: الصفحة عم تعلق بعرض أكتر من 10 بنود ← مراقب بيلقط التعليق وبيبيّن شو كان شغّال"""
     print('• مراقب التعليق (🐢): بيلقط الفنكشن يلي علّقت وما بيطلع بالشغل العادي')
@@ -6120,7 +6158,7 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(**({'executable_path': os.environ['MZ_CHROMIUM'], 'args': ['--no-sandbox']} if os.environ.get('MZ_CHROMIUM') else {}))
         only = sys.argv[sys.argv.index('--only') + 1].split(',') if '--only' in sys.argv else None
-        for fn, args in [(t_types_and_roundtrip, ()), (t_slow_diag, ()), (t_item_keypick, ()), (t_item_dropdown, ()), (t_old_misguessed, ()), (t_handrail_plan, ()), (t_handrail_template, ()), (t_note_pdf_import, ()), (t_supply_item_change, ()), (t_syria_wording, ()), (t_quote_options, ()), (t_glass_partition, ()), (t_dup_quote_new_client, ()), (t_glass_on_sketch, ()), (t_hr_print_total, ()), (t_row_insert_below, ()), (t_items_manager_audit, ()), (t_print_hides_toasts, ()), (t_plan_any_item, ()), (t_wd_header_toggle, ()), (t_shower_mount, ()), (t_design_partial_ref, ()), (t_handrail_draw, (False,)), (t_handrail_draw, (True,)), (t_edit_panel, (False,)), (t_edit_panel, (True,)), (t_catalog, ()), (t_drive_proxy, ()),
+        for fn, args in [(t_types_and_roundtrip, ()), (t_slow_diag, ()), (t_item_keypick, ()), (t_item_dropdown, ()), (t_idle_no_snapshot_loop, ()), (t_app_icons, ()), (t_old_misguessed, ()), (t_handrail_plan, ()), (t_handrail_template, ()), (t_note_pdf_import, ()), (t_supply_item_change, ()), (t_syria_wording, ()), (t_quote_options, ()), (t_glass_partition, ()), (t_dup_quote_new_client, ()), (t_glass_on_sketch, ()), (t_hr_print_total, ()), (t_row_insert_below, ()), (t_items_manager_audit, ()), (t_print_hides_toasts, ()), (t_plan_any_item, ()), (t_wd_header_toggle, ()), (t_shower_mount, ()), (t_design_partial_ref, ()), (t_handrail_draw, (False,)), (t_handrail_draw, (True,)), (t_edit_panel, (False,)), (t_edit_panel, (True,)), (t_catalog, ()), (t_drive_proxy, ()),
                          (t_share_pdf, ()), (t_deck3d, ()), (t_acct_partners, ()), (t_share_pick, ()), (t_cad_import, ()), (t_quotes_server, ()), (t_company, ()), (t_fx_bar, ()), (t_acct_ai, ()), (t_acct_en, ()), (t_acct_review, ()), (t_dash_en, ()), (t_auth_headers, ()), (t_payroll_auto, ()), (t_warranty_template, ()), (t_hr3d_toolbar, ()), (t_print_titles, ()), (t_dash_accountant, ()), (t_quote_status, ()), (t_tickets, ()), (t_sliding_ids, ()), (t_view_version, ()), (t_shower_wall, ()), (t_camera_quad, ()), (t_house3d, ()), (t_room3d_scenes, ()), (t_room_open_seg, ()), (t_room_giy3d, ()), (t_house3d_items, ()), (t_louver_roof, ()), (t_merge_rows, ()), (t_subtotals, ()), (t_guillotine, ()), (t_real3d, ()), (t_real3d_pergola, ()), (t_pergola_posts, ()), (t_hr_sizes_steppers, ()), (t_survey, ()), (t_cutplan, ()), (t_install_checklist, ()), (t_techcat, ()), (t_catalog_manage, ()), (t_techcat_video_edit, ()), (t_drafts_back, ()), (t_back_button, ()), (t_design_new_item_confirm, ()), (t_mobile_delete_item, ()), (t_refresh_restore, ()), (t_items_sync, ()), (t_dash_items_mgr, ()), (t_activity_log, ()), (t_proc_products, ()), (t_proc_bars, ()), (t_collections, ()), (t_acct_statement_wa, ()), (t_acct_syp_invoice, ()), (t_owner_stale_session, ()), (t_new_device_login, ()), (t_agent_key, ()), (t_signout, ()), (t_dash_seed_load, ()), (t_users_columns, ()), (t_save_speed, ()), (t_fast_save, ()), (t_fast_save_real_pdf, ()), (t_wa_quote_draft, ()), (t_wa_pdf, ()), (t_price_sync, ()), (t_kitchen, ()), (t_kitchen_smart, ()), (t_kitchen_quote, ()), (t_offline_app, ()), (t_offline_acct, ()), (t_sufiya_site, (tmp,))]:
             if only and fn.__name__ not in only: continue
             await fn(p, b, port, *args)
