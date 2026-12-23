@@ -166,7 +166,7 @@
   // ===== فحص تلقائي لآخر نسخة منشورة (يحل مشكلة "المتصفح عم يعرض نسخة قديمة مخزنة") =====
   // 🔔 لازم تتحدث CURRENT_VERSION هون كل مرة يصير فيها تعديل جديد على هاد الملف، بنفس الوقت يلي
   // بينحدث فيه رقم النسخة تبع "index" جوا ملف version.json (لازم يترفع مع كل تحديث كمان).
-  var CURRENT_VERSION = '2026-12-22.1';
+  var CURRENT_VERSION = '2026-12-23.1';
   window.__mzVersion = CURRENT_VERSION;
   // 🆕 2026-09-25: باغ خطير لقيناه بطلب حمدي "لما بفتح تصميم من الداشبورد بيفتحلي عرض السعر، ولا تغيير
   // بيضبط الموضوع" - السبب الحقيقي: فحص "آخر نسخة منشورة" تحت (checkForUpdate) بيصير أحيانًا (خصوصًا
@@ -2229,7 +2229,7 @@
   </select></td>
     <td class="row-num">1</td>
     <td class="row-code">1</td>
-    <td><input class="item-input" list="items-datalist" value="" placeholder="Type or pick / اكتب أو اختر..." oninput="onItemTextInput(this)" onkeydown="handleRowEnter(event)" enterkeyhint="next"></td>
+    <td><input class="item-input" autocomplete="off" value="" placeholder="Type or pick / اكتب أو اختر..." oninput="onItemTextInput(this)" onkeydown="handleRowEnter(event)" enterkeyhint="next"></td>
     <td><input class="w-input" value="" oninput="restrictToNumbersAndPlus(this); onDimensionInput(this)" onkeydown="handleRowEnter(event)" onblur="evalSumExpression(this)" enterkeyhint="next"></td>
     <td><input class="h-input" value="" oninput="restrictToNumbersAndPlus(this); onDimensionInput(this)" onkeydown="handleRowEnter(event)" onblur="evalSumExpression(this)" enterkeyhint="done"></td>
     <td><input class="qty-input" value="1" oninput="onDimensionInput(this)" onkeydown="handleRowEnter(event)" enterkeyhint="done"></td>
@@ -3213,17 +3213,22 @@ function onItemTextInput(inputEl, allowFuzzy){
 // قبل أي حفظ/طباعة: الأسماء يلي لسا عم تستنى (المستخدم وقف كتابة من أقل من 700ms) بتنطبق فوراً
 function mzFlushCustomItemNames(){
   document.querySelectorAll('#qty-rows tr').forEach(tr => {
-    if(!tr.__mzCustomT) return;
-    clearTimeout(tr.__mzCustomT); tr.__mzCustomT = null;
-    const inp = tr.querySelector('.item-input'); if(inp) mzApplyCustomItemName(tr, inp.value.trim());
+    if(!tr.__mzCustomT && tr.__mzCustomPend == null) return;
+    const inp = tr.querySelector('.item-input');
+    // 2026-12-23: لقطة التراجع التلقائية (كل وقفة كتابة) ما بتطبّق الاسم وهو لسا بالخانة - هي يلي كانت تحرّك الصفحة وتسكّر القائمة
+    if(window.__mzSnapSoft && inp && document.activeElement === inp) return;
+    clearTimeout(tr.__mzCustomT); tr.__mzCustomT = null; tr.__mzCustomPend = null;
+    if(inp) mzApplyCustomItemName(tr, inp.value.trim(), true);
   });
 }
 const mzNameKey = (x) => String(x || '').toLowerCase().replace(/[\s\u00a0]+/g, ' ').trim();
-function mzApplyCustomItemName(tr, val){
+function mzApplyCustomItemName(tr, val, force){
   if(tr) tr.__mzCustomT = null;
   if(!tr || !tr.isConnected) return;
   const inp = tr.querySelector('.item-input');
   if(inp && inp.value.trim() !== val) return; // انكتب شي تاني بعدين
+  // 2026-12-23: لسا عم يختار من قائمة البنود ← منستنى لحتى يطلع من الخانة (هالسطر فوق الجدول كان يحرّك الصفحة ويسكّر القائمة)
+  if(!force && inp && document.activeElement === inp && mzDD.inp === inp){ tr.__mzCustomPend = val; return; }
   if(val && ITEMS.some(it => mzNameKey(it.en) === mzNameKey(val))) return;
   const prev = tr.dataset.itemName || '';
   if(mzNameKey(prev) === mzNameKey(val)) return;
@@ -3728,33 +3733,192 @@ function mzItemKeyPick(el){
   return idx;
 }
 function handleRowEnter(e){
-  if(e.target && e.target.matches && e.target.matches('.item-input') && (e.key === 'Tab' || e.key === 'Enter') && !e.shiftKey){
-    const el = e.target;
-    if(e.key === 'Tab'){ setTimeout(() => { try{ mzItemKeyPick(el); }catch(_){} }, 0); return; }
+  const t = e.target;
+  // ⌨️ 2026-12-23: الأسهم / Esc جوّا قائمة البنود
+  if(t && t.matches && t.matches('.item-input') && mzDD.inp === t && mzDD.open){
+    if(e.key === 'ArrowDown' || e.key === 'ArrowUp'){ e.preventDefault(); mzDDMove(e.key === 'ArrowDown' ? 1 : -1); return; }
+    if(e.key === 'Escape'){ e.preventDefault(); mzDDClose(); return; }
+  }
+  if(t && t.matches && t.matches('.item-input') && (e.key === 'Tab' || e.key === 'Enter') && !e.shiftKey){
+    const el = t;
+    // البند المعلّم بالقائمة بينختار فوراً (قبل ما ينتقل المؤشر)
+    let r = mzDDPickHighlighted(el);
+    if(e.key === 'Tab'){ // Tab: بيختار وبيكمّل عالخانة يلي بعدها (العرض) - انتقال المتصفح العادي
+      mzDDClose();
+      if(r === -1) setTimeout(() => { try{ mzItemKeyPick(el); }catch(_){} }, 0);
+      return;
+    }
     e.preventDefault();
+    mzDDClose();
     setTimeout(() => {
-      let r = -1; try{ r = mzItemKeyPick(el); }catch(_){}
+      if(r === -1){ try{ r = mzItemKeyPick(el); }catch(_){} }
       if(document.body.classList.contains('mode-mobile')){ focusNextInRow(el); return; }
       const tr = el.closest('tr'), w = tr && tr.querySelector('.w-input');
       if(r !== -1 && w && !String(w.value || '').trim()){ w.focus(); if(w.select) w.select(); return; } // البند انختار ← عالعرض مباشرة
-      addRowFrom(tr);
+      mzGoDown(el);
     }, 0);
     return;
   }
   if(e.key === 'Enter'){
     e.preventDefault();
     if(document.body.classList.contains('mode-mobile')){
-      focusNextInRow(e.target);
-    } else if(e.target.matches('.w-input')){
-      const tr = e.target.closest('tr');
-      const h = tr && tr.querySelector('.h-input');
-      if(h){ h.focus(); if(h.select) h.select(); return; }
-      addRowFrom(e.target.closest('tr'));
+      focusNextInRow(t);
     } else {
-      addRowFrom(e.target.closest('tr'));
+      // 🐞 2026-12-23 (حمدي: "اكبس انتر عم ينزلني لآخر الجدول. هو لازم ينزلني للسطر اللي بعده"):
+      // Enter بينزل عالسطر يلي تحتو (متل الإكسل)، وبس إذا ما في سطر تحت بينضاف سطر جديد.
+      mzGoDown(t);
     }
   }
 }
+const MZ_ROW_COLS = ['.item-input', '.w-input', '.h-input', '.qty-input', '.price', '.line-total'];
+function mzRowColOf(el){ return MZ_ROW_COLS.find(c => el && el.matches && el.matches(c)) || '.item-input'; }
+// الخانة يلي فتت منها عالسطر: إذا مشيت بالـTab لليمين وبعدين Enter، بتنزل عأول خانة بلّشت منها (متل الإكسل)
+document.addEventListener('focusin', function(e){
+  const t = e.target; if(!t || !t.closest || !t.closest('#qty-rows')) return;
+  const tr = t.closest('tr'); if(!tr) return;
+  const from = e.relatedTarget, fromTr = from && from.closest ? from.closest('tr') : null;
+  if(fromTr !== tr) tr.__mzEntryCol = mzRowColOf(t);
+}, true);
+function mzNextQtyRow(tr){
+  let n = tr ? tr.nextElementSibling : null;
+  while(n && (!n.querySelector('.item-input') || n.offsetParent === null)) n = n.nextElementSibling;
+  return n;
+}
+function mzGoDown(el){
+  const tr = el && el.closest('tr'); if(!tr) return;
+  const next = mzNextQtyRow(tr);
+  if(!next){ addRowFrom(tr); return; }
+  const col = tr.__mzEntryCol || mzRowColOf(el);
+  const target = next.querySelector(col) || next.querySelector('.item-input');
+  if(!target) return;
+  next.__mzEntryCol = col;
+  target.focus(); if(target.select) target.select();
+  try{ target.scrollIntoView({ block: 'nearest' }); }catch(_){}
+}
+
+/* 🧾 2026-12-23 - بلاغ حمدي: "لمّا عم بكبس على الجدول أو لمّا عم باكتب أي حرف عم تطلع لي القائمة بعدين عم تختفي".
+   القائمة كانت قائمة المتصفح نفسه (datalist): بتنسكّر لحالها مع أي حركة بالصفحة (فتحة الكيبورد عالموبايل، أو سطر
+   «توريد وتركيب» يلي كان ينضاف فوق الجدول بعد كل وقفة كتابة)، وما في طريقة نخليها مفتوحة. هلق القائمة تبعنا:
+   بتضل مفتوحة لحتى تختار (أو تطلع من الخانة / Esc)، بتلحق الخانة إذا الصفحة تحركت، الأسهم بتمشي فيها،
+   والـTab والـEnter بياخدوا البند المعلّم. */
+const mzDD = { inp: null, open: false, list: [], sel: -1, box: null, touching: false };
+function mzDDBox(){
+  if(mzDD.box) return mzDD.box;
+  const box = document.createElement('div'); box.id = 'mzItemDD'; box.className = 'mzid-box'; box.style.display = 'none';
+  box.setAttribute('role', 'listbox');
+  // الكبسة جوّا القائمة ما بتاخد التركيز من الخانة (ولا بتسكّر الكيبورد) - والتمرير بالإصبع بيضل شغّال
+  ['pointerdown', 'mousedown'].forEach(ev => box.addEventListener(ev, function(e){ e.preventDefault(); }));
+  box.addEventListener('click', function(e){
+    const it = e.target.closest('.mzid-it'); if(!it || !mzDD.inp) return;
+    const el = mzDD.inp, i = +it.dataset.i;
+    mzDDPick(el, mzDD.list[i]); mzDDClose();
+    const w = el.closest('tr') && el.closest('tr').querySelector('.w-input');
+    if(w && !String(w.value || '').trim() && !document.body.classList.contains('mode-mobile')){ w.focus(); if(w.select) w.select(); }
+    else el.focus();
+  });
+  document.body.appendChild(box); mzDD.box = box; return box;
+}
+function mzItemMatches(raw){
+  const q = String(raw || '').toLowerCase().replace(/[\s\u00a0]+/g, ' ').trim();
+  const all = ITEMS.map((it, i) => i).filter(i => ITEMS[i] && (ITEMS[i].en || ITEMS[i].ar));
+  if(!q) return all;
+  const toks = q.split(' ').filter(Boolean);
+  const first = [], word = [], rest = [];
+  all.forEach(i => {
+    const en = String(ITEMS[i].en || '').toLowerCase(), ar = String(ITEMS[i].ar || '').toLowerCase(), hay = en + ' | ' + ar;
+    if(en.indexOf(q) === 0 || ar.indexOf(q) === 0) first.push(i);
+    else if(!toks.every(t => hay.indexOf(t) > -1)) return;
+    else if((' ' + hay).indexOf(' ' + toks[0]) > -1) word.push(i);
+    else rest.push(i);
+  });
+  return first.concat(word, rest);
+}
+function mzDDEsc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function mzDDRender(el){
+  if(!el || !el.isConnected){ mzDDClose(); return; }
+  const box = mzDDBox();
+  const val = el.value.trim();
+  const list = mzItemMatches(val);
+  const exact = val && list.length === 1 && mzItemKey(ITEMS[list[0]].en) === mzItemKey(val);
+  if(!list.length || exact){ box.style.display = 'none'; mzDD.open = false; mzDD.inp = el; mzDD.list = []; mzDD.sel = -1; return; }
+  mzDD.inp = el; mzDD.list = list.slice(0, 80);
+  // الأول معلّم (Tab/Enter بياخدو) - إلا إذا الخانة فاضية (لسا ما كتبت شي)
+  const cur = mzDD.list.findIndex(i => mzItemKey(ITEMS[i].en) === mzItemKey(val));
+  mzDD.sel = val ? (cur > -1 ? cur : 0) : -1;
+  box.innerHTML = mzDD.list.map((ix, i) => {
+    const it = ITEMS[ix];
+    return '<div class="mzid-it' + (i === mzDD.sel ? ' on' : '') + '" role="option" data-i="' + i + '"><b dir="ltr">' + mzDDEsc(it.en || it.ar) + '</b>' + (it.ar && it.en ? '<small dir="rtl">' + mzDDEsc(it.ar) + '</small>' : '') + '</div>';
+  }).join('') + (list.length > mzDD.list.length ? '<div class="mzid-more">+' + (list.length - mzDD.list.length) + ' … كمّل كتابة لتقلّ القائمة</div>' : '');
+  box.style.display = 'block'; mzDD.open = true;
+  mzDDPlace();
+  const on = box.querySelector('.mzid-it.on'); if(on) box.scrollTop = Math.max(0, on.offsetTop - 4); else box.scrollTop = 0;
+}
+function mzDDPlace(){
+  const el = mzDD.inp, box = mzDD.box; if(!mzDD.open || !el || !box) return;
+  if(!el.isConnected || el.offsetParent === null){ mzDDClose(); return; }
+  const r = el.getBoundingClientRect();
+  const vv = window.visualViewport, vh = vv ? vv.height + vv.offsetTop : window.innerHeight;
+  const width = Math.min(Math.max(r.width, 300), (vv ? vv.width : window.innerWidth) - 16);
+  const below = vh - r.bottom - 8, above = r.top - 8;
+  const up = below < 160 && above > below;
+  const maxH = Math.max(120, Math.min(320, up ? above : below));
+  box.style.maxHeight = maxH + 'px';
+  box.style.width = width + 'px';
+  let left = window.scrollX + r.left; const maxLeft = window.scrollX + (vv ? vv.offsetLeft + vv.width : window.innerWidth) - width - 8;
+  box.style.left = Math.max(window.scrollX + 8, Math.min(left, maxLeft)) + 'px';
+  if(up){ box.style.top = (window.scrollY + r.top - Math.min(maxH, box.scrollHeight) - 4) + 'px'; }
+  else box.style.top = (window.scrollY + r.bottom + 2) + 'px';
+}
+function mzDDClose(){
+  const was = mzDD.inp;
+  if(mzDD.box) mzDD.box.style.display = 'none';
+  mzDD.open = false; mzDD.list = []; mzDD.sel = -1; mzDD.inp = null;
+  if(was) mzFlushPendingCustomName(was);
+}
+function mzDDMove(d){
+  if(!mzDD.open || !mzDD.list.length) return;
+  mzDD.sel = Math.max(0, Math.min(mzDD.list.length - 1, mzDD.sel + d));
+  const els = mzDD.box.querySelectorAll('.mzid-it');
+  els.forEach((x, i) => x.classList.toggle('on', i === mzDD.sel));
+  const on = els[mzDD.sel]; if(on){ const b = mzDD.box; if(on.offsetTop < b.scrollTop) b.scrollTop = on.offsetTop; else if(on.offsetTop + on.offsetHeight > b.scrollTop + b.clientHeight) b.scrollTop = on.offsetTop + on.offsetHeight - b.clientHeight; }
+}
+function mzDDPick(el, ix){
+  if(!el || ix == null || !ITEMS[ix]) return -1;
+  const tr = el.closest('tr'); if(tr){ clearTimeout(tr.__mzCustomT); tr.__mzCustomT = null; tr.__mzCustomPend = null; }
+  el.value = ITEMS[ix].en;
+  onItemTextInput(el);
+  try{ el.dispatchEvent(new Event('change', { bubbles: true })); }catch(_){}
+  return ix;
+}
+// Tab/Enter: البند المعلّم بالقائمة (إذا مفتوحة عهالخانة). بيرجّع -1 إذا ما في شي معلّم
+function mzDDPickHighlighted(el){
+  if(!(mzDD.open && mzDD.inp === el && mzDD.sel >= 0 && mzDD.list[mzDD.sel] != null)) return -1;
+  const ix = mzDD.list[mzDD.sel];
+  if(mzItemKey(ITEMS[ix].en) === mzItemKey(el.value)) return -2;
+  return mzDDPick(el, ix);
+}
+// اسم مكتوب بإيد (مش من القائمة) ما بينطبق عـ«توريد وتركيب» وهو لسا عم يختار من القائمة - بس يطلع من الخانة
+function mzFlushPendingCustomName(el){
+  const tr = el && el.closest && el.closest('tr'); if(!tr || tr.__mzCustomPend == null) return;
+  tr.__mzCustomPend = null;
+  const v = el.value.trim();
+  if(v && ITEMS.some(it => mzNameKey(it.en) === mzNameKey(v))) return;
+  mzApplyCustomItemName(tr, v, true);
+}
+(function(){
+  const isItem = t => t && t.matches && t.matches('#qty-rows .item-input');
+  document.addEventListener('focusin', function(e){ if(isItem(e.target) && !e.target.readOnly && !e.target.disabled) mzDDRender(e.target); }, true);
+  document.addEventListener('click', function(e){ if(isItem(e.target) && (!mzDD.open || mzDD.inp !== e.target)) mzDDRender(e.target); }, true);
+  document.addEventListener('input', function(e){ if(isItem(e.target) && e.isTrusted) mzDDRender(e.target); }, true);
+  document.addEventListener('focusout', function(e){
+    if(!isItem(e.target)) return;
+    const el = e.target;
+    setTimeout(function(){ if(document.activeElement === el) return; if(mzDD.inp === el) mzDDClose(); else mzFlushPendingCustomName(el); }, 0);
+  }, true);
+  let raf = 0; const re = function(){ if(!mzDD.open || raf) return; raf = requestAnimationFrame(function(){ raf = 0; mzDDPlace(); }); };
+  window.addEventListener('scroll', re, true); window.addEventListener('resize', re);
+  try{ if(window.visualViewport){ window.visualViewport.addEventListener('resize', re); window.visualViewport.addEventListener('scroll', re); } }catch(_){}
+})();
 
 /* ---------- تعبير حسابي بأي حقل مقاس (1200+350-50 وبيصير 1500 لوحدو) ----------
    بدل ما نكرر نفس المنطق بكل حقل مقاس بالسيستم، عملنا فنكشنات مشتركة:
@@ -3846,7 +4010,7 @@ function addQtyRow(w='',h='',qty='1',price='', selectedIdx=-1){
     <td class="elevation-cell"></td>
     <td class="row-num"></td>
     <td class="row-code">${qtyCount}</td>
-    <td><input class="item-input" list="items-datalist" value="${initialItemVal}" placeholder="Type or pick / اكتب أو اختر..." oninput="onItemTextInput(this)" onkeydown="handleRowEnter(event)" enterkeyhint="next"></td>
+    <td><input class="item-input" autocomplete="off" value="${initialItemVal}" placeholder="Type or pick / اكتب أو اختر..." oninput="onItemTextInput(this)" onkeydown="handleRowEnter(event)" enterkeyhint="next"></td>
     <td><input class="w-input" value="${mzEscAttrFull(w)}" oninput="restrictToNumbersAndPlus(this); onDimensionInput(this)" onkeydown="handleRowEnter(event)" onblur="evalSumExpression(this)" enterkeyhint="next"></td>
     <td><input class="h-input" value="${mzEscAttrFull(h)}" oninput="restrictToNumbersAndPlus(this); onDimensionInput(this)" onkeydown="handleRowEnter(event)" onblur="evalSumExpression(this)" enterkeyhint="done"></td>
     <td><input class="qty-input" value="${mzEscAttrFull(qty)}" oninput="onDimensionInput(this)" onkeydown="handleRowEnter(event)" enterkeyhint="done"></td>
@@ -5895,7 +6059,9 @@ function pushQuotationHistorySnapshotNow(force){
     }
   }
   try{
-    const snap = JSON.stringify(captureFullQuotationData());
+    let snapData; window.__mzSnapSoft = true;
+    try{ snapData = captureFullQuotationData(); } finally { window.__mzSnapSoft = false; }
+    const snap = JSON.stringify(snapData);
     lastQuotationSnapshotAt = Date.now();
     if(mzSnapKey(snap) === mzSnapKey(lastQuotationSnapshotJson)) return; // ما تغيّر شي فعليًا (مثلاً focus/blur بدون تعديل) - نتجاهل بصمة الوقت quotationSavedAt لأنها بتتغيّر بكل التقاط
     if(lastQuotationSnapshotJson !== null){
@@ -27189,6 +27355,16 @@ window.onShowerSideWidthChange = onShowerSideWidthChange;
 
 <style>
 /* 🔎 2026-11-08: اقتراح الزبون من سجل العروض السابقة (طلب حمدي) - مخفي بالطباعة والـPDF */
+.mzid-box{position:absolute;z-index:99991;background:#fff;color:#1f2937;border:1px solid #c7cdd6;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.2);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;font-family:inherit;touch-action:pan-y}
+.mzid-it{padding:9px 12px;cursor:pointer;border-bottom:1px solid #f1f5f9;font-size:13.5px;line-height:1.35;text-align:left;user-select:none;-webkit-user-select:none}
+.mzid-it:last-child{border-bottom:0}
+.mzid-it.on{background:#e0e7ff}
+@media (hover:hover){.mzid-it:hover{background:#eef2ff}}
+.mzid-it b{display:block;font-weight:600}
+.mzid-it small{display:block;color:#6b7280;font-size:12px;text-align:right}
+.mzid-more{padding:6px 12px;color:#6b7280;font-size:12px;text-align:center}
+body.pdf-capturing #mzItemDD{display:none !important}
+@media print{#mzItemDD{display:none !important}}
 .mzcs-box{position:absolute;z-index:99990;background:#fff;color:#1f2937;border:1px solid #d1d5db;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.18);max-height:320px;overflow:auto;direction:rtl;font-family:inherit;min-width:280px}
 .mzcs-it{padding:8px 12px;cursor:pointer;border-bottom:1px solid #f1f5f9;font-size:13px;line-height:1.5;text-align:right}
 .mzcs-it:last-child{border-bottom:0}

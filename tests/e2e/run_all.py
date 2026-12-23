@@ -5578,6 +5578,82 @@ async def t_item_keypick(p, b, port):
     check(not errs, 'بلا أخطاء ' + str(errs[:3]))
     await ctx.close()
 
+async def t_item_dropdown(p, b, port):
+    """🧾 2026-12-23 حمدي: قائمة الأصناف كانت تطلع وتختفي؛ Tab بيختار وبيروح يمين؛ Enter بينزل للسطر يلي بعدو (مش لآخر الجدول)"""
+    print('• قائمة الأصناف بعرض السعر: بتضل مفتوحة، Tab يمين، Enter للسطر يلي تحت')
+    VIS = "(function(){ var b = document.getElementById('mzItemDD'); return !!b && b.style.display !== 'none' && b.querySelectorAll('.mzid-it').length > 0; })()"
+    ON = "(function(){ var o = document.querySelector('#mzItemDD .mzid-it.on'); return o ? o.querySelector('b').textContent : ''; })()"
+    ACT = "(function(){ var a = document.activeElement, tr = a && a.closest('tr'); var rows = Array.prototype.slice.call(document.querySelectorAll('#qty-rows tr')); return [a ? a.className : '', rows.indexOf(tr), rows.length]; })()"
+    SUP = "Array.prototype.map.call(document.querySelectorAll('#supply-rows .bi-row'), function(r){ return r.dataset.linkedItem || ''; })"
+    ctx = await new_ctx(p, b); pg = await ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
+    # مسودة محفوظة بلا أسماء أصناف (مقاسات بس) - متل حالة حمدي
+    await open_tool(pg, port, [[1000, 1200, ''], [1500, 1200, ''], [2000, 1200, '']])
+    await pg.evaluate("Array.prototype.forEach.call(document.querySelectorAll('#qty-rows tr'), function(tr){ if(!tr.querySelector('.w-input').value) tr.remove(); }); renumber(); recalc();")
+    n0 = (await pg.evaluate(ACT))[2]
+    inps = await pg.query_selector_all('#qty-rows tr .item-input')
+    await inps[0].click(); await pg.wait_for_timeout(400)
+    check(await pg.evaluate(VIS) and await pg.evaluate("document.querySelectorAll('#mzItemDD .mzid-it').length") >= 20, 'كبسة عالخانة الفاضية: القائمة بتطلع بكل الأصناف')
+    await pg.wait_for_timeout(1500)
+    check(await pg.evaluate(VIS), 'بعد ثانية ونص: القائمة لسا مفتوحة')
+    sup0 = await pg.evaluate(SUP)
+    for ch in 'hin':
+        await pg.keyboard.type(ch); await pg.wait_for_timeout(900)
+    check(await pg.evaluate(VIS) and (await pg.evaluate(ON)) == 'Hinged Window', 'كتبت «hin» بوقفات: القائمة مفتوحة والمعلّم Hinged Window ' + await pg.evaluate(ON))
+    sup1 = await pg.evaluate(SUP); check(sup1 == sup0, 'وهو عم يختار ما انضاف شي فوق الجدول (ما بتتحرك الصفحة) ' + str([sup0, sup1]))
+    check(await pg.evaluate("Array.prototype.every.call(document.querySelectorAll('#qty-rows .item-input'), function(i){ return !i.getAttribute('list'); })"), 'ما عاد في قائمة المتصفح (datalist) عخانات البنود')
+    await pg.evaluate("window.scrollBy(0, 40)"); await pg.wait_for_timeout(200)
+    pos = await pg.evaluate("(function(){ var r = document.activeElement.getBoundingClientRect(), d = document.getElementById('mzItemDD').getBoundingClientRect(); return Math.abs(d.top - r.bottom) < 6 || Math.abs(d.bottom - r.top) < 6; })()")
+    check(await pg.evaluate(VIS) and pos, 'الصفحة تحركت: القائمة لحقت الخانة وما تسكّرت')
+    await pg.keyboard.press('ArrowDown'); await pg.wait_for_timeout(100)
+    picked = await pg.evaluate(ON)
+    check(picked and picked != 'Hinged Window', 'سهم لتحت بيعلّم يلي بعدو ' + picked)
+    await pg.keyboard.press('Tab'); await pg.wait_for_timeout(300)
+    a = await pg.evaluate(ACT)
+    check(await inps[0].input_value() == picked and a[0].startswith('w-input') and a[1] == 0 and not await pg.evaluate(VIS), 'Tab: اختار المعلّم وراح عالعرض بنفس السطر ' + str(a))
+    await pg.keyboard.press('Tab'); await pg.keyboard.press('Tab'); await pg.keyboard.press('Tab'); await pg.wait_for_timeout(150)
+    a = await pg.evaluate(ACT)
+    check(a[0].startswith('price') and a[1] == 0, 'Tab Tab Tab: الطول ← العدد ← السعر ' + str(a))
+    await pg.keyboard.type('120'); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(300)
+    a = await pg.evaluate(ACT)
+    check(a[0].startswith('item-input') and a[1] == 1 and a[2] == n0, 'Enter من السعر: نزل عخانة الصنف بالسطر التاني (مش لآخر الجدول، وما انضاف سطر) ' + str(a))
+    check(await pg.evaluate(VIS), 'وطلعتلو القائمة عالسطر الجديد')
+    await pg.keyboard.type('pivot'); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(300)
+    a = await pg.evaluate(ACT)
+    v1 = await inps[1].input_value()
+    check('Pivot' in v1 and a[0].startswith('item-input') and a[1] == 2, 'Enter عالصنف (العرض معبّى): اختار البند ونزل للسطر يلي بعدو ' + v1 + ' ' + str(a))
+    await pg.keyboard.press('Escape'); await pg.wait_for_timeout(100)
+    check(not await pg.evaluate(VIS), 'Esc بيسكّر القائمة')
+    ws = await pg.query_selector_all('#qty-rows tr .w-input')
+    await ws[0].click(); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(200)
+    a = await pg.evaluate(ACT)
+    check(a[0].startswith('w-input') and a[1] == 1, 'Enter بالعرض: بينزل عالعرض بالسطر يلي تحت ' + str(a))
+    last = (await pg.query_selector_all('#qty-rows tr input.price'))[-1]
+    await last.click(); await pg.keyboard.press('Enter'); await pg.wait_for_timeout(500)
+    a = await pg.evaluate(ACT)
+    check(a[2] == n0 + 1 and a[1] == n0, 'Enter بآخر سطر: بيضيف سطر جديد تحت ' + str(a))
+    # اسم مكتوب بإيد: بينضاف عـ«توريد وتركيب» بس يطلع من الخانة
+    it3 = (await pg.query_selector_all('#qty-rows tr .item-input'))[2]
+    await it3.click(); await pg.keyboard.type('بند خاص تجربة'); await pg.wait_for_timeout(900)
+    check('بند خاص تجربة' not in await pg.evaluate(SUP), 'اسم بإيد وهو لسا بالخانة: ما انضاف فوق')
+    await (await pg.query_selector_all('#qty-rows tr .h-input'))[2].click(); await pg.wait_for_timeout(300)
+    check('بند خاص تجربة' in await pg.evaluate(SUP), 'طلع من الخانة: انضاف عـ«توريد وتركيب»')
+    check(not errs, 'بلا أخطاء ' + str(errs[:3]))
+    await ctx.close()
+    # 📱 موبايل باللمس
+    ctx = await new_ctx(p, b, mobile=True); pg = await ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
+    await open_tool(pg, port, [[1000, 1200, '']])
+    await pg.evaluate("try{ setMode('mobile'); }catch(e){}"); await pg.wait_for_timeout(300)
+    inp = (await pg.query_selector_all('#qty-rows tr .item-input'))[-1]
+    await inp.tap(); await pg.wait_for_timeout(1500)
+    check(await pg.evaluate(VIS), '📱 لمسة عالخانة: القائمة بتطلع وبتضل')
+    await pg.keyboard.type('slid'); await pg.wait_for_timeout(900)
+    opt = await pg.query_selector('#mzItemDD .mzid-it')
+    name = await opt.evaluate("e => e.querySelector('b').textContent")
+    await opt.tap(); await pg.wait_for_timeout(400)
+    check(await inp.input_value() == name and not await pg.evaluate(VIS), '📱 لمسة عالبند: انختار ' + name)
+    check(not errs, '📱 بلا أخطاء ' + str(errs[:3]))
+    await ctx.close()
+
 async def t_slow_diag(p, b, port):
     """🐢 2026-12-19 حمدي: الصفحة عم تعلق بعرض أكتر من 10 بنود ← مراقب بيلقط التعليق وبيبيّن شو كان شغّال"""
     print('• مراقب التعليق (🐢): بيلقط الفنكشن يلي علّقت وما بيطلع بالشغل العادي')
@@ -5931,7 +6007,7 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(**({'executable_path': os.environ['MZ_CHROMIUM'], 'args': ['--no-sandbox']} if os.environ.get('MZ_CHROMIUM') else {}))
         only = sys.argv[sys.argv.index('--only') + 1].split(',') if '--only' in sys.argv else None
-        for fn, args in [(t_types_and_roundtrip, ()), (t_slow_diag, ()), (t_item_keypick, ()), (t_old_misguessed, ()), (t_handrail_plan, ()), (t_handrail_template, ()), (t_note_pdf_import, ()), (t_supply_item_change, ()), (t_syria_wording, ()), (t_quote_options, ()), (t_glass_partition, ()), (t_dup_quote_new_client, ()), (t_glass_on_sketch, ()), (t_hr_print_total, ()), (t_row_insert_below, ()), (t_items_manager_audit, ()), (t_print_hides_toasts, ()), (t_plan_any_item, ()), (t_wd_header_toggle, ()), (t_shower_mount, ()), (t_design_partial_ref, ()), (t_handrail_draw, (False,)), (t_handrail_draw, (True,)), (t_edit_panel, (False,)), (t_edit_panel, (True,)), (t_catalog, ()), (t_drive_proxy, ()),
+        for fn, args in [(t_types_and_roundtrip, ()), (t_slow_diag, ()), (t_item_keypick, ()), (t_item_dropdown, ()), (t_old_misguessed, ()), (t_handrail_plan, ()), (t_handrail_template, ()), (t_note_pdf_import, ()), (t_supply_item_change, ()), (t_syria_wording, ()), (t_quote_options, ()), (t_glass_partition, ()), (t_dup_quote_new_client, ()), (t_glass_on_sketch, ()), (t_hr_print_total, ()), (t_row_insert_below, ()), (t_items_manager_audit, ()), (t_print_hides_toasts, ()), (t_plan_any_item, ()), (t_wd_header_toggle, ()), (t_shower_mount, ()), (t_design_partial_ref, ()), (t_handrail_draw, (False,)), (t_handrail_draw, (True,)), (t_edit_panel, (False,)), (t_edit_panel, (True,)), (t_catalog, ()), (t_drive_proxy, ()),
                          (t_share_pdf, ()), (t_deck3d, ()), (t_acct_partners, ()), (t_share_pick, ()), (t_cad_import, ()), (t_quotes_server, ()), (t_company, ()), (t_fx_bar, ()), (t_acct_ai, ()), (t_acct_en, ()), (t_acct_review, ()), (t_dash_en, ()), (t_auth_headers, ()), (t_payroll_auto, ()), (t_warranty_template, ()), (t_hr3d_toolbar, ()), (t_print_titles, ()), (t_dash_accountant, ()), (t_quote_status, ()), (t_tickets, ()), (t_sliding_ids, ()), (t_view_version, ()), (t_shower_wall, ()), (t_camera_quad, ()), (t_house3d, ()), (t_room3d_scenes, ()), (t_room_open_seg, ()), (t_room_giy3d, ()), (t_house3d_items, ()), (t_louver_roof, ()), (t_merge_rows, ()), (t_subtotals, ()), (t_guillotine, ()), (t_real3d, ()), (t_real3d_pergola, ()), (t_pergola_posts, ()), (t_hr_sizes_steppers, ()), (t_survey, ()), (t_cutplan, ()), (t_install_checklist, ()), (t_techcat, ()), (t_catalog_manage, ()), (t_techcat_video_edit, ()), (t_drafts_back, ()), (t_back_button, ()), (t_design_new_item_confirm, ()), (t_mobile_delete_item, ()), (t_refresh_restore, ()), (t_items_sync, ()), (t_dash_items_mgr, ()), (t_activity_log, ()), (t_proc_products, ()), (t_proc_bars, ()), (t_collections, ()), (t_acct_statement_wa, ()), (t_acct_syp_invoice, ()), (t_owner_stale_session, ()), (t_new_device_login, ()), (t_dash_seed_load, ()), (t_users_columns, ()), (t_save_speed, ()), (t_fast_save, ()), (t_fast_save_real_pdf, ()), (t_wa_quote_draft, ()), (t_wa_pdf, ()), (t_price_sync, ()), (t_kitchen, ()), (t_kitchen_smart, ()), (t_kitchen_quote, ()), (t_offline_app, ()), (t_offline_acct, ()), (t_sufiya_site, (tmp,))]:
             if only and fn.__name__ not in only: continue
             await fn(p, b, port, *args)
