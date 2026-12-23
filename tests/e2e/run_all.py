@@ -2147,6 +2147,51 @@ async def t_quote_options(p, b, port):
     check(not errs, 'بلا أخطاء ' + str(errs[:2]))
     await ctx.close()
 
+async def t_branch_switch_ref(p, b, port):
+    """🔢 حمدي (2026-12-23): «صلّح تغيير الفرع» - عرض جديد بالإمارات أخد رقم مقترح، ولما يتحوّل لسوريا لازم يطلع رقم سوريا الجاي فورًا بلا 🔄"""
+    print('• تبديل الفرع بعرض جديد بيعيد اقتراح رقم الفرع الجديد')
+    ctx = await new_ctx(p, b); pg = await ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
+    pg.on('dialog', lambda d: asyncio.ensure_future(d.accept()))
+    await pg.goto(f'http://127.0.0.1:{port}/index.html'); await pg.wait_for_timeout(2500)
+    # درايف مزيّف: آخر رقم بالإمارات 225 وبسوريا 021 - الاقتراح بيرجع الجاي حسب حرف الفرع
+    await pg.evaluate("""(function(){ window.__seqCalls = [];
+      window.getGoogleAccessToken = async function(){ return 'tok'; };
+      window.computeNextReferenceSeq = async function(defaultVal){ window.__seqCalls.push(defaultVal); return /^S/i.test(defaultVal) ? '022' : '226'; };
+      window.findRefFolderIfExistsForBranch = async function(){ return false; };
+      currentDraftId = null; window.__mzRefAutoValue = null;
+      var b = document.getElementById('m-branch'); b.value = 'uae'; onBranchChange();
+      var r = document.getElementById('m-ref'); r.value = 'M-Q-' + new Date().getFullYear().toString().slice(-2) + '0'; })()""")
+    yy = await pg.evaluate("new Date().getFullYear().toString().slice(-2)")
+    await pg.evaluate("autoSuggestNextReference()"); await pg.wait_for_timeout(400)
+    ref = lambda: pg.evaluate("document.getElementById('m-ref').value")
+    v = await ref(); check(v == f'M-Q-{yy}0226', 'عرض جديد بالإمارات: الرقم المقترح ' + v)
+    async def switch(br):
+        await pg.evaluate("(function(br){ var b = document.getElementById('m-branch'); b.value = br; onBranchChange(); })(%s)" % json.dumps(br)); await pg.wait_for_timeout(400)
+    await switch('syria'); v = await ref()
+    check(v == f'S-Q-{yy}0022', 'تحويل لسوريا: رقم سوريا الجاي فورًا بلا 🔄 ' + v)
+    await switch('uae'); v = await ref()
+    check(v == f'M-Q-{yy}0226', 'رجوع للإمارات: رقم الإمارات الجاي ' + v)
+    # رقم مكتوب باليد: بيتبدل الحرف بس ومنحافظ على التسلسل متل قبل
+    await pg.evaluate("document.getElementById('m-ref').value = 'M-Q-%s0500'" % yy)
+    await switch('syria'); v = await ref()
+    check(v == f'S-Q-{yy}0500', 'رقم مكتوب باليد بيضل نفس التسلسل ' + v)
+    await switch('uae')
+    # عرض/مسودة مفتوحة (محفوظة): الرقم ما بيتغيّر حتى لو كان مقترح
+    await pg.evaluate("document.getElementById('m-ref').value = 'M-Q-%s0'; window.__mzRefAutoValue = null" % yy)
+    await pg.evaluate("autoSuggestNextReference()"); await pg.wait_for_timeout(400)
+    await pg.evaluate("currentDraftId = 'dmytest123'")
+    await switch('syria'); v = await ref()
+    check(v == f'S-Q-{yy}0226', 'مسودة محفوظة: الرقم ما بينعاد اقتراحه (بيتبدل الحرف بس) ' + v)
+    await pg.evaluate("currentDraftId = null")
+    await switch('uae')
+    # بعد فتح عرض من الحفظ: الرقم يلي انفتح ما بيتغيّر
+    await pg.evaluate("document.getElementById('m-ref').value = 'M-Q-%s0'; window.__mzRefAutoValue = null" % yy)
+    await pg.evaluate("autoSuggestNextReference()"); await pg.wait_for_timeout(400)
+    await pg.evaluate("(function(){ var d = captureFullQuotationData(); d.draftId = null; applyFullQuotationData(d); })()"); await pg.wait_for_timeout(1500)
+    check(await pg.evaluate("window.__mzRefAutoValue === null"), 'فتح عرض بيلغي علامة «رقم مقترح»')
+    check(not errs, 'بلا أخطاء ' + str(errs[:2]))
+    await ctx.close()
+
 async def t_syria_wording(p, b, port):
     """🇸🇾 حمدي: "كل البنود اللي بتخص سوريا مش عازلة للحرارة ماعدا ال GXI ... وكل شي مكتوب Guardian لازم يستبدل بكلمة سعودي" """
     print('• عرض سوريا: بلا عزل حراري (إلا GXI) + زجاج سعودي')
@@ -6158,7 +6203,7 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(**({'executable_path': os.environ['MZ_CHROMIUM'], 'args': ['--no-sandbox']} if os.environ.get('MZ_CHROMIUM') else {}))
         only = sys.argv[sys.argv.index('--only') + 1].split(',') if '--only' in sys.argv else None
-        for fn, args in [(t_types_and_roundtrip, ()), (t_slow_diag, ()), (t_item_keypick, ()), (t_item_dropdown, ()), (t_idle_no_snapshot_loop, ()), (t_app_icons, ()), (t_old_misguessed, ()), (t_handrail_plan, ()), (t_handrail_template, ()), (t_note_pdf_import, ()), (t_supply_item_change, ()), (t_syria_wording, ()), (t_quote_options, ()), (t_glass_partition, ()), (t_dup_quote_new_client, ()), (t_glass_on_sketch, ()), (t_hr_print_total, ()), (t_row_insert_below, ()), (t_items_manager_audit, ()), (t_print_hides_toasts, ()), (t_plan_any_item, ()), (t_wd_header_toggle, ()), (t_shower_mount, ()), (t_design_partial_ref, ()), (t_handrail_draw, (False,)), (t_handrail_draw, (True,)), (t_edit_panel, (False,)), (t_edit_panel, (True,)), (t_catalog, ()), (t_drive_proxy, ()),
+        for fn, args in [(t_types_and_roundtrip, ()), (t_slow_diag, ()), (t_item_keypick, ()), (t_item_dropdown, ()), (t_idle_no_snapshot_loop, ()), (t_app_icons, ()), (t_old_misguessed, ()), (t_handrail_plan, ()), (t_handrail_template, ()), (t_note_pdf_import, ()), (t_supply_item_change, ()), (t_syria_wording, ()), (t_branch_switch_ref, ()), (t_quote_options, ()), (t_glass_partition, ()), (t_dup_quote_new_client, ()), (t_glass_on_sketch, ()), (t_hr_print_total, ()), (t_row_insert_below, ()), (t_items_manager_audit, ()), (t_print_hides_toasts, ()), (t_plan_any_item, ()), (t_wd_header_toggle, ()), (t_shower_mount, ()), (t_design_partial_ref, ()), (t_handrail_draw, (False,)), (t_handrail_draw, (True,)), (t_edit_panel, (False,)), (t_edit_panel, (True,)), (t_catalog, ()), (t_drive_proxy, ()),
                          (t_share_pdf, ()), (t_deck3d, ()), (t_acct_partners, ()), (t_share_pick, ()), (t_cad_import, ()), (t_quotes_server, ()), (t_company, ()), (t_fx_bar, ()), (t_acct_ai, ()), (t_acct_en, ()), (t_acct_review, ()), (t_dash_en, ()), (t_auth_headers, ()), (t_payroll_auto, ()), (t_warranty_template, ()), (t_hr3d_toolbar, ()), (t_print_titles, ()), (t_dash_accountant, ()), (t_quote_status, ()), (t_tickets, ()), (t_sliding_ids, ()), (t_view_version, ()), (t_shower_wall, ()), (t_camera_quad, ()), (t_house3d, ()), (t_room3d_scenes, ()), (t_room_open_seg, ()), (t_room_giy3d, ()), (t_house3d_items, ()), (t_louver_roof, ()), (t_merge_rows, ()), (t_subtotals, ()), (t_guillotine, ()), (t_real3d, ()), (t_real3d_pergola, ()), (t_pergola_posts, ()), (t_hr_sizes_steppers, ()), (t_survey, ()), (t_cutplan, ()), (t_install_checklist, ()), (t_techcat, ()), (t_catalog_manage, ()), (t_techcat_video_edit, ()), (t_drafts_back, ()), (t_back_button, ()), (t_design_new_item_confirm, ()), (t_mobile_delete_item, ()), (t_refresh_restore, ()), (t_items_sync, ()), (t_dash_items_mgr, ()), (t_activity_log, ()), (t_proc_products, ()), (t_proc_bars, ()), (t_collections, ()), (t_acct_statement_wa, ()), (t_acct_syp_invoice, ()), (t_owner_stale_session, ()), (t_new_device_login, ()), (t_agent_key, ()), (t_signout, ()), (t_dash_seed_load, ()), (t_users_columns, ()), (t_save_speed, ()), (t_fast_save, ()), (t_fast_save_real_pdf, ()), (t_wa_quote_draft, ()), (t_wa_pdf, ()), (t_price_sync, ()), (t_kitchen, ()), (t_kitchen_smart, ()), (t_kitchen_quote, ()), (t_offline_app, ()), (t_offline_acct, ()), (t_sufiya_site, (tmp,))]:
             if only and fn.__name__ not in only: continue
             await fn(p, b, port, *args)
