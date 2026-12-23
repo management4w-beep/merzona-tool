@@ -156,7 +156,7 @@
   // ===== فحص تلقائي لآخر نسخة منشورة (يحل مشكلة "المتصفح عم يعرض نسخة قديمة مخزنة") =====
   // 🔔 لازم تتحدث CURRENT_VERSION هون كل مرة يصير فيها تعديل جديد على هاد الملف، بنفس الوقت يلي
   // بينحدث فيه رقم النسخة تبع "dashboard" جوا ملف version.json (لازم يترفع مع كل تحديث كمان).
-  var CURRENT_VERSION = '2026-12-23.1';
+  var CURRENT_VERSION = '2026-12-23.2';
   window.__mzVersion = CURRENT_VERSION;
   var TOOL_KEY = 'dashboard';
   var VERSION_URL = 'version.json';
@@ -545,7 +545,25 @@
     });
   }
 
+  // 🚪 2026-12-23: تسجيل خروج من هالجهاز (Dashboard.html#signout): بينهي الجلسة، بيلغي موافقة هالجهاز، وبيمسح الدخول من المتصفح.
+  // بعدها الصفحة بترجع لطلب الدخول متل جهاز جديد. جهاز المالك ما بينلغى من هون (بس بينمسح من هالمتصفح).
+  function doSignout(){
+    var overlay = buildOverlayShell();
+    overlay.querySelector('.mz-gate-box').innerHTML = '<div style="font-size:14px;color:#9aa0aa">🚪 جاري تسجيل الخروج...</div>';
+    var dev = null, tok = null;
+    try{ dev = localStorage.getItem(DEVICE_KEY); tok = localStorage.getItem(SESSION_KEY); }catch(e){}
+    var jobs = [];
+    if(tok) jobs.push(apiUsers('/users/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: tok }) }).catch(function(){}));
+    if(dev) jobs.push(apiUsers('/access/self-revoke', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ deviceToken: dev }) }).catch(function(){}));
+    Promise.all(jobs).then(function(){
+      try{ [DEVICE_KEY, STATUS_KEY, SESSION_KEY, USERNAME_KEY].forEach(function(k){ localStorage.removeItem(k); }); }catch(e){}
+      try{ history.replaceState(null, '', location.pathname + location.search); }catch(e){}
+      init();
+    });
+  }
+
   function init(){
+    if(/[#&]signout(?:$|&)/.test(location.hash) && ACCESS_SERVER_URL){ doSignout(); return; }
     if(/[#&]claude-key(?:$|&)/.test(location.hash) && ACCESS_SERVER_URL){ showAgentKeyForm(); return; }
     var deviceToken = getDeviceToken();
     var ownerToken = getOwnerTokenFromHash();
