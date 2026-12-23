@@ -156,7 +156,7 @@
   // ===== فحص تلقائي لآخر نسخة منشورة (يحل مشكلة "المتصفح عم يعرض نسخة قديمة مخزنة") =====
   // 🔔 لازم تتحدث CURRENT_VERSION هون كل مرة يصير فيها تعديل جديد على هاد الملف، بنفس الوقت يلي
   // بينحدث فيه رقم النسخة تبع "dashboard" جوا ملف version.json (لازم يترفع مع كل تحديث كمان).
-  var CURRENT_VERSION = '2026-12-22.2';
+  var CURRENT_VERSION = '2026-12-23.1';
   window.__mzVersion = CURRENT_VERSION;
   var TOOL_KEY = 'dashboard';
   var VERSION_URL = 'version.json';
@@ -500,7 +500,53 @@
     box.querySelector('#mz-gate-retry').addEventListener('click', function(){ location.reload(); });
   }
 
+  // 🤖 2026-12-23: دخول Claude الدائم (طلب حمدي: بلا موافقة ولا كلمة سر بكل مرة). بيظهر بس مع #claude-key بالرابط.
+  // Claude بيرفع ملف المفتاح (ما بينكتب بأي خانة)، والسيرفر بيعطي هالمتصفح جهاز معتمد + جلسة لحساب Claude بنفس صلاحياتو.
+  // حمدي بيوقفو من تبويب «المستخدمين» ← «دخول Claude الدائم».
+  function showAgentKeyForm(){
+    var overlay = buildOverlayShell();
+    var box = overlay.querySelector('.mz-gate-box');
+    box.innerHTML =
+      '<div style="font-size:18px;font-weight:700;margin-bottom:6px">🤖 دخول Claude</div>' +
+      '<div style="font-size:13px;color:#9aa0aa;margin-bottom:18px">دخول حساب Claude بملف المفتاح الدائم</div>' +
+      '<input id="mz-agent-file" type="file" accept=".key,.txt,text/plain" style="display:none" />' +
+      '<button id="mz-agent-btn" style="width:100%;padding:10px 12px;border-radius:8px;border:none;background:#0f88cd;color:#fff;font-size:14px;font-weight:600;cursor:pointer">اختار ملف المفتاح</button>' +
+      '<div id="mz-agent-err" style="color:#e0554f;font-size:12px;margin-top:10px;min-height:16px"></div>' +
+      '<div style="margin-top:8px"><a href="#" id="mz-agent-back" style="color:#5fb3e8;font-size:12px">دخول عادي</a></div>';
+    var input = box.querySelector('#mz-agent-file'), btn = box.querySelector('#mz-agent-btn'), err = box.querySelector('#mz-agent-err');
+    function clearHash(){ try{ history.replaceState(null, '', location.pathname + location.search); }catch(e){} }
+    box.querySelector('#mz-agent-back').addEventListener('click', function(e){ e.preventDefault(); clearHash(); init(); });
+    btn.addEventListener('click', function(){ input.value = ''; input.click(); });
+    input.addEventListener('change', function(){
+      var f = input.files && input.files[0]; if(!f) return;
+      if(f.size > 4096){ err.textContent = 'هاد مش ملف المفتاح'; return; }
+      btn.disabled = true; btn.textContent = 'جاري الدخول...'; err.textContent = '';
+      var rd = new FileReader();
+      rd.onload = function(){
+        var key = String(rd.result || '').trim();
+        apiUsers('/agent/enter', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: key }) }).then(function(r){
+          key = null;
+          if(r && r.ok && r.deviceToken && r.token){
+            try{
+              localStorage.setItem(DEVICE_KEY, r.deviceToken);
+              localStorage.setItem(STATUS_KEY, 'approved');
+            }catch(e){}
+            setSessionToken(r.token, r.username);
+            clearHash();
+            revealWithAccountCheck(r.deviceToken);
+          } else {
+            btn.disabled = false; btn.textContent = 'اختار ملف المفتاح';
+            err.textContent = (r && r.error === 'agent-key-off') ? 'دخول Claude الدائم موقوف من صفحة المستخدمين' : (r && r.error === 'wrong-key') ? 'المفتاح غلط' : ((r && r.error) || 'ما زبط الدخول');
+          }
+        }).catch(function(){ btn.disabled = false; btn.textContent = 'اختار ملف المفتاح'; err.textContent = 'تعذر الاتصال بالسيرفر'; });
+      };
+      rd.onerror = function(){ btn.disabled = false; btn.textContent = 'اختار ملف المفتاح'; err.textContent = 'ما قدرت إقرا الملف'; };
+      rd.readAsText(f);
+    });
+  }
+
   function init(){
+    if(/[#&]claude-key(?:$|&)/.test(location.hash) && ACCESS_SERVER_URL){ showAgentKeyForm(); return; }
     var deviceToken = getDeviceToken();
     var ownerToken = getOwnerTokenFromHash();
 
@@ -1356,6 +1402,7 @@ table.settlement-sign td b{ display:block; margin-bottom:6px; font-size:13px; }
         تتحكم شو الأقسام يلي يقدر يشوفها كل حساب لحاله.
       </div>
     </div>
+    <div id="mzAgentKeyCard" style="display:none;border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:14px;background:var(--paper);"></div>
     <div id="usersListStatus" style="font-size:13px;color:var(--muted);margin-bottom:10px;"></div>
     <div class="table-wrap">
       <table style="width:100%;border-collapse:collapse;font-size:13px;">
@@ -4200,6 +4247,38 @@ function showUsersView(){
   document.getElementById('usersView').style.display = 'block';
   document.getElementById('usersTabBtn').classList.add('active');
   loadUsersTable();
+  loadAgentKeyCard();
+}
+
+// 🤖 2026-12-23: دخول Claude الدائم - بيظهر بس للمالك والأدمن الكامل. «أوقف» بيقطع كل دخول Claude بالمفتاح فورًا.
+function loadAgentKeyCard(){
+  var card = document.getElementById('mzAgentKeyCard'); if(!card) return;
+  var base = merzonaServerUrl(); if(!base){ card.style.display = 'none'; return; }
+  fetch(base + '/agent-key/status?' + merzonaAdminAuthQuery(), { cache: 'no-store' })
+    .then(function(r){ return r.ok ? r.json() : null; })
+    .then(function(st){ renderAgentKeyCard(st); })
+    .catch(function(){ card.style.display = 'none'; });
+}
+function renderAgentKeyCard(st){
+  var card = document.getElementById('mzAgentKeyCard'); if(!card) return;
+  if(!st || !st.available || !st.configured){ card.style.display = 'none'; card.innerHTML = ''; return; }
+  var when = st.lastUsedAt ? new Date(st.lastUsedAt).toLocaleString('ar-SY-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' }) : 'ما فات لسا';
+  card.innerHTML =
+    '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">' +
+      '<div><div style="font-weight:700;font-size:14px;">🤖 دخول Claude الدائم: ' + (st.enabled ? '<span style="color:var(--ok)">شغّال</span>' : '<span style="color:var(--danger)">موقوف</span>') + '</div>' +
+      '<div style="font-size:12.5px;color:var(--muted);margin-top:3px;">Claude بيفوت بحسابو وبنفس صلاحياتو بلا موافقة واتساب ولا كلمة سر. آخر دخول: ' + escapeHtml(when) + '</div></div>' +
+      '<button id="mzAgentKeyBtn" class="btn" style="padding:7px 14px;border-radius:8px;border:none;cursor:pointer;font-weight:600;color:#fff;background:' + (st.enabled ? 'var(--danger)' : 'var(--ok)') + ';">' + (st.enabled ? 'أوقف دخول Claude' : 'شغّل دخول Claude') + '</button>' +
+    '</div>';
+  card.style.display = 'block';
+  document.getElementById('mzAgentKeyBtn').addEventListener('click', function(){
+    var turnOn = !st.enabled;
+    if(!turnOn && !confirm('توقف دخول Claude الدائم؟ بينقطع دخولو فورًا من كل مكان.')) return;
+    this.disabled = true;
+    fetch(merzonaServerUrl() + '/agent-key/toggle', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(merzonaAdminAuthBody({ enabled: turnOn })) })
+      .then(function(r){ return r.json(); })
+      .then(function(res){ if(res && res.ok) renderAgentKeyCard(res); else { alert((res && res.error) || 'ما زبط'); loadAgentKeyCard(); } })
+      .catch(function(){ alert('تعذر الاتصال بالسيرفر'); loadAgentKeyCard(); });
+  });
 }
 
 function loadUsersTable(){
