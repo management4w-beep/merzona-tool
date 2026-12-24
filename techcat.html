@@ -177,7 +177,7 @@ section.sys.off .tc-sw{opacity:1;background:#fdecea;border-color:#f5c2bd}
 <div class="v3" id="v3"><div class="v3b"><div class="v3h"><b id="v3t">🧊</b><span style="flex:1"></span><button type="button" onclick="TC.v3Zoom(0.8)">➕</button><button type="button" onclick="TC.v3Zoom(1.25)">➖</button><button type="button" id="v3x" style="display:none" onclick="TC.v3Explode()">💥 فكّ القطع</button><button type="button" id="v3m" style="display:none" onclick="TC.v3Move()">🚪 افتح</button><button type="button" id="v3f" style="display:none" onclick="TC.v3Full()">🧩 المقطع</button><button type="button" id="v3s" style="display:none" onclick="TC.v3Share()">🔗 شارك</button><button type="button" onclick="TC.v3Reset()">↺ رجّع</button><button type="button" onclick="TC.v3Shot()">📷 صورة</button><button type="button" onclick="TC.close3D()">✕</button></div>
 <div id="v3c" class="v3c" style="position:relative"></div><div id="v3i" style="display:none;background:#12324a;color:#fff;padding:6px 10px;font-size:14px"></div><div class="v3f"><span id="v3l"></span><span class="hint">اسحب لتدوّر · قرصة أو عجلة الماوس للزوم · إصبعين للتحريك</span></div></div></div>
 <script src="techcat-sec.js?v=2026-11-23g"></script>
-<script src="techcat-full.js?v=2026-12-24.2"></script>
+<script src="techcat-full.js?v=2026-12-24.3"></script>
 <script>
 (function(){
 'use strict';
@@ -1192,7 +1192,7 @@ window.TC = {
   v3Full(){ const k = V3MODE.key, sec = SECMAP[k]; if(!sec || !sec.full) return; V3MODE.full = !V3MODE.full; build3D(sec, document.getElementById('v3c')); },
   v3Share(){ const k = V3MODE.key, sec = SECMAP[k]; if(!sec) return; const o = V3MODE.opts || {}, u = new URL(location.href.split('#')[0].split('?')[0]);
     u.searchParams.set('s', k); u.searchParams.set('3d', '1');
-    if(sec.full && sec.full.kind === 'cw'){ ['floors', 'bays', 'side', 'tint'].forEach(f => { if(o[f] != null && o[f] !== sec.full[f]) u.searchParams.set(f === 'floors' ? 'fl' : f === 'bays' ? 'bw' : f === 'side' ? 'sd' : 'tint', o[f]); }); }
+    if(sec.full && sec.full.kind === 'cw'){ ['floors', 'bays', 'side', 'tint'].forEach(f => { if(o[f] != null && o[f] !== sec.full[f]) u.searchParams.set(f === 'floors' ? 'fl' : f === 'bays' ? 'bw' : f === 'side' ? 'sd' : 'tint', o[f]); }); if(o.vents === false) u.searchParams.set('vn', '0'); }
     const nm = (CATS.flatMap(c => c.sys).find(x => x.code === k) || {}).ar || k;
     TC.sendLink((sec.full && sec.full.kind === 'cw' ? '🏢 ' : '🧊 ') + nm + ' — ثري دي — ' + (co().nameAr || 'ميرزونا'), u.toString()); }, close3D(){ if(history.state && history.state.tcModal) history.back(); else close3D(); }, v3Reset, v3Zoom, v3Shot, v3Explode(v){ if(V3 && V3.explode) V3.explode(v); }, v3Move(v){ if(V3 && V3.move) V3.move(v); },
   toggle(code, on){
@@ -1257,7 +1257,7 @@ render();
 // 🔗 رابط ثري دي مباشر: ?s=MZ-CW-01&3d=1(&fl=8&bw=7&sd=5&tint=blue) ← بيفتح المنتج/المبنى كامل للزبون
 try{ const q = new URLSearchParams(location.search), code = q.get('s');
   if(q.get('3d') === '1' && code && code.indexOf(',') < 0 && SECMAP[code] && SECMAP[code].full){
-    const o = {}; if(q.get('fl')) o.floors = +q.get('fl'); if(q.get('bw')) o.bays = +q.get('bw'); if(q.get('sd')) o.side = +q.get('sd'); if(q.get('tint')) o.tint = q.get('tint');
+    const o = {}; if(q.get('fl')) o.floors = +q.get('fl'); if(q.get('bw')) o.bays = +q.get('bw'); if(q.get('sd')) o.side = +q.get('sd'); if(q.get('tint')) o.tint = q.get('tint'); if(q.get('vn') === '0') o.vents = false;
     setTimeout(() => TC.openFull(code, o), 300); } }catch(e){}
 fetch(SERVER + '/public/techcat-settings', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => { if(j && Array.isArray(j.hidden)){ HIDDEN = new Set(j.hidden); if(j.items && typeof j.items === 'object'){ ITEMS = j.items; applyItems(); } render(); } }).catch(() => {});
 window.addEventListener('mz-company', render);
