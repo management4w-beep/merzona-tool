@@ -174,10 +174,9 @@ section.sys.off .tc-sw{opacity:1;background:#fdecea;border-color:#f5c2bd}
 </div>
 <div class="doc" id="doc"></div>
 <div class="zoom" id="zoom" onclick="if(history.state && history.state.tcModal) history.back(); else this.style.display='none'"><img id="zoomImg" alt=""></div>
-<div class="v3" id="v3"><div class="v3b"><div class="v3h"><b id="v3t">🧊</b><span style="flex:1"></span><button type="button" onclick="TC.v3Zoom(0.8)">➕</button><button type="button" onclick="TC.v3Zoom(1.25)">➖</button><button type="button" id="v3x" style="display:none" onclick="TC.v3Explode()">💥 فكّ القطع</button><button type="button" id="v3m" style="display:none" onclick="TC.v3Move()">🚪 افتح</button><button type="button" id="v3f" style="display:none" onclick="TC.v3Full()">🧩 المقطع</button><button type="button" id="v3s" style="display:none" onclick="TC.v3Share()">🔗 شارك</button><button type="button" onclick="TC.v3Reset()">↺ رجّع</button><button type="button" onclick="TC.v3Shot()">📷 صورة</button><button type="button" onclick="TC.close3D()">✕</button></div>
+<div class="v3" id="v3"><div class="v3b"><div class="v3h"><b id="v3t">🧊</b><span style="flex:1"></span><button type="button" onclick="TC.v3Zoom(0.8)">➕</button><button type="button" onclick="TC.v3Zoom(1.25)">➖</button><button type="button" id="v3x" style="display:none" onclick="TC.v3Explode()">💥 فكّ القطع</button><button type="button" id="v3m" style="display:none" onclick="TC.v3Move()">🚪 افتح</button><button type="button" onclick="TC.v3Reset()">↺ رجّع</button><button type="button" onclick="TC.v3Shot()">📷 صورة</button><button type="button" onclick="TC.close3D()">✕</button></div>
 <div id="v3c" class="v3c" style="position:relative"></div><div id="v3i" style="display:none;background:#12324a;color:#fff;padding:6px 10px;font-size:14px"></div><div class="v3f"><span id="v3l"></span><span class="hint">اسحب لتدوّر · قرصة أو عجلة الماوس للزوم · إصبعين للتحريك</span></div></div></div>
 <script src="techcat-sec.js?v=2026-11-23g"></script>
-<script src="techcat-full.js?v=2026-12-24.3"></script>
 <script>
 (function(){
 'use strict';
@@ -487,36 +486,16 @@ function load3D(){
   const add = (src) => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
   return (window.THREE ? Promise.resolve() : add('https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js')).then(() => add('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js'));
 }
-function open3D(code, full, opts){
+function open3D(code){
   const sec = SECMAP[code]; if(!sec) return;
-  V3MODE = { key: code, full: !!(full && sec.full), opts: opts || null };
   const ov = document.getElementById('v3'); ov.style.display = 'flex';
   document.getElementById('v3t').textContent = '🧊 ' + sec.title;
   const box = document.getElementById('v3c'); box.innerHTML = '<div style="color:#fff;padding:30px">⏳ عم يتحمّل المجسّم...</div>';
   load3D().then(() => build3D(sec, box)).catch(() => { box.innerHTML = '<div style="color:#fff;padding:30px">⚠️ ما قدرت حمّل العارض الثري دي — تأكد من النت.</div>'; });
 }
-function close3D(){ document.getElementById('v3').style.display = 'none'; if(V3){ cancelAnimationFrame(V3.raf); if(V3.dispose) V3.dispose(); else V3.r.dispose(); V3 = null; } }
-let V3MODE = { key: '', full: false, opts: null };
-function buildFull3D(sec, box, opts){
-  if(V3){ cancelAnimationFrame(V3.raf); if(V3.dispose) V3.dispose(); else V3.r.dispose(); V3 = null; }
-  const spec = Object.assign({}, sec.full, opts || {});
-  V3MODE.opts = spec;
-  document.getElementById('v3l').innerHTML = ['al', 'tb', 'gl', 'gk'].filter(k => spec.kind !== 'cw' || k !== 'tb').map(k => '<span><i style="background:' + (k === 'tb' ? '#c9a46b' : MAT[k].fill) + '"></i>' + MAT[k].name + '</span>').join('');
-  const xb = document.getElementById('v3x'), mb = document.getElementById('v3m'), ib = document.getElementById('v3i');
-  xb.style.display = '';
-  V3 = window.TCFULL.build(THREE, box, spec, MAT, {
-    labels(x, m, hasMove){ xb.textContent = x; mb.textContent = m; mb.style.display = hasMove ? '' : 'none'; },
-    info(t){ ib.textContent = t; ib.style.display = t ? 'block' : 'none'; },
-    rebuild(o){ buildFull3D(sec, box, o); },
-    // الكرتن وول: «🔍 تفصيلة» و«💥 فكّ» بيروحوا عالمجسّم الأصلي المفصّل (المقطع الحقيقي بقطعه)، و«🏢 المبنى كامل» بيرجّع
-    section(explode){ const keep = V3MODE.opts; V3MODE.full = false; build3D(sec, box); V3MODE.opts = keep; if(explode) setTimeout(() => { if(V3 && V3.explode) V3.explode(true); else TC.v3Explode(); }, 350); },
-  });
-}
+function close3D(){ document.getElementById('v3').style.display = 'none'; if(V3){ cancelAnimationFrame(V3.raf); V3.r.dispose(); V3 = null; } }
 function build3D(sec, box){
-  ['v3x', 'v3m', 'v3i', 'v3k', 'v3f', 'v3s'].forEach(id => { const el = document.getElementById(id); if(el) el.style.display = 'none'; });
-  if(sec.full && box.id === 'v3c'){ const fb = document.getElementById('v3f'); fb.style.display = ''; fb.textContent = V3MODE.full ? '🧩 المقطع بس' : (sec.full.kind === 'cw' ? '🏢 المبنى كامل' : '🪟 المنتج كامل');
-    document.getElementById('v3s').style.display = V3MODE.full ? '' : 'none';
-    if(V3MODE.full) return buildFull3D(sec, box, V3MODE.opts); }
+  ['v3x', 'v3m', 'v3i', 'v3k'].forEach(id => { const el = document.getElementById(id); if(el) el.style.display = 'none'; });
   if(sec.cat) return build3Dcat(sec, box);
   if(!sec.noExplode) return build3Dcat(Object.assign({ view: 'flat', normal: 'y' }, sec), box);
   if(V3){ cancelAnimationFrame(V3.raf); V3.r.dispose(); V3 = null; }
@@ -845,8 +824,8 @@ function build3Dcat(sec, box){
   window.__v3 = { parts: sec.parts.length, meshes: items.length, cat: true, state: () => ({ t, goal, mt, mgoal, sil: items.filter(isSil).map(it => it.g.visible) }),
     dk: () => { const y = (re) => { const it = items.find(x => re.test(x.p.name || '')); return it ? Math.round(it.g.position.y - it.base.y) : null; }; return { board: y(/لوح أرضية/), clip: y(/^ملقط ستانلس$/), screw: y(/برغي/) }; } };
 }
-function v3Reset(){ if(!V3) return; if(V3.reset){ V3.reset(); return; } V3.cam.position.copy(V3.home); V3.ctl.target.set(0, 0, 0); V3.ctl.autoRotate = true; V3.ctl.update(); }
-function v3Zoom(k){ if(!V3) return; V3.cam.position.sub(V3.ctl.target).multiplyScalar(k).add(V3.ctl.target); V3.ctl.update(); }
+function v3Reset(){ if(!V3) return; V3.cam.position.copy(V3.home); V3.ctl.target.set(0, 0, 0); V3.ctl.autoRotate = true; V3.ctl.update(); }
+function v3Zoom(k){ if(!V3) return; V3.cam.position.multiplyScalar(k); V3.ctl.update(); }
 function v3Shot(){ if(!V3) return; const a = document.createElement('a'); a.href = V3.r.domElement.toDataURL('image/png'); a.download = 'section-3d.png'; a.click(); }
 
 /* ---------- المحتوى (من كتالوجات المصنّعين - مرتّب للمهندسين) ---------- */
@@ -1019,35 +998,7 @@ const TC_COLOR = { 'MZ-DK-01': 'coffee' };
 function tcApplyColor(code){ const C = window.MzDeck && window.MzDeck.COLORS; const k = TC_COLOR[code]; if(!C || !C[k]) return; const hx = C[k].hex; const lin = (v) => Math.round(255 * Math.pow((v / 255 + 0.055) / 1.055, 2.4)); // الثري دي بالكتالوج ألوانو خطية (sRGB output)
   MAT.wp.color = (lin(hx >> 16 & 255) << 16) | (lin(hx >> 8 & 255) << 8) | lin(hx & 255); MAT.wp.fill = '#' + hx.toString(16).padStart(6, '0'); }
 try{ const q = new URLSearchParams(location.search).get('c'); if(q && window.MzDeck && window.MzDeck.COLORS[q]) TC_COLOR['MZ-DK-01'] = q; tcApplyColor('MZ-DK-01'); }catch(e){}
-/* 🪟🏢 2026-12-24 (حمدي: "الميزات يلي اشتغلنا عليها بالسحّابات X500 / همر / X300 / GX / GXi بدي ياها تنطبق على كل الكتالوج كامل، ومن ضمنها الكيرتن وول"):
-   كل نظام ما إلو شباك كامل صار إلو «المنتج كامل» بحجمه الحقيقي (techcat-full.js): فكّ وتجميع، فتح/سكّر، قصّ المقطع، واسم كل قطعة.
-   الكرتن وول = مبنى كامل بواجهتين، بيتغيّر عدد الطوابق والفتحات ولون الزجاج، ومعه تفصيلة تركيب بتنفكّ. */
-const FULL = {
-  'MZ-SL-01': { kind: 'slide', W: 3000, H: 2400, D: 125, tracks: 2, tb: true, gl: 28 },
-  'MZ-SL-02': { kind: 'slide', W: 3600, H: 2600, D: 160, tracks: 2, tb: true, gl: 32, lift: true },
-  'MZ-SL-03': { kind: 'slide', W: 3000, H: 2400, D: 160, tracks: 2, tb: true, gl: 32 },
-  'MZ-SL-04': { kind: 'slide', W: 3000, H: 2400, D: 120, tracks: 2, tb: true, gl: 28 },
-  'MZ-SL-05': { kind: 'slide', W: 4200, H: 2600, D: 120, tracks: 3, tb: true, gl: 28 },
-  'MZ-SL-06': { kind: 'slide', W: 2000, H: 1400, D: 105, tracks: 2, tb: false, gl: 6 },
-  'MZ-HG-01': { kind: 'casement', W: 1000, H: 1400, D: 60, tb: true, gl: 24 },
-  'MZ-HG-02': { kind: 'casement', W: 1000, H: 1400, D: 62, tb: true, gl: 28 },
-  'MZ-HG-03': { kind: 'casement', W: 1000, H: 1400, D: 80, tb: true, gl: 28 },
-  'MZ-HG-04': { kind: 'casement', W: 900, H: 2100, D: 45, tb: false, gl: 6, door: true },
-  'MZ-HG-05': { kind: 'casement', W: 1000, H: 1400, D: 80, tb: true, gl: 28, hidden: true },
-  'MZ-VS-01': { kind: 'slide', W: 1800, H: 2600, D: 110, tracks: 2, tb: true, gl: 24, vertical: true },
-  'MZ-FD-01': { kind: 'fold', W: 3200, H: 2400, D: 55, leaves: 4, tb: false, gl: 20 },
-  'MZ-PV-01': { kind: 'pivot', W: 1400, H: 2700, D: 60, gl: 28 },
-  'MZ-CW-01': { kind: 'cw', mw: 50, md: 150, type: 'capped' },
-  'MZ-CW-02': { kind: 'cw', mw: 50, md: 150, type: 'ssg2' },
-  'MZ-CW-03': { kind: 'cw', mw: 50, md: 150, type: 'ssg' },
-  'MZ-CW-04': { kind: 'cw', mw: 70, md: 150, type: 'ssg' },
-  'MZ-CW-05': { kind: 'cw', mw: 50, md: 90, ext: 100, type: 'capped' },
-  'MZ-CW-06': { kind: 'cw', mw: 50, md: 150, type: 'capped' },
-  'MZ-BL-01': { kind: 'balustrade', W: 3000 },
-  'MZ-GZ-01': { kind: 'fixed', W: 1600, H: 1400, D: 70, gl: 24 },
-  'MZ-LV-01': { kind: 'louver', W: 2000, H: 1600 },
-};
-const SECMAP = {}; CATS.forEach(k => k.sys.forEach(x => { try{ const sc = sectionFor(x); if(sc){ SECMAP[x.code] = sc; if(FULL[x.code] && !sc.win) sc.full = Object.assign({ code: x.code }, FULL[x.code]); } }catch(e){ console.error('[section]', x.code, e); }
+const SECMAP = {}; CATS.forEach(k => k.sys.forEach(x => { try{ const sc = sectionFor(x); if(sc) SECMAP[x.code] = sc; }catch(e){ console.error('[section]', x.code, e); }
   // مقاطع إضافية لنفس النظام (مثلاً: التقاء الدرفتين + العتبة والعجل)
   (x.more || []).forEach((m, i) => { try{ const sc = sectionFor({ model: m.model, ar: x.ar + ' — ' + m.t }); if(sc) SECMAP[x.code + '~' + (i + 1)] = sc; }catch(e){ console.error('[section]', x.code, e); } }); }));
 /* ---------- العرض ---------- */
@@ -1077,8 +1028,6 @@ function sysHTML(s){
     '<img class="snap3d" alt="" style="display:none;width:100%;border-radius:8px;background:#eef2f5;cursor:pointer" onclick="TC.open3D(\'' + esc(key) + '\')">' +
     '<button type="button" class="tgl2d no-print" style="display:none" onclick="TC.tgl2d(this)">📐 المقطع بالتفصيل</button><div class="svg2d">' + secSVG(sec) + '</div>' + '<button type="button" class="b3d no-print" onclick="TC.open3D(\'' + esc(key) + '\')">🧊 شوفه 3D</button><figcaption><span class="sch">مقطع ميرزونا</span> — ' + (sec.video ? esc(sec.src) + '. كل قطعة بالمجسّم 3D لحالها: فيك تفكّ القطع وترجّعها، وتفتح الدرفة، وتكبس على أي قطعة لتعرف اسمها.' : sec.cat ? 'مأخوذ بالملّي من الرسمة الأصلية (' + esc(sec.src) + ')، وكل قطعة بالمجسّم 3D لحالها: فيك تفكّ القطع وترجّعها، وتكبس على أي قطعة لتعرف اسمها ورقمها.' : sec.src ? 'مرسوم من المقاسات المكتوبة لـ' + esc(sec.src) + ' بكتالوج المصنّع، والمجسّم 3D بنفس الشكل تماماً. الرسمة الرسمية تحت.' : s.img ? 'مبني على الأبعاد المنشورة للنظام، والمجسّم 3D بنفس الشكل تماماً. رسومات المصنّع الرسمية تحت.' : 'مقطع نموذجي للنظام، والمجسّم 3D بنفس الشكل تماماً.') + ' الأبعاد النهائية حسب مخططات التصنيع.</figcaption></figure></div>';
   const sec = SECMAP[s.code];
-  if(sec && sec.full) h += '<button type="button" class="bfull no-print" onclick="TC.openFull(\'' + esc(s.code) + '\')" style="display:block;width:100%;margin:0 0 10px;padding:12px;border:0;border-radius:12px;background:linear-gradient(135deg,#0d5c7a,#00838f);color:#fff;font:700 15.5px Tajawal,Arial,sans-serif;cursor:pointer">' +
-    (sec.full.kind === 'cw' ? '🏢 شوف المبنى كامل ثري دي <small style="font-weight:400;opacity:.85">— طوابق، لون الزجاج، وتفصيلة التركيب</small>' : '🪟 شوف ' + (/^(slide|fold|pivot)$/.test(sec.full.kind) ? 'الباب/الشباك' : 'المنتج') + ' كامل ثري دي <small style="font-weight:400;opacity:.85">— بحجمه، فكّ وتجميع' + (/^(slide|casement|fold|pivot|louver)$/.test(sec.full.kind) ? '، وفتح' : '') + '</small>') + '</button>';
   if(sec) h += secFig(s.code, sec, s.more ? (s.secT || 'مقطع التقاء الدرفتين') : '');
   (s.more || []).forEach((m, i) => { const k = s.code + '~' + (i + 1); if(SECMAP[k]) h += secFig(k, SECMAP[k], m.t); });
   if(s.img){ const n = s.img.length; h += '<div class="figs' + (n === 1 ? ' one' : '') + '">' + s.img.map(x => fig(x[0], x[1])).join('') + '</div>'; }
@@ -1188,13 +1137,7 @@ window.TC = {
   //   (بنسخة صوفيه بيتبدّل لحالو لرابط صوفيه)، مهما كان العنوان يلي الصفحة مفتوحة منو
   canon(u){ try{ const U = new URL(u, location.href); if(!/^(localhost|127\.0\.0\.1)$/.test(U.hostname)){ const B = new URL('https://management4w-beep.github.io/merzona-tool/techcat.html'); U.protocol = B.protocol; U.host = B.host; U.pathname = B.pathname; } return U.toString(); }catch(e){ return u; } },
   sendLink(t, u){ u = TC.canon(u); try{ if(window.MzCompany && MzCompany.shortLink) u = MzCompany.shortLink(u); }catch(e){} window.__tcLastShare = u; if(navigator.share) navigator.share({ title: t, text: t, url: u }).catch(() => {}); else window.open('https://wa.me/?text=' + encodeURIComponent(t + '\n' + u), '_blank'); },
-  CATS, SECTIONS, SECMAP, FULL, open3D(code){ open3D(code); pushModal(); }, openFull(code, opts){ open3D(code, true, opts); pushModal(); },
-  v3Full(){ const k = V3MODE.key, sec = SECMAP[k]; if(!sec || !sec.full) return; V3MODE.full = !V3MODE.full; build3D(sec, document.getElementById('v3c')); },
-  v3Share(){ const k = V3MODE.key, sec = SECMAP[k]; if(!sec) return; const o = V3MODE.opts || {}, u = new URL(location.href.split('#')[0].split('?')[0]);
-    u.searchParams.set('s', k); u.searchParams.set('3d', '1');
-    if(sec.full && sec.full.kind === 'cw'){ ['floors', 'bays', 'side', 'tint'].forEach(f => { if(o[f] != null && o[f] !== sec.full[f]) u.searchParams.set(f === 'floors' ? 'fl' : f === 'bays' ? 'bw' : f === 'side' ? 'sd' : 'tint', o[f]); }); if(o.vents === false) u.searchParams.set('vn', '0'); }
-    const nm = (CATS.flatMap(c => c.sys).find(x => x.code === k) || {}).ar || k;
-    TC.sendLink((sec.full && sec.full.kind === 'cw' ? '🏢 ' : '🧊 ') + nm + ' — ثري دي — ' + (co().nameAr || 'ميرزونا'), u.toString()); }, close3D(){ if(history.state && history.state.tcModal) history.back(); else close3D(); }, v3Reset, v3Zoom, v3Shot, v3Explode(v){ if(V3 && V3.explode) V3.explode(v); }, v3Move(v){ if(V3 && V3.move) V3.move(v); },
+  CATS, SECTIONS, SECMAP, open3D(code){ open3D(code); pushModal(); }, close3D(){ if(history.state && history.state.tcModal) history.back(); else close3D(); }, v3Reset, v3Zoom, v3Shot, v3Explode(v){ if(V3 && V3.explode) V3.explode(v); }, v3Move(v){ if(V3 && V3.move) V3.move(v); },
   toggle(code, on){
     if(on) HIDDEN.delete(code); else HIDDEN.add(code);
     const sec = document.getElementById(code); if(sec){ sec.classList.toggle('off', !on); const sp = sec.querySelector('.tc-sw span'); if(sp) sp.textContent = on ? '✅ ظاهر للزبائن' : '⛔ مطفي'; }
@@ -1254,11 +1197,6 @@ window.TC = {
   },
 };
 render();
-// 🔗 رابط ثري دي مباشر: ?s=MZ-CW-01&3d=1(&fl=8&bw=7&sd=5&tint=blue) ← بيفتح المنتج/المبنى كامل للزبون
-try{ const q = new URLSearchParams(location.search), code = q.get('s');
-  if(q.get('3d') === '1' && code && code.indexOf(',') < 0 && SECMAP[code] && SECMAP[code].full){
-    const o = {}; if(q.get('fl')) o.floors = +q.get('fl'); if(q.get('bw')) o.bays = +q.get('bw'); if(q.get('sd')) o.side = +q.get('sd'); if(q.get('tint')) o.tint = q.get('tint'); if(q.get('vn') === '0') o.vents = false;
-    setTimeout(() => TC.openFull(code, o), 300); } }catch(e){}
 fetch(SERVER + '/public/techcat-settings', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => { if(j && Array.isArray(j.hidden)){ HIDDEN = new Set(j.hidden); if(j.items && typeof j.items === 'object'){ ITEMS = j.items; applyItems(); } render(); } }).catch(() => {});
 window.addEventListener('mz-company', render);
 })();
