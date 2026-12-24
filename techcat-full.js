@@ -336,8 +336,50 @@
     }
 
     // ================= 🏢 الكرتن وول: مبنى كامل + تفصيلة =================
-    const CWP = { floors: Math.max(1, Math.min(30, +spec.floors || 6)), bays: Math.max(2, Math.min(16, +spec.bays || 7)), side: Math.max(2, Math.min(12, +spec.side || 5)), tint: TINTS[spec.tint] ? spec.tint : 'blue' };
+    const CWP = { floors: Math.max(1, Math.min(30, +spec.floors || 6)), bays: Math.max(2, Math.min(16, +spec.bays || 7)), side: Math.max(2, Math.min(12, +spec.side || 5)), tint: TINTS[spec.tint] ? spec.tint : 'blue', vents: spec.vents !== false && spec.vents !== 0 && spec.vents !== '0' };
+    const VENTS = []; // شبابيك الفتح بالواجهة
     let cwGroup = null, detGroup = null, view = 'building';
+    /* 🪟 شباك فتح بالكرتن وول (Top-hung / Awning vent) — حمدي: "إذا في فتح بالكرتن وول بيكون هيك، جيب تفاصيلها من عندك واعمل دراسة وابنيها":
+       - مفصّل من فوق وبينفتح لبرّا من تحت (Top-hung outward)، بمقصّين احتكاك ستانلس (4-bar friction stays) عالجنبين،
+         فتحة محدودة ~ 25–30° (حوالي 300 ملم من تحت) للأمان والهوا.
+       - بينركّب بإطار تحويل (Adaptor) جوّا فتحة الكرتن وول، بغاسكيتين EPDM، وقفل متعدد النقاط بمسكة من جوّا تحت.
+       - بالخلية: زجاج ثابت تحت (900 ملم ارتفاع الحماية)، فوقو الشباك، وفوقو زجاج ثابت لتحت البلاطة. */
+    function vent(p, along, outN, y, bay, FH, gMat, mMat, MW, tint) {
+      const ax = !!along.x, W = bay - MW - 30, y1 = y + 900, y2 = y + FH - 700, VH = y2 - y1 - 20;
+      const cell = (y0, h, nm) => { const g = new T.Mesh(new T.BoxGeometry(ax ? bay - 20 : 24, h, ax ? 24 : bay - 20), gMat); g.position.copy(p).addScaledVector(outN, -4); g.position.y = y0 + h / 2; tag(g, nm); cwGroup.add(g); };
+      cell(y + 10, 880, 'زجاج ثابت تحت الشباك (حماية 900 ملم) — ' + tint.ar); cell(y2 + 10, y + FH - y2 - 20, 'زجاج ثابت فوق الشباك — ' + tint.ar);
+      [y1, y2].forEach((yy) => { const m = new T.Mesh(new T.BoxGeometry(ax ? bay - MW : 120, MW * 0.9, ax ? 120 : bay - MW), mMat); m.position.copy(p).addScaledVector(outN, -60); m.position.y = yy; tag(m, 'عارضة وسطية للشباك (Transom)'); cwGroup.add(m); });
+      // الدرفة: محور من فوق عالواجهة
+      const hinge = new T.Group(); hinge.position.copy(p).addScaledVector(outN, 14); hinge.position.y = y2 - 10; cwGroup.add(hinge);
+      const sf = new T.Group(); hinge.add(sf);
+      const fw = 62, fd = 60, put = (sx, sy, sz, x, yy, z) => { const m = new T.Mesh(new T.BoxGeometry(sx, sy, sz), mMat); m.position.set(x, yy, z); sf.add(m); return m; };
+      // إحداثيات محلية: u على طول الواجهة، v لتحت، n لبرّا
+      const L = (u, v, n) => ax ? [u, v, n * outN.z] : [n * outN.x, v, -u];
+      const S = (su, sv, sn) => ax ? [su, sv, sn] : [sn, sv, su];
+      const bx = (su, sv, sn, u, v, n) => { const a = S(su, sv, sn), q = L(u, v, n); return put(a[0], a[1], a[2], q[0], q[1], q[2]); };
+      bx(W, fw, fd, 0, -fw / 2, -fd / 2); bx(W, fw, fd, 0, -VH + fw / 2, -fd / 2); bx(fw, VH, fd, -W / 2 + fw / 2, -VH / 2, -fd / 2); bx(fw, VH, fd, W / 2 - fw / 2, -VH / 2, -fd / 2);
+      const gl = new T.Mesh(new T.BoxGeometry(...S(W - 2 * fw + 20, VH - 2 * fw + 20, 24)), gMat); gl.position.set(...L(0, -VH / 2, -fd / 2)); sf.add(gl);
+      const hd = new T.Mesh(new T.BoxGeometry(...S(120, 30, 40)), matOf('sc', { color: 0xc9cfd3, metal: 0.9, rough: 0.25 })); hd.position.set(...L(0, -VH + fw / 2, -fd - 25)); sf.add(hd);
+      tag(sf, 'شباك فتح لبرّا (Top-hung) — قفل متعدد النقاط ومسكة من جوّا'); tag(hd, 'مسكة الشباك (قفل متعدد النقاط)');
+      // مقصّين احتكاك (خط من الفريم للدرفة، بيتحدّث مع الفتح)
+      const stays = [-1, 1].map((sd) => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(new Float32Array(9), 3));
+        const l = new T.Line(g, new T.LineBasicMaterial({ color: 0x9aa4aa })); l.frustumCulled = false; cwGroup.add(l); return { l, sd }; });
+      VENTS.push({ hinge, ax, outN, p, y2, VH, W, stays, fw });
+    }
+    function ventsMove(k) {
+      const a = ease(k) * 28 * Math.PI / 180;
+      VENTS.forEach((v) => {
+        if (v.ax) v.hinge.rotation.x = -a * Math.sign(v.outN.z || 1); else v.hinge.rotation.z = a * Math.sign(v.outN.x || 1);
+        v.stays.forEach(({ l, sd }) => { // من الفريم (ثلث الارتفاع) لنقطة عالدرفة
+          const u = sd * (v.W / 2 - v.fw / 2), d0 = v.VH * 0.42, d1 = v.VH * 0.62;
+          const base = (uu) => v.ax ? new T.Vector3(v.p.x + uu, 0, v.p.z) : new T.Vector3(v.p.x, 0, v.p.z - uu);
+          const f = base(u).addScaledVector(v.outN, 14); f.y = v.y2 - d0;
+          const s2 = base(u).addScaledVector(v.outN, 14 + Math.sin(a) * d1); s2.y = v.y2 - Math.cos(a) * d1;
+          const mid = f.clone().lerp(s2, 0.5).addScaledVector(v.outN, Math.sin(a) * 40);
+          const pa = l.geometry.attributes.position; [f, mid, s2].forEach((q, i) => pa.setXYZ(i, q.x, q.y, q.z)); pa.needsUpdate = true; l.visible = a > 0.01;
+        });
+      });
+    }
     function buildCW() {
       const MW = spec.mw || 50, MD = (spec.md || 150) + (spec.ext || 0), type = spec.type || 'capped', bay = 1500, FH = 3300;
       const capV = type === 'capped', capH = type === 'capped' || type === 'ssg2';
@@ -375,7 +417,8 @@
           const p = origin.clone().addScaledVector(along, (b + 0.5) * bay); const y = y0 + f * FH;
           const m = new T.Mesh(new T.BoxGeometry(along.x ? bay - MW : MD * 0.8, MW, along.x ? MD * 0.8 : bay - MW), mMat); m.position.copy(p).addScaledVector(outN, -MD * 0.4 - 14); m.position.y = y; tag(m, 'عارضة كرتن وول (Transom)'); cwGroup.add(m);
           if (capH) { const c = new T.Mesh(new T.BoxGeometry(along.x ? bay : 22, MW, along.x ? 22 : bay), mMat); c.position.copy(p).addScaledVector(outN, 11); c.position.y = y; tag(c, 'غطاء أفقي (Cap)'); cwGroup.add(c); }
-          if (f < F) { const g = new T.Mesh(new T.BoxGeometry(along.x ? bay - 20 : 24, FH - 20, along.x ? 24 : bay - 20), gMat); g.position.copy(p).addScaledVector(outN, -4); g.position.y = y + FH / 2; tag(g, 'زجاج مزدوج — ' + tint.ar); cwGroup.add(g); }
+          if (f < F && CWP.vents && f > 0 && b % 2 === 1) vent(p, along, outN, y, bay, FH, gMat, mMat, MW, tint);
+          else if (f < F) { const g = new T.Mesh(new T.BoxGeometry(along.x ? bay - 20 : 24, FH - 20, along.x ? 24 : bay - 20), gMat); g.position.copy(p).addScaledVector(outN, -4); g.position.y = y + FH / 2; tag(g, 'زجاج مزدوج — ' + tint.ar); cwGroup.add(g); }
         }
         void len; void label;
       };
@@ -392,7 +435,8 @@
       const tree = (x, z) => { const g = new T.Group(); const tr = new T.Mesh(new T.CylinderGeometry(110, 150, 2400, 10), new T.MeshStandardMaterial({ color: 0x6b4f35, roughness: 0.9 })); tr.position.y = 1200; g.add(tr);
         const cr = new T.Mesh(new T.SphereGeometry(1500, 16, 12), new T.MeshStandardMaterial({ color: 0x5d8a4b, roughness: 0.9 })); cr.position.y = 3300; cr.scale.y = 1.15; g.add(cr); g.position.set(x, 150, z); tag(g, 'شجرة'); cwGroup.add(g); };
       tree(-3200, 3000); tree(Wf + 4000, 3200); tree(Wf * 0.7, 5200);
-      info.floors = F; info.bays = B; info.side = S; info.tint = CWP.tint; info.H = Ht; info.W = Wf;
+      info.floors = F; info.bays = B; info.side = S; info.tint = CWP.tint; info.H = Ht; info.W = Wf; info.vents = VENTS.length;
+      if (VENTS.length) { motionFn = (k) => ventsMove(k); moveLabel = ['🪟 افتح الشبابيك', '🪟 سكّر الشبابيك']; }
       // ---- التفصيلة (زاوية 2 × 2 من الواجهة بقطع حقيقية، بتنفكّ) ----
       detGroup = new T.Group(); root.add(detGroup); detGroup.visible = false;
       buildCWDetail(detGroup, MW, MD, type, bay, FH);
@@ -476,9 +520,10 @@
     if (kind === 'cw') {
       // 🔍 2026-12-24 (حمدي: "الكرتن وول اللي كان قبل كان فيه تفاصيل أكتر وكان جدا واضح"): التفصيلة = مجسّم المقطع الحقيقي الأصلي
       detBtn = chip('🔍 تفصيلة التركيب (المقطع الحقيقي)', () => { if (ui.section) ui.section(false); else setCWView(view === 'building' ? 'detail' : 'building'); });
-      const rebuild = () => { const o = Object.assign({}, spec, { floors: CWP.floors, bays: CWP.bays, side: CWP.side, tint: CWP.tint }); if (ui.rebuild) ui.rebuild(o); };
+      const rebuild = () => { const o = Object.assign({}, spec, { floors: CWP.floors, bays: CWP.bays, side: CWP.side, tint: CWP.tint, vents: CWP.vents }); if (ui.rebuild) ui.rebuild(o); };
       chip('➖ طابق', () => { if (CWP.floors > 1) { CWP.floors--; rebuild(); } }, 'نقّص طابق');
       chip('➕ طابق', () => { if (CWP.floors < 30) { CWP.floors++; rebuild(); } }, 'زيد طابق');
+      chip(CWP.vents ? '🪟 بلا شبابيك فتح' : '🪟 مع شبابيك فتح', () => { CWP.vents = !CWP.vents; rebuild(); }, 'شبابيك فتح لبرّا (Top-hung) بالواجهة');
       chip('↔️ أعرض', () => { if (CWP.bays < 16) { CWP.bays++; rebuild(); } }, 'زيد فتحة عرض الواجهة');
       chip('↔️ أضيق', () => { if (CWP.bays > 2) { CWP.bays--; rebuild(); } }, 'نقّص فتحة');
       Object.keys(TINTS).forEach((k) => { const b = chip(' ', () => { CWP.tint = k; rebuild(); }, 'زجاج ' + TINTS[k].ar);
@@ -525,7 +570,7 @@
     if (motionFn) motionFn(0);
     apply(); loop();
     window.__v3 = { full: true, kind, meshes: meshCount, parts: EXP.length, cat: true, cam, ctl,
-      state: () => ({ t, goal, mt, mgoal, cut, view, floors: CWP.floors, bays: CWP.bays, side: CWP.side, tint: CWP.tint, exn: EXP.length }),
+      state: () => ({ t, goal, mt, mgoal, cut, view, floors: CWP.floors, bays: CWP.bays, side: CWP.side, tint: CWP.tint, vents: CWP.vents ? VENTS.length : 0, exn: EXP.length }),
       info: () => Object.assign({}, info, { view }), setView: setCWView, setCut,
       pick: (name) => { let f = null; root.traverse((o) => { if (!f && o.isMesh && isVis(o) && o.userData.name && o.userData.name.indexOf(name) > -1) f = o; }); return f ? f.userData.name : null; },
       moved: () => { const p = []; EXP.forEach((o) => { if (o.position.distanceTo(o.userData.base) > 1) p.push(o); }); return p.length; } };
