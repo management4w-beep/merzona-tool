@@ -1370,6 +1370,78 @@ async def t_install_checklist(p, b, port):
     await ctx.close()
 
 
+async def t_techcat_full(p, b, port):
+    """🪟🏢 2026-12-24 حمدي: ميزات السحّابات (الشباك كامل، فكّ وتجميع، فتح) على كل الكتالوج + الكرتن وول مبنى كامل للزبون"""
+    print('• 🪟🏢 الكتالوج الفني: المنتج كامل ثري دي لكل الأنظمة + مبنى الكرتن وول')
+    ctx = await new_ctx(p, b); pg = await ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
+    fx = os.path.join(ROOT, 'tests', 'e2e', 'fixtures', 'three')
+    await ctx.route('**/three.min.js', lambda r: r.fulfill(status=200, content_type='application/javascript', body=open(os.path.join(fx, 'three.min.js'), 'rb').read()))
+    await ctx.route('**/OrbitControls.js', lambda r: r.fulfill(status=200, content_type='application/javascript', body=open(os.path.join(fx, 'OrbitControls.js'), 'rb').read()))
+    await pg.goto(f'http://127.0.0.1:{port}/techcat.html'); await pg.wait_for_timeout(1500)
+    info = await pg.evaluate("""(() => { const all = TC.CATS.flatMap(c => c.sys).map(s => s.code), full = Object.keys(TC.FULL);
+      const noBtn = all.filter(c => { const sec = TC.SECMAP[c], el = document.getElementById(c); return el && sec && !sec.win && c !== 'MZ-DK-01' && !el.querySelector('.bfull'); });
+      const win = all.filter(c => TC.SECMAP[c] && TC.SECMAP[c].win), winBtn = win.filter(c => document.getElementById(c) && document.getElementById(c).querySelector('.bfull'));
+      return { full: full.length, noBtn, win: win.length, winBtn }; })()""")
+    check(info['full'] >= 19 and not info['noBtn'] and info['win'] >= 7 and not info['winBtn'], 'كل نظام بلا شباك كامل صار إلو زر «المنتج كامل» (والسحّابات X300/X500/GX على حالها) ' + str(info))
+    async def wait_state(cond, ms=25000):
+        for _ in range(ms // 250):
+            if await pg.evaluate("(() => { const s = window.__v3 && window.__v3.state && window.__v3.state(); return !!(s && (" + cond + ")); })()"): return True
+            await pg.wait_for_timeout(250)
+        return False
+    kinds = {}
+    for code in await pg.evaluate("Object.keys(TC.FULL)"):
+        await pg.evaluate("TC.close3D()"); await pg.evaluate("TC.openFull('" + code + "')"); await pg.wait_for_timeout(500)
+        st = await pg.evaluate("window.__v3 && window.__v3.full ? [window.__v3.kind, window.__v3.meshes, window.__v3.parts] : null")
+        if not st or st[1] < 8 or st[2] < 5: check(False, 'المنتج كامل ' + code + ' ' + str(st))
+        else: kinds[code] = st[0]
+    check(len(kinds) >= 19 and set(kinds.values()) >= {'slide', 'casement', 'fold', 'pivot', 'cw', 'balustrade', 'louver', 'fixed'}, 'كل الأنظمة بتنبني كاملة (' + str(len(kinds)) + ') ' + str(sorted(set(kinds.values()))))
+    # مفصلي: فكّ وتجميع + فتح الدفة + اسم القطعة + قصّ
+    await pg.evaluate("TC.close3D()"); await pg.evaluate("TC.openFull('MZ-HG-01')"); await pg.wait_for_timeout(400)
+    await pg.evaluate("TC.v3Move()")
+    check(await wait_state('s.mt === 1'), 'TB-600: الدفة بتنفتح')
+    await pg.evaluate("TC.v3Move()"); await pg.evaluate("TC.v3Explode()")
+    check(await wait_state('s.t === 1') and await pg.evaluate("window.__v3.moved() > 20"), 'TB-600: فكّ القطع (الفريم والدفة والزجاج والعازل الحراري كل وحدة لحالها)')
+    check(await pg.evaluate("document.getElementById('v3x').textContent.includes('جمّع')"), 'زر «🧩 جمّع» بعد الفكّ')
+    await pg.evaluate("TC.v3Explode()")
+    check(await wait_state('s.t === 0') and await pg.evaluate("window.__v3.moved() === 0"), 'TB-600: بيرجع يتجمّع')
+    check(await pg.evaluate("!!window.__v3.pick('عازل حراري') && !!window.__v3.pick('مفصلة') && !!window.__v3.pick('مسكة')"), 'أسماء القطع: عازل حراري، مفصلة، مسكة')
+    await pg.evaluate("window.__v3.setCut(true)")
+    check(await pg.evaluate("window.__v3.state().cut === true"), 'قصّ المقطع')
+    # 3 مسارات + طي + محوري + لوفر: الحركة
+    for code, nm in [('MZ-SL-05', 'سحّاب 3 مسارات'), ('MZ-FD-01', 'طي وسحب'), ('MZ-PV-01', 'محوري'), ('MZ-LV-01', 'لوفر')]:
+        await pg.evaluate("TC.close3D()"); await pg.evaluate("TC.openFull('" + code + "')"); await pg.wait_for_timeout(300)
+        vis = await pg.evaluate("getComputedStyle(document.getElementById('v3m')).display !== 'none'")
+        await pg.evaluate("TC.v3Move()")
+        check(vis and await wait_state('s.mt === 1'), nm + ': زر الفتح والحركة')
+    # الرجوع للمقطع وبالعكس
+    await pg.evaluate("TC.v3Full()"); await pg.wait_for_timeout(400)
+    check(await pg.evaluate("!(window.__v3 && window.__v3.full) && document.getElementById('v3f').textContent.includes('المنتج كامل')"), '«🧩 المقطع بس» بيرجّع لمجسّم المقطع')
+    await pg.evaluate("TC.v3Full()"); await pg.wait_for_timeout(400)
+    check(await pg.evaluate("!!(window.__v3 && window.__v3.full)"), 'و«🪟 المنتج كامل» بيرجع')
+    # 🏢 الكرتن وول: مبنى + طوابق + لون زجاج + تفصيلة بتنفكّ + رابط
+    await pg.evaluate("TC.close3D()"); await pg.evaluate("TC.openFull('MZ-CW-01')"); await pg.wait_for_timeout(500)
+    st = await pg.evaluate("window.__v3.state()")
+    check(st['view'] == 'building' and st['floors'] == 6 and await pg.evaluate("!!window.__v3.pick('عمود كرتن وول') && !!window.__v3.pick('غطاء عمودي') && !!window.__v3.pick('شخص')"), 'كرتن وول: مبنى كامل بأعمدة وأغطية وشخص للمقياس ' + str(st))
+    await pg.click('#v3c button:has-text("➕ طابق")'); await pg.wait_for_timeout(300)
+    await pg.click('#v3c button[title="زجاج أخضر"]'); await pg.wait_for_timeout(300)
+    st = await pg.evaluate("window.__v3.state()")
+    check(st['floors'] == 7 and st['tint'] == 'green', 'زيادة طابق ولون الزجاج ' + str(st))
+    await pg.evaluate("TC.v3Explode()")
+    check(await wait_state("s.view === 'detail' && s.t === 1"), 'الفكّ بالكرتن وول بيروح عالتفصيلة وبيفكّ (غطاء ← كابس ← زجاج)')
+    check(await pg.evaluate("!!window.__v3.pick('كابس ضغط') && !!window.__v3.pick('برغي')"), 'التفصيلة فيها كابس الضغط والبراغي')
+    await pg.evaluate("TC.v3Share()"); await pg.wait_for_timeout(300)
+    sh = await pg.evaluate("window.__tcLastShare || ''")
+    check('3d=1' in sh and 'fl=7' in sh and 'tint=green' in sh and 's=MZ-CW-01' in sh, 'رابط الثري دي للزبون فيه الطوابق ولون الزجاج ' + sh)
+    # SSG بلا أغطية عمودية
+    await pg.evaluate("TC.close3D()"); await pg.evaluate("TC.openFull('MZ-CW-03')"); await pg.wait_for_timeout(400)
+    check(await pg.evaluate("!window.__v3.pick('غطاء عمودي') && !!window.__v3.pick('سيليكون')"), 'SSG: بلا أغطية ظاهرة، فواصل سيليكون')
+    # فتح الرابط مباشرة
+    await pg.goto(f'http://127.0.0.1:{port}/techcat.html?s=MZ-CW-06&3d=1&fl=10&bw=9&tint=bronze'); await pg.wait_for_timeout(2500)
+    st = await pg.evaluate("window.__v3 && window.__v3.state ? window.__v3.state() : null")
+    check(st and st['floors'] == 10 and st['bays'] == 9 and st['tint'] == 'bronze' and await pg.evaluate("getComputedStyle(document.getElementById('v3')).display !== 'none'"), 'الزبون بيفتح الرابط عالمبنى مباشرة ' + str(st))
+    check(not errs, 'بلا أخطاء ' + str(errs[:3]))
+    await ctx.close()
+
 async def t_techcat(p, b, port):
     """📘 الكتالوج الفني للمهندسين (2026-11-22): صفحة عامة مرتّبة + كل المقاطع موجودة + بلا ملاحظات داخلية + زر بالداشبورد"""
     print('• 📘 الكتالوج الفني للمهندسين')
@@ -6203,7 +6275,7 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(**({'executable_path': os.environ['MZ_CHROMIUM'], 'args': ['--no-sandbox']} if os.environ.get('MZ_CHROMIUM') else {}))
         only = sys.argv[sys.argv.index('--only') + 1].split(',') if '--only' in sys.argv else None
-        for fn, args in [(t_types_and_roundtrip, ()), (t_slow_diag, ()), (t_item_keypick, ()), (t_item_dropdown, ()), (t_idle_no_snapshot_loop, ()), (t_app_icons, ()), (t_old_misguessed, ()), (t_handrail_plan, ()), (t_handrail_template, ()), (t_note_pdf_import, ()), (t_supply_item_change, ()), (t_syria_wording, ()), (t_branch_switch_ref, ()), (t_quote_options, ()), (t_glass_partition, ()), (t_dup_quote_new_client, ()), (t_glass_on_sketch, ()), (t_hr_print_total, ()), (t_row_insert_below, ()), (t_items_manager_audit, ()), (t_print_hides_toasts, ()), (t_plan_any_item, ()), (t_wd_header_toggle, ()), (t_shower_mount, ()), (t_design_partial_ref, ()), (t_handrail_draw, (False,)), (t_handrail_draw, (True,)), (t_edit_panel, (False,)), (t_edit_panel, (True,)), (t_catalog, ()), (t_drive_proxy, ()),
+        for fn, args in [(t_types_and_roundtrip, ()), (t_slow_diag, ()), (t_techcat_full, ()), (t_item_keypick, ()), (t_item_dropdown, ()), (t_idle_no_snapshot_loop, ()), (t_app_icons, ()), (t_old_misguessed, ()), (t_handrail_plan, ()), (t_handrail_template, ()), (t_note_pdf_import, ()), (t_supply_item_change, ()), (t_syria_wording, ()), (t_branch_switch_ref, ()), (t_quote_options, ()), (t_glass_partition, ()), (t_dup_quote_new_client, ()), (t_glass_on_sketch, ()), (t_hr_print_total, ()), (t_row_insert_below, ()), (t_items_manager_audit, ()), (t_print_hides_toasts, ()), (t_plan_any_item, ()), (t_wd_header_toggle, ()), (t_shower_mount, ()), (t_design_partial_ref, ()), (t_handrail_draw, (False,)), (t_handrail_draw, (True,)), (t_edit_panel, (False,)), (t_edit_panel, (True,)), (t_catalog, ()), (t_drive_proxy, ()),
                          (t_share_pdf, ()), (t_deck3d, ()), (t_acct_partners, ()), (t_share_pick, ()), (t_cad_import, ()), (t_quotes_server, ()), (t_company, ()), (t_fx_bar, ()), (t_acct_ai, ()), (t_acct_en, ()), (t_acct_review, ()), (t_dash_en, ()), (t_auth_headers, ()), (t_payroll_auto, ()), (t_warranty_template, ()), (t_hr3d_toolbar, ()), (t_print_titles, ()), (t_dash_accountant, ()), (t_quote_status, ()), (t_tickets, ()), (t_sliding_ids, ()), (t_view_version, ()), (t_shower_wall, ()), (t_camera_quad, ()), (t_house3d, ()), (t_room3d_scenes, ()), (t_room_open_seg, ()), (t_room_giy3d, ()), (t_house3d_items, ()), (t_louver_roof, ()), (t_merge_rows, ()), (t_subtotals, ()), (t_guillotine, ()), (t_real3d, ()), (t_real3d_pergola, ()), (t_pergola_posts, ()), (t_hr_sizes_steppers, ()), (t_survey, ()), (t_cutplan, ()), (t_install_checklist, ()), (t_techcat, ()), (t_catalog_manage, ()), (t_techcat_video_edit, ()), (t_drafts_back, ()), (t_back_button, ()), (t_design_new_item_confirm, ()), (t_mobile_delete_item, ()), (t_refresh_restore, ()), (t_items_sync, ()), (t_dash_items_mgr, ()), (t_activity_log, ()), (t_proc_products, ()), (t_proc_bars, ()), (t_collections, ()), (t_acct_statement_wa, ()), (t_acct_syp_invoice, ()), (t_owner_stale_session, ()), (t_new_device_login, ()), (t_agent_key, ()), (t_signout, ()), (t_dash_seed_load, ()), (t_users_columns, ()), (t_save_speed, ()), (t_fast_save, ()), (t_fast_save_real_pdf, ()), (t_wa_quote_draft, ()), (t_wa_pdf, ()), (t_price_sync, ()), (t_kitchen, ()), (t_kitchen_smart, ()), (t_kitchen_quote, ()), (t_offline_app, ()), (t_offline_acct, ()), (t_sufiya_site, (tmp,))]:
             if only and fn.__name__ not in only: continue
             await fn(p, b, port, *args)
