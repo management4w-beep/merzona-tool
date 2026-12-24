@@ -454,7 +454,7 @@
         note.textContent = '🏢 ' + CWP.floors + ' طوابق · واجهة ' + CWP.bays + ' فتحات × ' + CWP.side + ' · زجاج ' + TINTS[CWP.tint].ar + ' — اسحب لتدوّر حوالين المبنى';
       } else { aim(new T.Vector3(0, 0, 0), new T.Vector3(0.75, 0.32, 1), 1900 * (w < h ? 1.9 : 1.15)); ctl.autoRotate = false; ctl.maxPolarAngle = Math.PI;
         note.textContent = '🔍 تفصيلة من الواجهة: اكبس «💥 فكّ القطع» لتشوف كيف بتتركّب'; }
-      if (detBtn) detBtn.textContent = v === 'building' ? '🔍 تفصيلة التركيب' : '🏢 رجوع للمبنى';
+      if (detBtn) detBtn.textContent = v === 'building' ? '🔍 تفصيلة التركيب (المقطع الحقيقي)' : '🏢 رجوع للمبنى';
     }
     let detBtn = null;
 
@@ -474,7 +474,8 @@
 
     // ---------- أزرار خاصة ----------
     if (kind === 'cw') {
-      detBtn = chip('🔍 تفصيلة التركيب', () => { setCWView(view === 'building' ? 'detail' : 'building'); if (view === 'building' && goal) { goal = 0; t = 0; apply(); } });
+      // 🔍 2026-12-24 (حمدي: "الكرتن وول اللي كان قبل كان فيه تفاصيل أكتر وكان جدا واضح"): التفصيلة = مجسّم المقطع الحقيقي الأصلي
+      detBtn = chip('🔍 تفصيلة التركيب (المقطع الحقيقي)', () => { if (ui.section) ui.section(false); else setCWView(view === 'building' ? 'detail' : 'building'); });
       const rebuild = () => { const o = Object.assign({}, spec, { floors: CWP.floors, bays: CWP.bays, side: CWP.side, tint: CWP.tint }); if (ui.rebuild) ui.rebuild(o); };
       chip('➖ طابق', () => { if (CWP.floors > 1) { CWP.floors--; rebuild(); } }, 'نقّص طابق');
       chip('➕ طابق', () => { if (CWP.floors < 30) { CWP.floors++; rebuild(); } }, 'زيد طابق');
@@ -515,7 +516,7 @@
     };
     const api = {
       r, cam, ctl, home, homeT, scene, raf: 0, full: true,
-      explode(v) { if (kind === 'cw' && view === 'building') setCWView('detail'); goal = v == null ? (goal ? 0 : 1) : (v ? 1 : 0); ctl.autoRotate = false; if (goal && cut) setCut(false); },
+      explode(v) { if (kind === 'cw' && view === 'building' && ui.section) { ui.section(true); return; } if (kind === 'cw' && view === 'building') setCWView('detail'); goal = v == null ? (goal ? 0 : 1) : (v ? 1 : 0); ctl.autoRotate = false; if (goal && cut) setCut(false); },
       move(v) { if (!motionFn) return; mgoal = v == null ? (mgoal ? 0 : 1) : (v ? 1 : 0); ctl.autoRotate = false; },
       reset() { cam.position.copy(home); ctl.target.copy(homeT); ctl.update(); },
       dispose() { cancelAnimationFrame(api.raf); try { r.dispose(); } catch (e) { /* ok */ } },
