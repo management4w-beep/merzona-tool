@@ -14,7 +14,7 @@ import os, re, sys, json, shutil, subprocess, tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PAGES = ['Dashboard.html', 'index.html', 'accounting.html', 'procurement.html', 'designer.html', 'salary.html', 'sign.html', 'survey.html', 'survey-sw.js', 'techcat.html', 'techcat-sec.js',
-         'catalog.html', 'about.html', 'privacy.html', 'acct-core.js', 'company.js', 'cad-import.js', 'house3d.js', 'guillotine.js', 'deck3d.js', 'real3d.js', 'kitchen.html', 'kitchen-core.js', 'kitchen3d.js', 'kitchen-plan.js', 'kitchen-draw.js', 'kitchen-make.js', 'pdf-text.js', 'dwg-read.js', 'mz-i18n.js', 'i18n-en-acct.js', 'i18n-en-dash.js', 'i18n-en-proc.js', 'version.json',
+         'catalog.html', 'about.html', 'privacy.html', 'acct-core.js', 'company.js', 'cad-import.js', 'house3d.js', 'guillotine.js', 'deck3d.js', 'techcat-full.js', 'real3d.js', 'kitchen.html', 'kitchen-core.js', 'kitchen3d.js', 'kitchen-plan.js', 'kitchen-draw.js', 'kitchen-make.js', 'pdf-text.js', 'dwg-read.js', 'mz-i18n.js', 'i18n-en-acct.js', 'i18n-en-dash.js', 'i18n-en-proc.js', 'version.json',
          # 📱 2026-12-21: التطبيق بلا نت
          'sw.js', 'mz-offline.js', 'manifest.webmanifest', 'img/app-icon-180.png', 'img/app-icon-192.png', 'img/app-icon-512.png', 'img/app-icon-maskable-512.png']
 BINARY = ('.png', '.jpg', '.jpeg', '.webp', '.ico')
