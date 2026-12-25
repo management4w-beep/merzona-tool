@@ -212,7 +212,7 @@
   <!-- 1) جاري التحميل -->
   <div class="state show" id="state-loading">
     <div class="spinner"></div>
-    <p class="center" style="color:var(--muted);font-size:13.5px;">جاري تحميل بيانات العرض...<br>Loading quotation details...</p>
+    <p class="center" style="color:var(--muted);font-size:13.5px;">جارٍ تحميل بيانات العرض...<br>Loading quotation details...</p>
   </div>
 
   <!-- 2) خطأ -->
@@ -249,12 +249,12 @@
     <a class="secondary-btn" id="pdfOpenSeparateLink" href="#" target="_blank" rel="noopener" style="display:block;text-align:center;margin-top:0;">📄 مراجعة عرض السعر<br><span style="font-size:11px;font-weight:400;">Review the quotation</span></a>
 
     <label class="field">الاسم الكامل / Full name</label>
-    <input type="text" id="signerNameInput" placeholder="اكتب اسمك الكامل هون...">
+    <input type="text" id="signerNameInput" placeholder="اكتب اسمك الكامل هنا...">
 
     <label class="field">التوقيع / Signature</label>
     <div class="sig-wrap">
       <canvas id="sigCanvas"></canvas>
-      <div class="sig-hint" id="sigHint">وقّع هنا بإصبعك أو الماوس<br>Sign here with your finger or mouse</div>
+      <div class="sig-hint" id="sigHint">وقّع هنا بإصبعك أو بالفأرة<br>Sign here with your finger or mouse</div>
     </div>
     <div class="sig-actions">
       <button type="button" class="link-btn" id="clearSigBtn">🗑️ مسح التوقيع / Clear</button>
@@ -275,7 +275,7 @@
       <div class="ok-icon">✅</div>
       <h2 class="state-title">تم التوقيع بنجاح</h2>
       <p class="state-sub">Signed successfully</p>
-      <p style="font-size:13px;color:var(--muted);">تم حفظ نسخة موقّعة من العقد وإرسالها لفريق Merzona.<br>A signed copy has been saved and sent to the Merzona team.</p>
+      <p style="font-size:13px;color:var(--muted);">تم حفظ نسخة موقّعة من العقد وإرسالها إلى فريق Merzona.<br>A signed copy has been saved and sent to the Merzona team.</p>
       <a class="secondary-btn" id="success-download-btn" href="#" target="_blank" rel="noopener">⬇️ تحميل نسخة العقد الموقّع<br><span style="font-size:11px;font-weight:400;">Download the signed contract</span></a>
     </div>
   </div>
@@ -326,7 +326,7 @@ function escapeHtml(s){
 
 async function loadInfo(){
   if(!REF || !TOKEN){
-    showError('رابط غير صالح', 'Invalid link', 'الرابط ناقص معلومات - تأكد إنك فاتح الرابط كامل من الرسالة/الملف الأصلي.');
+    showError('رابط غير صالح', 'Invalid link', 'الرابط ناقص - تأكد من فتح الرابط كاملاً من الرسالة أو الملف الأصلي.');
     return;
   }
   try{
@@ -352,21 +352,21 @@ async function loadInfo(){
     initSignaturePad();
     initQuotationPreview();
   }catch(e){
-    showError('تعذّر الاتصال بالسيرفر', 'Could not reach the server', 'تأكد من اتصالك بالإنترنت وحاول تاني بعد شوي. Check your internet connection and try again shortly.');
+    showError('تعذّر الاتصال بالخادم', 'Could not reach the server', 'تأكد من اتصالك بالإنترنت ثم حاول مرة أخرى بعد قليل. Check your internet connection and try again shortly.');
   }
 }
 
 function handleApiError(status, err){
   if(status === 404 || err === 'not-found'){
-    showError('ما لقينا عرض السعر', 'Quotation not found', 'يمكن الرابط قديم أو غير صحيح - تأكد من فتح آخر نسخة من العرض المرسل إليك.');
+    showError('لم نعثر على عرض السعر', 'Quotation not found', 'قد يكون الرابط قديمًا أو غير صحيح - تأكد من فتح آخر نسخة من العرض المرسل إليك.');
   } else if(status === 401 || err === 'invalid-token'){
-    showError('رابط التوقيع غير صالح', 'Invalid signing link', 'هالرابط مش مطابق لهالعرض - تواصل مع Merzona للحصول على رابط صحيح.');
+    showError('رابط التوقيع غير صالح', 'Invalid signing link', 'هذا الرابط غير مطابق لهذا العرض - تواصل مع Merzona للحصول على رابط صحيح.');
   } else if(status === 503 || err === 'not-linked-yet'){
-    showError('الخدمة غير متاحة مؤقتًا', 'Service temporarily unavailable', 'حاول بعد شوي، أو تواصل مع Merzona.');
+    showError('الخدمة غير متاحة مؤقتًا', 'Service temporarily unavailable', 'حاول بعد قليل، أو تواصل مع Merzona.');
   } else if(err === 'quotation-pdf-missing'){
     showError('نسخة العرض الأصلية ناقصة', 'Original quotation file missing', 'تواصل مع Merzona لإعادة إرسال العرض.');
   } else {
-    showError('صار خطأ غير متوقع', 'Unexpected error', 'حاول تاني بعد شوي، أو تواصل مع Merzona إذا استمرت المشكلة.');
+    showError('حدث خطأ غير متوقع', 'Unexpected error', 'حاول مرة أخرى بعد قليل، أو تواصل مع Merzona إذا استمرت المشكلة.');
   }
 }
 
@@ -454,7 +454,7 @@ async function submitSignature(){
   if(!signerName || !hasInk || !document.getElementById('agreeCheckbox').checked) return;
 
   btn.disabled = true;
-  btn.textContent = '⏳ جاري الحفظ... / Saving...';
+  btn.textContent = '⏳ جارٍ الحفظ... / Saving...';
   try{
     const signatureDataUrl = canvas.toDataURL('image/png');
     const res = await fetchWithTimeout(API_BASE + '/sign/' + encodeURIComponent(REF), {
@@ -473,7 +473,7 @@ async function submitSignature(){
     document.getElementById('success-download-btn').href = downloadUrl;
     showState('state-success');
   }catch(e){
-    errEl.textContent = 'تعذّر الاتصال بالسيرفر - تأكد من اتصالك بالإنترنت وحاول تاني. Could not reach the server - check your connection and try again.';
+    errEl.textContent = 'تعذّر الاتصال بالخادم - تأكد من اتصالك بالإنترنت ثم حاول مرة أخرى. Could not reach the server - check your connection and try again.';
     errEl.style.display = 'block';
     btn.disabled = false;
     btn.textContent = '✅ تأكيد التوقيع / Confirm Signature';
@@ -482,10 +482,10 @@ async function submitSignature(){
 
 function handleSubmitError(status, err){
   const errEl = document.getElementById('submit-error');
-  let msg = 'صار خطأ غير متوقع - حاول تاني. Unexpected error - please try again.';
+  let msg = 'حدث خطأ غير متوقع - حاول مرة أخرى. Unexpected error - please try again.';
   if(status === 401 || err === 'invalid-token') msg = 'رابط التوقيع غير صالح. Invalid signing link.';
   else if(err === 'quotation-pdf-missing') msg = 'نسخة العرض الأصلية ناقصة - تواصل مع Merzona. Original quotation file missing - contact Merzona.';
-  else if(status === 429 || err === 'rate-limit') msg = 'محاولات كتيرة بوقت قصير - جرب بعد شوي. Too many attempts - try again shortly.';
+  else if(status === 429 || err === 'rate-limit') msg = 'محاولات كثيرة في وقت قصير - حاول بعد قليل. Too many attempts - try again shortly.';
   errEl.textContent = msg;
   errEl.style.display = 'block';
 }

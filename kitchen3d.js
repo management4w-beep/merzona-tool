@@ -252,7 +252,7 @@ function opening(o,w){
   var h=new T.Group(), y=K.opY(o), ht=K.opH(o), k=K.opK(o);
   if(o.t==='water'||o.t==='gas'){ box(h,w,8,1,0,40,0,std(o.t==='water'?0x2f7bd0:0xd9822b,.6,.1,1)); return h; }
   if(o.t==='window'){ var fm=std(0x45494f,.4,.6,1), hd=STEEL(), gl=glow(0xbfe0f5);
-    /* 2026-12-21 (حمدي): الشباك بيفتح وبيسكّر (بجولة التصوير): السحاب والهمر بينزلق، المفصلي درفتين، القلاب بيميل */
+    /* 2026-12-21 (حمدي): الشباك يفتح ويُغلق (بجولة التصوير): السحاب والهمر بينزلق، المفصلي درفتين، القلاب بيميل */
     var pv=function(x,yy){ var g=new T.Group(); g.position.set(x/100,yy/100,0); h.add(g); return g; }, anim=null;
     box(h,w,3,2,0,y,0,fm); box(h,w,3,2,0,y+ht-3,0,fm); box(h,3,ht,2,0,y,0,fm); box(h,3,ht,2,w-3,y,0,fm);
     if(k==='slide'||k==='hummer'){ box(h,w/2,ht,1,0,y,0,gl); box(h,3,ht,2,w/2-1.5,y,0,fm);
@@ -393,7 +393,7 @@ function shot(design, id){
 var ok=false;
 function init(el,onPick){
   try{ init3d(el,onPick); ok=true; }
-  catch(e){ console.warn('kitchen 3d off', e); ren=null; var m=document.createElement('div'); m.className='mz3dOff'; m.style.cssText='padding:24px;text-align:center;color:#555'; m.textContent='الثري دي ما اشتغل على هالجهاز. المسقط والرسم والحفظ بالعرض شغالين عادي.'; el.insertBefore(m,el.firstChild); }
+  catch(e){ console.warn('kitchen 3d off', e); ren=null; var m=document.createElement('div'); m.className='mz3dOff'; m.style.cssText='padding:24px;text-align:center;color:#555'; m.textContent='لم يعمل العرض ثلاثي الأبعاد على هذا الجهاز. المسقط والرسم والحفظ في عرض السعر تعمل بشكل طبيعي.'; el.insertBefore(m,el.firstChild); }
 }
 function init3d(el,onPick){
   T=window.THREE;
@@ -417,31 +417,31 @@ function init3d(el,onPick){
     if(dirty){ ren.render(scene,cam); dirty=false; } })(0);
 }
 /* ═════ 2026-12-21 (حمدي): 🎬 تصوير المطبخ: جولة فيديو جاهزة للزبون.
-   لفّة من كل الجهات، المسقط، الشباك بيفتح وبيسكّر، وكل قطعة لحالها: زوم عليها، بتفتح، وبيطلع اسمها ومقاسها وإكسسواراتها، وبتسكّر.
+   لفّة من كل الجهات، المسقط، الشباك يفتح ويُغلق، وكل قطعة لحالها: زوم عليها، بتفتح، وبيطلع اسمها ومقاسها وإكسسواراتها، وبتسكّر.
    بتتسجّل فيديو (MediaRecorder) إذا الجهاز بيدعمه، وإلا الجولة بتشتغل عالشاشة وفيك تصوّرها. */
-var RUNN={A:'الحيط الأساسي',B:'الضلع التاني',C:'الضلع التالت',D:'الحيط المقابل'}, OPN={slide:'سحاب',hummer:'همر سحاب',hinge:'مفصلي',tilt:'قلاب',fixed:'ثابت'};
+var RUNN={A:'الجدار الأساسي',B:'الضلع الثاني',C:'الضلع الثالث',D:'الجدار المقابل'}, OPN={slide:'سحّاب',hummer:'همر سحّاب',hinge:'مفصلي',tilt:'قلّاب',fixed:'ثابت'};
 function ease(x){ return x<.5?2*x*x:1-Math.pow(-2*x+2,2)/2; }
 function pieceInfo(d,id){ var q=id.split(':'), m=d[q[1]][q[0]][+q[2]], a=K.BY[m.a], w=Math.round(K.footprint(m)*10)/10;
   var hgt=a.where==='tall'?H.tall:q[1]==='up'?H.wall:H.base, dep=q[1]==='up'?H.wd:H.bd;
   var x=(m.x||[]).map(function(c){ return K.TOP[c]||(K.ADDONS[c]&&K.ADDONS[c][1])||''; }).filter(Boolean);
-  if(q[1]==='up'&&m.g&&K.glassOk(m)) x.push('درفة زجاج بإطار أسود مع إنارة'); if(q[1]==='up'&&K.tier&&K.tier(d,q[0])[+q[2]]) x.push('وفوقها صف تاني '+K.tierH(d)+' سم');
-  return {m:m, title:a.name+' '+Math.round(m.w*10)/10, sub:RUNN[q[0]]+(q[1]==='up'?' (فوق)':' (تحت)')+' · العرض '+w+' × الارتفاع '+hgt+' × العمق '+dep+' سم'+(x.length?' · '+x.join('، '):''), moves:['none'].indexOf(a.anim)<0}; }
+  if(q[1]==='up'&&m.g&&K.glassOk(m)) x.push('درفة زجاج بإطار أسود مع إنارة'); if(q[1]==='up'&&K.tier&&K.tier(d,q[0])[+q[2]]) x.push('وفوقها صف ثانٍ '+K.tierH(d)+' سم');
+  return {m:m, title:a.name+' '+Math.round(m.w*10)/10, sub:RUNN[q[0]]+(q[1]==='up'?' (علوي)':' (سفلي)')+' · العرض '+w+' × الارتفاع '+hgt+' × العمق '+dep+' سم'+(x.length?' · '+x.join('، '):''), moves:['none'].indexOf(a.anim)<0}; }
 function tourSteps(d,o){ var sw=function(v){ winGoal=v; setWin(v); }, st=[], W=d.A/100, zd=(K.hasD(d)?K.dWall(d):Math.max(d.depth||0,d.B||0,260))/100, c=new T.Vector3(W/2,.85,zd/2), R=Math.max(W,zd)*.6+.9;
   var F=null, fly=function(dur,dst,cap,sub){ var p0,t0; st.push({dur:dur,cap:cap,sub:sub,focus:F,run:function(u,first){ if(first){ p0=cam.position.clone(); t0=ctl.target.clone(); } var e=ease(u); cam.position.lerpVectors(p0,dst.p,e); ctl.target.lerpVectors(t0,dst.t,e); }}); };
   var hold=function(dur,cap,sub,fn){ st.push({dur:dur,cap:cap,sub:sub,focus:F,run:fn||function(){}}); };
   var all=shot(d,null); scene.updateMatrixWorld(true);
   var roomB=new T.Box3(new T.Vector3(.1,.1,.1),new T.Vector3(W-.1,2.2,Math.max(.7,zd-.1))); mods.forEach(function(m){ roomB.union(new T.Box3().setFromObject(m.holder)); }); var ROOM={pts:boxPts(roomB,.02),room:true}; F=ROOM; mods.forEach(function(m){ m.box=new T.Box3().setFromObject(m.holder); });
-  /* 1) لفّة كاملة حوالين المطبخ من فوق */
+  /* 1) جولة كاملة حول المطبخ من الأعلى */
   var orbit=function(a){ return {p:new T.Vector3(c.x+Math.sin(a)*R, 4.7, c.z+Math.cos(a)*R), t:new T.Vector3(c.x,.6,c.z)}; };
   fly(1.6,orbit(0),'ميرزونا · تصميم مطبخك','جولة كاملة على التصميم');
-  st.push({dur:9,cap:'المطبخ من كل الجهات',sub:'لفّة كاملة حوالين المطبخ',focus:ROOM,run:function(u){ var s=orbit(u*Math.PI*2); cam.position.copy(s.p); ctl.target.copy(s.t); }});
+  st.push({dur:9,cap:'المطبخ من كل الجهات',sub:'جولة كاملة حول المطبخ',focus:ROOM,run:function(u){ var s=orbit(u*Math.PI*2); cam.position.copy(s.p); ctl.target.copy(s.t); }});
   /* 2) المسقط: الرسمة مع المقاسات إذا موجودة، وإلا من فوق */
-  if(o.plan) st.push({dur:4.5,cap:'المسقط',sub:'المقاسات والتوزيع من فوق',plan:o.plan,run:function(){}});
-  else { fly(1.8,{p:new T.Vector3(c.x,Math.max(W,zd)*1.25+2,c.z+.01),t:new T.Vector3(c.x,0,c.z)},'المسقط','المطبخ من فوق'); hold(2.5,'المسقط','المطبخ من فوق'); }
+  if(o.plan) st.push({dur:4.5,cap:'المسقط',sub:'المقاسات والتوزيع من الأعلى',plan:o.plan,run:function(){}});
+  else { fly(1.8,{p:new T.Vector3(c.x,Math.max(W,zd)*1.25+2,c.z+.01),t:new T.Vector3(c.x,0,c.z)},'المسقط','المطبخ من الأعلى'); hold(2.5,'المسقط','المطبخ من الأعلى'); }
   /* 3) الشبابيك */
   wins.forEach(function(x){ if(!x.f) return; scene.updateMatrixWorld(true); var b=new T.Box3().setFromObject(x.g), wc=b.getCenter(new T.Vector3());
     var n=new T.Vector3(0,0,1).applyQuaternion(x.g.quaternion), dst={p:wc.clone().addScaledVector(n,1.9).add(new T.Vector3(0,-.15,0)), t:wc.clone()};
-    var cap='الشباك: '+(OPN[K.opK(x.o)]||'')+' '+x.o.w+' × '+K.opH(x.o), sub='بيفتح وبيسكّر';
+    var cap='الشباك: '+(OPN[K.opK(x.o)]||'')+' '+x.o.w+' × '+K.opH(x.o), sub='يفتح ويُغلق';
     F={pts:boxPts(b,.02),skip:x.g}; fly(2,dst,cap,sub); hold(2,cap,sub,function(u){ sw(ease(u)); }); hold(.8,cap,sub,function(){ sw(1); }); hold(1.6,cap,sub,function(u){ sw(1-ease(u)); }); });
   /* 4) كل قطعة لحالها */
   mods.forEach(function(m){ var info=pieceInfo(d,m.id); if(/^(gap|filler|window)$/.test(info.m.a)) return; var dst=shot(d,m.id); F={pts:boxPts(m.box,.02),mod:m.id};

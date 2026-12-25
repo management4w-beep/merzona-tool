@@ -12,16 +12,16 @@ var EDGES=['top','right','bottom','left'], TOL=15;
 function r1(v){ return Math.round(v*10)/10; }
 function analyze(sides){
   var list=place(sides);
-  if(!list.length) return {error:'ارسم حيط واحد عالأقل'};
-  if(!list.some(function(s){return s.cab;})) return {error:'علّم حيط واحد عالأقل عليه كباين'};
+  if(!list.length) return {error:'ارسم جداراً واحداً على الأقل'};
+  if(!list.some(function(s){return s.cab;})) return {error:'حدّد جداراً واحداً على الأقل عليه خزائن'};
   var xs=[], ys=[]; list.forEach(function(s){ var e=end(s); xs.push(s.x,e[0]); ys.push(s.y,e[1]); });
   var x0=Math.min.apply(null,xs), x1=Math.max.apply(null,xs), y0=Math.min.apply(null,ys), y1=Math.max.apply(null,ys);
   function edgeOf(s){ if(s.dir%180===0) return Math.abs(s.y-y0)<=TOL?'top':Math.abs(s.y-y1)<=TOL?'bottom':null; return Math.abs(s.x-x0)<=TOL?'left':Math.abs(s.x-x1)<=TOL?'right':null; }
   var cab={}, clen={}, bad=false;
   list.forEach(function(s){ s.edge=edgeOf(s); if(s.edge&&s.cab){ cab[s.edge]=true; clen[s.edge]=(clen[s.edge]||0)+s.len; } else if(!s.edge&&s.cab) bad=true; });
-  if(bad) return {error:'الحيط يلي عليه كباين لازم يكون على طرف الغرفة. الكسرات والأعمدة جوّا خليها بلا كباين'};
+  if(bad) return {error:'يجب أن يكون الجدار الذي عليه خزائن على طرف الغرفة. اترك الكسرات والأعمدة الداخلية بلا خزائن'};
   var galley=false, on=EDGES.filter(function(e){return cab[e];}), nxt=function(e,k){ return EDGES[(EDGES.indexOf(e)+k+4)%4]; }, a;
-  if(on.length===4) return {error:'الكباين بتكون على 3 حيطان بالأكتر: كبوس عالحيط يلي بلا كباين وشيلها منه'};
+  if(on.length===4) return {error:'تكون الخزائن على 3 جدران كحد أقصى: اضغط على الجدار الذي لا تريد عليه خزائن وأزلها منه'};
   if(on.length===1) a=on[0];
   else if(on.length===2){ a=on.filter(function(e){ return cab[nxt(e,-1)]; })[0];
     /* 2026-12-20 (حمدي): حيطين مقابيل بعض = مطبخ ممر: الأطول هو الأساسي والتاني صف كباين مقابله */
@@ -48,10 +48,10 @@ function analyze(sides){
   });
   /* الحيط الأساسي بيوقف وين بيوقف آخر شي عليه (مثلاً عمود بالزاوية)، إلا بشكل U لأنو الضلع التالت عالطرف التاني */
   var lD=galley&&on.length===3, out={shape:on.length===1||galley&&!lD?'I':on.length===2||lD?'L':'U', A:r1(on.length===3&&!lD?W:Math.min(W,aHi||W)), B:on.length>1?r1(lD?Math.min(ln.B,H-60):ln.B):0, C:on.length>2&&!lD?r1(ln.C):0, open:open};
-  if(out.A<120||out.A>900) return {error:'الحيط الأساسي لازم يكون بين 120 و 900 سم (طالع '+out.A+')'};
-  if(out.shape!=='I' && (out.B<90||out.B>700)) return {error:'الحيط الجانبي لازم يكون بين 90 و 700 سم'};
-  if(out.shape==='U' && (out.C<90||out.C>700)) return {error:'الحيط الجانبي لازم يكون بين 90 و 700 سم'};
-  if(galley){ if(dHi-dLo<30) return {error:'الحيط المقابل قصير: لازم 30 سم عالأقل للكباين'}; out.D={at:r1(dLo), len:r1(dHi-dLo), v:r1(H)}; }
+  if(out.A<120||out.A>900) return {error:'يجب أن يكون الجدار الأساسي بين 120 و900 سم (المقاس الحالي '+out.A+')'};
+  if(out.shape!=='I' && (out.B<90||out.B>700)) return {error:'يجب أن يكون الجدار الجانبي بين 90 و700 سم'};
+  if(out.shape==='U' && (out.C<90||out.C>700)) return {error:'يجب أن يكون الجدار الجانبي بين 90 و700 سم'};
+  if(galley){ if(dHi-dLo<30) return {error:'الجدار المقابل قصير: يلزم 30 سم على الأقل للخزائن'}; out.D={at:r1(dLo), len:r1(dHi-dLo), v:r1(H)}; }
   var dp=on.length===1||galley?H:(H>Math.max(out.B,out.C)?H:0);
   if(lD) out.C=0;
   out.depth=dp>0?Math.max(150,Math.min(900,r1(dp))):0;
@@ -69,7 +69,7 @@ if(typeof document==='undefined'){ module.exports={toKitchen:toKitchen, place:pl
 
 var ov, st={sides:[],sel:-1,buf:'',undo:[],pen:[0,0],kind:'wall'}, view=null, done=null, drag=null;
 var ARROWS=[['⬆',90],['⬅',180],['⬇',-90],['➡',0]];
-var KN={wall:'حيط', door:'باب / فتحة', window:'شباك'};
+var KN={wall:'جدار', door:'باب / فتحة', window:'شباك'};
 function ensure(){
   if(ov) return;
   var css=document.createElement('style');
@@ -79,7 +79,7 @@ function ensure(){
    +'#kdInfo{font-size:13.5px;margin-bottom:6px;min-height:20px}@media(min-width:801px){#kdPad{max-width:520px;width:100%;margin:0 auto}}';
   document.head.appendChild(css);
   ov=document.createElement('div'); ov.id='kdOv';
-  ov.innerHTML='<div class="top"><b style="flex:1">✏️ ارسم المطبخ (سم)</b><button id="kdUndo">↶ تراجع</button><button id="kdClear">امسح</button><button id="kdX">✕</button></div>'
+  ov.innerHTML='<div class="top"><b style="flex:1">✏️ ارسم المطبخ (سم)</b><button id="kdUndo">↶ تراجع</button><button id="kdClear">مسح</button><button id="kdX">✕</button></div>'
    +'<div id="kdStage"></div><div id="kdPad"><div id="kdInfo"></div><div class="row chips" id="kdKind" style="margin-bottom:6px"></div><div class="row" id="kdSide" style="margin-bottom:6px"></div>'
    +'<div id="kdKeys">'+['1','2','3','4','5','6','⌫','7','8','9','0','00','.'].map(function(k){return '<button data-k="'+k+'">'+k+'</button>';}).join('')+'</div>'
    +'<div id="kdArrows">'+ARROWS.map(function(a){return '<button data-d="'+a[1]+'">'+a[0]+'</button>';}).join('')+'</div>'
@@ -138,7 +138,7 @@ function resize(i,len,dir){
 function arrow(dir){
   var v=+st.buf;
   if(st.sel>=0){ push(); resize(st.sel, v>=20?Math.min(900,v):st.sides[st.sel].len, dir); st.buf=''; view=null; render(); return; }
-  if(!(v>=20)){ flash('اكتب الطول أول (بالسنتي)، وبعدين كبوس السهم'); return; }
+  if(!(v>=20)){ flash('اكتب الطول أولاً (بالسنتيمتر)، ثم اضغط السهم'); return; }
   st.buf=''; add(v,dir);
 }
 function flash(m){ q('kdInfo').innerHTML='<span style="background:#fff3e0;color:#e65100;padding:3px 8px;border-radius:6px">'+m+'</span>'; }
@@ -157,22 +157,22 @@ function render(){
     if(sd.kind==='window') h+='<line '+ln+' stroke="#fff" stroke-width="3"/>';
     var mx=(X(sd.x)+X(e[0]))/2, my=(Y(sd.y)+Y(e[1]))/2, vert=sd.dir%180!==0, label=(sd.kind==='door'?'باب ':sd.kind==='window'?'شباك ':'')+sd.len;
     h+='<text x="'+(mx+(vert?22:0))+'" y="'+(my+(vert?0:-14))+'" font-size="15" font-weight="700" text-anchor="middle" fill="'+c+'"'+(vert?' transform="rotate(-90 '+(mx+22)+' '+my+')"':'')+(sd.ghost?'':' data-t="'+i+'" style="cursor:pointer"')+'>'+label+'</text>';
-    if(!sd.ghost) hit+='<line '+ln+' stroke="transparent" stroke-width="28" data-s="'+i+'" role="button" aria-label="'+label+(sd.cab?' عليه كباين':'')+'"/>';
+    if(!sd.ghost) hit+='<line '+ln+' stroke="transparent" stroke-width="28" data-s="'+i+'" role="button" aria-label="'+label+(sd.cab?' عليه خزائن':'')+'"/>';
   });
   ends().forEach(function(p){ h+='<circle cx="'+X(p[0])+'" cy="'+Y(p[1])+'" r="4" fill="#999"/>'; });
   h+=hit+'<circle cx="'+X(st.pen[0])+'" cy="'+Y(st.pen[1])+'" r="9" fill="none" stroke="#16181c" stroke-width="2.5"/><circle cx="'+X(st.pen[0])+'" cy="'+Y(st.pen[1])+'" r="3.5" fill="#16181c"/>';
   el.innerHTML='<svg viewBox="0 0 '+W+' '+H+'">'+h+'</svg>';
   var sel=st.sides[st.sel];
-  q('kdInfo').innerHTML=st.buf?'الطول: <b style="font-size:20px">'+st.buf+'</b> سم ← كبوس سهم الاتجاه'
-    : sel?KN[sel.kind]+' '+sel.len+' سم مختار'
-    : st.sides.length?'الرسم بيكمّل من الدائرة ◎. كبوس عأي مطرح لتنقلها، أو اسحب منه.'
-    : 'اكتب طول أول حيط وكبوس سهم، أو اسحب بإصبعك عالرسمة.';
+  q('kdInfo').innerHTML=st.buf?'الطول: <b style="font-size:20px">'+st.buf+'</b> سم ← اضغط سهم الاتجاه'
+    : sel?KN[sel.kind]+' '+sel.len+' سم (محدّد)'
+    : st.sides.length?'يُستكمل الرسم من الدائرة ◎. اضغط على أي مكان لنقلها، أو اسحب منه.'
+    : 'اكتب طول أول جدار ثم اضغط سهماً، أو اسحب بإصبعك على الرسم.';
   var cur=sel?sel.kind:st.kind;
-  q('kdKind').innerHTML='<span class="muted">'+(sel?'نوعه:':'عم ارسم:')+'</span>'+['wall','door','window'].map(function(k){ return '<button data-kind="'+k+'"'+(k===cur?' class="on"':'')+'>'+KN[k]+'</button>'; }).join('');
+  q('kdKind').innerHTML='<span class="muted">'+(sel?'نوعه:':'نوع الرسم:')+'</span>'+['wall','door','window'].map(function(k){ return '<button data-kind="'+k+'"'+(k===cur?' class="on"':'')+'>'+KN[k]+'</button>'; }).join('');
   Array.prototype.forEach.call(q('kdKind').querySelectorAll('[data-kind]'),function(b){ b.onclick=function(){ var k=b.getAttribute('data-kind'); if(sel){ push(); sel.kind=k; if(k==='door') sel.cab=false; } else st.kind=k; render(); }; });
-  q('kdSide').innerHTML=sel?(sel.kind==='door'?'':'<button id="kdCab" class="'+(sel.cab?'on':'')+'">'+(sel.cab?'✓ عليه كباين':'بلا كباين')+'</button>')+'<button id="kdLen">غيّر الطول</button><button id="kdDel">🗑 شيله</button>':'';
+  q('kdSide').innerHTML=sel?(sel.kind==='door'?'':'<button id="kdCab" class="'+(sel.cab?'on':'')+'">'+(sel.cab?'✓ عليه خزائن':'بلا خزائن')+'</button>')+'<button id="kdLen">تغيير الطول</button><button id="kdDel">🗑 حذف</button>':'';
   if(sel){ if(q('kdCab')) q('kdCab').onclick=function(){ push(); sel.cab=!sel.cab; render(); };
-    q('kdLen').onclick=function(){ var v=+st.buf; if(!(v>=20)){ flash('اكتب الطول الجديد أول'); return; } push(); resize(st.sel,Math.min(900,v),sel.dir); st.buf=''; view=null; render(); };
+    q('kdLen').onclick=function(){ var v=+st.buf; if(!(v>=20)){ flash('اكتب الطول الجديد أولاً'); return; } push(); resize(st.sel,Math.min(900,v),sel.dir); st.buf=''; view=null; render(); };
     q('kdDel').onclick=function(){ push(); st.pen=[sel.x,sel.y]; st.sides.splice(st.sel,1); st.sel=-1; view=null; render(); }; }
 }
 function close(){ if(ov) ov.style.display='none'; }

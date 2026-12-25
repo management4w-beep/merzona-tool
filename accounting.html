@@ -6,7 +6,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="img/app-icon-192.png">
 <link rel="apple-touch-icon" href="img/app-icon-180.png">
 <script src="company.js?v=2026-12-15.1"></script><!-- 🏢 إعدادات الشركة -->
-<script src="mz-i18n.js?v=2026-11-14.2"></script><script src="i18n-en-acct.js?v=2026-12-15.1"></script><!-- 🌐 اللغة (عربي/English) -->
+<script src="mz-i18n.js?v=2026-11-14.2"></script><script src="i18n-en-acct.js?v=2026-12-25.1"></script><!-- 🌐 اللغة (عربي/English) -->
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="color-scheme" content="only light">
 <meta name="supported-color-schemes" content="light">
@@ -85,7 +85,7 @@
   // ===== فحص تلقائي لآخر نسخة منشورة (يحل مشكلة "المتصفح عم يعرض نسخة قديمة مخزنة") =====
   // 🔔 لازم تتحدث CURRENT_VERSION هون كل مرة يصير فيها تعديل جديد على هاد الملف، بنفس الوقت يلي
   // بينحدث فيه رقم النسخة تبع "procurement" جوا ملف version.json (لازم يترفع مع كل تحديث كمان).
-  var CURRENT_VERSION = '2026-12-23.1';
+  var CURRENT_VERSION = '2026-12-25.1';
   window.__mzVersion = CURRENT_VERSION;
   var TOOL_KEY = 'accounting';
   var VERSION_URL = 'version.json';
@@ -1099,7 +1099,7 @@ function statement(pid){
   var B = S.book, p = B.parties[pid], cur = base();
   var st = C.partyStatement(B, pid, {});
   var html = '';
-  [['ar', 'ذمم مدينة (له عندنا)'], ['ap', 'ذمم دائنة (إلو علينا)']].forEach(function(x){
+  [['ar', 'ذمم مدينة (المستحق لنا)'], ['ap', 'ذمم دائنة (المستحق له)']].forEach(function(x){
     var L = st[x[0]]; if(!L) return;
     html += '<h3 style="margin:10px 0 6px;">' + x[1] + '</h3><div class="tw"><table><tr><th>التاريخ</th><th>المستند</th><th>البيان</th><th class="n">مدين</th><th class="n">دائن</th><th class="n">الرصيد</th></tr>' +
       L.rows.map(function(r){ var d = B.docs[r.docId] || {}; return '<tr class="click" data-doc="' + esc(r.docId) + '"><td>' + esc(r.date) + '</td><td>' + esc(r.no) + '</td><td>' + esc(d.type === 'journal' ? (d.memo || 'رصيد منقول') : (C.DOC_TYPES[d.type] || {}).label) + '</td><td class="n">' + (r.dr ? money(r.dr) : '') + '</td><td class="n">' + (r.cr ? money(r.cr) : '') + '</td><td class="n">' + money(r.balance) + '</td></tr>'; }).join('') +
@@ -1110,8 +1110,8 @@ function statement(pid){
   // 💬 2026-11-16 (المرحلة ٣ - التحصيل): كشف الحساب بالواتساب للزبون (بيفتح محادثته والرسالة جاهزة - إنت بتكبس إرسال)
   function waText(){
     var L = ['📄 *كشف حساب - ' + coName() + '*', p.name, today(), ''];
-    if(st.ar) L.push('الرصيد المستحق علينا منكم: *' + money(st.ar.closing, cur) + '*');
-    if(st.ap) L.push('رصيدكم عندنا: ' + money(st.ap.closing, cur));
+    if(st.ar) L.push('الرصيد المستحق عليكم: *' + money(st.ar.closing, cur) + '*');
+    if(st.ap) L.push('رصيدكم لدينا: ' + money(st.ap.closing, cur));
     var arItems = C.openItems(B, 'ar').filter(function(i){ return i.partyId === pid; });
     if(arItems.length){ L.push('', 'الفواتير المفتوحة:'); arItems.slice(0, 15).forEach(function(i){ L.push('• ' + (i.no || '') + ' - ' + i.date + (i.due ? ' (استحقاق ' + i.due + ')' : '') + ': ' + money(i.open, i.currency || cur)); }); }
     L.push('', 'شكراً لكم 🌹 - ' + coName());
@@ -2207,7 +2207,7 @@ function printDoc(d){
       d.lines.map(function(l, i){ var a = q ? C.r2(C.num(l.qty === undefined ? 1 : l.qty) * C.num(l.price)) : C.num(l.amount); return '<tr><td>' + (i + 1) + '</td><td>' + esc(l.desc || '') + '</td>' + (q ? '<td class="n">' + esc(l.qty === undefined ? 1 : l.qty) + '</td><td class="n">' + money(l.price) + '</td>' : '') + '<td class="n">' + money(a) + '</td>' + (uaeTax ? '<td class="n">' + (l.tax ? money(C.r2(a * d.taxRate / 100)) : '0.00') + '</td>' : '') + '</tr>'; }).join('') + '</table>';
     html += '<table style="width:320px;margin-top:10px;margin-right:auto;"><tr><td>المجموع قبل الضريبة · Subtotal</td><td class="n">' + money(t.subtotal, cur) + '</td></tr>' + (uaeTax ? '<tr><td>ضريبة القيمة المضافة · VAT</td><td class="n">' + money(t.tax, cur) + '</td></tr>' : '') + '<tr><td><b>الإجمالي · Total</b></td><td class="n"><b>' + money(t.total, cur) + '</b></td></tr></table>';
   } else {
-    html += '<p style="font-size:16px;">المبلغ · Amount: <b>' + money(d.amount, cur) + '</b></p>' + (d.acct ? '<p>' + (d.type === 'receipt' ? 'استلمنا على' : 'دفعنا من') + ': ' + esc(acctName(d.acct)) + '</p>' : '');
+    html += '<p style="font-size:16px;">المبلغ · Amount: <b>' + money(d.amount, cur) + '</b></p>' + (d.acct ? '<p>' + (d.type === 'receipt' ? 'الاستلام في' : 'الدفع من') + ': ' + esc(acctName(d.acct)) + '</p>' : '');
     if(d.applies && d.applies.length) html += '<p>مقابل: ' + d.applies.map(function(a){ var x = B.docs[a.docId] || {}; return esc(x.no || '') + ' (' + money(a.amount) + ')'; }).join('، ') + '</p>';
   }
   if(d.ref) html += '<p>المرجع: ' + esc(d.ref) + '</p>';

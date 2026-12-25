@@ -25,7 +25,7 @@
     grey:     { ar: 'رمادي', en: 'Grey', hex: 0x6e6560, img: 'deck-color-grey.jpg' },
     coffee:   { ar: 'بني قهوة غامق', en: 'Dark coffee', hex: 0x4d4340, img: 'deck-color-coffee.jpg' },
   };
-  const PATTERNS = { stagger: 'متداخل (3 أطوال)', half: 'نص ونص', straight: 'وصلة عخط واحد' };
+  const PATTERNS = { stagger: 'متداخل (3 أطوال)', half: 'نصف بنصف', straight: 'وصلات على خط واحد' };
   const DIRS = { auto: 'مع الضلع الأطول', len: 'مع الطول', wid: 'مع العرض' };
 
   /* ---------- مقطع اللوح (ملم) - x عرض اللوح 0..135، y الارتفاع 0..25 (تحت = 0) ---------- */
@@ -304,10 +304,10 @@
   // لوحة «مقطع اللوح» + «قائمة القطع» (HTML) - بتنعرض فوق المشهد
   function infoHtml(lay, which) {
     const b = bom(lay);
-    if (which === 'section') return `<div style="font-weight:700;margin-bottom:6px">🔍 مقطع لوح الأرضية</div>${profileSVG()}<div style="font-size:12px;line-height:1.7;margin-top:6px">• صفيحة فوق عليها حزوز، و3 أرجل تحت (شكل I) لتهوية وتصريف المي.<br>• الملقط الستانلس بيدخل بالحزّ الجانبي بين لوحين، وبرغي واحد بينزل عالجسر (Joist) بالمسدس - الشد بيمسك اللوحين ببعض.<br>• الوصلة (طرف بطرف) دايماً فوق جسر مزدوج.</div>`;
+    if (which === 'section') return `<div style="font-weight:700;margin-bottom:6px">🔍 مقطع لوح الأرضية</div>${profileSVG()}<div style="font-size:12px;line-height:1.7;margin-top:6px">• صفيحة علوية محزّزة، و4 أرجل سفلية (شكل I) للتهوية وتصريف المياه.<br>• يدخل الملقط الستانلس في الحزّ الجانبي بين لوحين، ويُثبَّت ببرغي واحد في الجسر (Joist) بمفك كهربائي، والشدّ يثبّت اللوحين معاً.<br>• الوصلة (طرف إلى طرف) دائماً فوق جسر مزدوج.</div>`;
     const g = b.groups.map((x) => `<tr><td>${(x.len / 1000).toFixed(2)} م</td><td>${x.n}</td></tr>`).join('');
     return `<div style="font-weight:700;margin-bottom:6px">📋 قائمة القطع والمواد</div>
-      <div style="font-size:12.5px;line-height:1.8">المساحة: <b>${b.areaM2} م²</b> · الصفوف: <b>${b.rows}</b>${b.ripped ? ` (منها ${b.ripped} مقصوص بالعرض ${Math.round(b.rippedW / 10)} سم)` : ''}<br>
+      <div style="font-size:12.5px;line-height:1.8">المساحة: <b>${b.areaM2} م²</b> · الصفوف: <b>${b.rows}</b>${b.ripped ? ` (منها ${b.ripped} مقصوصة بالعرض ${Math.round(b.rippedW / 10)} سم)` : ''}<br>
       ألواح 5 م للشراء: <b>${b.boards}</b> (الهدر ${b.wastePct}%) · قطع بعد القص: <b>${b.pieces}</b><br>
       جسور ألمنيوم 40×30: <b>${b.joistM} م</b> ≈ <b>${b.joistBars}</b> قضيب 6 م (${b.joints} وصلة فوق جسر مزدوج)<br>
       ملاقط ستانلس: <b>${b.clips}</b> + ملاقط بداية/نهاية: <b>${b.edgeClips}</b> · براغي: <b>${b.screws}</b></div>

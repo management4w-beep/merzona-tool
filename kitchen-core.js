@@ -9,87 +9,87 @@ var ACC=[
  A('door','base',ALL,'door','درفة ورف',1),
  A('drawers','base',[30,40,45,50,60,70,80,90],'drawers','3 أدراج على سكة',1),
  A('sink','base',[60,80,90,100],'door','مغسلة (درف)',1),
- A('oven','base',[60,90],'oven','غاز سطحي وتحته فرن بيلت إن',1,'مقاس الفرن والغاز حسب الجهاز'),
- A('hob','base',[60,90],'drawers','غاز سطحي وتحته أدراج',1,'مقاس قصة الرخامة حسب الغاز'),
- A('range','base',[50,60,90],'oven','غاز مع فرن (قطعة وحدة)',1,'مقاس حسب الجهاز'),
- A('dish','base',[45,60],'dish','جلاية',1,'بدها تمديد مي وتصريف وكهربا'),
- A('washer','base',[60],'washer','غسالة',1,'بدها تمديد مي وتصريف'),
- A('minif','base',[60],'fridge','براد صغير تحت الرخامة',1,'بدو فتحة تهوية'),
+ A('oven','base',[60,90],'oven','موقد سطحي وتحته فرن بيلت إن',1,'مقاس الفرن والموقد حسب الجهاز'),
+ A('hob','base',[60,90],'drawers','موقد سطحي وتحته أدراج',1,'مقاس فتحة الرخامة حسب الموقد'),
+ A('range','base',[50,60,90],'oven','موقد مع فرن (قطعة واحدة)',1,'مقاس حسب الجهاز'),
+ A('dish','base',[45,60],'dish','غسالة صحون',1,'تحتاج إلى تمديد مياه وتصريف وكهرباء'),
+ A('washer','base',[60],'washer','غسالة ملابس',1,'تحتاج إلى تمديد مياه وتصريف'),
+ A('minif','base',[60],'fridge','براد صغير تحت الرخامة',1,'يحتاج إلى فتحة تهوية'),
  A('filler','base',[5,10,15],'none','فيلر (حشوة)',1),
- A('cyl','base',[40,45],'door','خزانة جرة الغاز',1,'بدها فتحات تهوية وخرطوم معتمد'),
+ A('cyl','base',[40,45],'door','خزانة أسطوانة الغاز',1,'تحتاج إلى فتحات تهوية وخرطوم معتمد'),
  A('303575','base',[60],'magic','درج طبقات',1), A('303574','base',[70],'magic','درج طبقات',1),
  A('303572','base',[80],'magic','درج طبقات',1), A('303571','base',[90],'magic','درج طبقات',1),
- A('303885','base',[60],'magic','درج طبقات (درج جوا درج)',0), A('303881','base',[90],'magic','درج طبقات (درج جوا درج)',0),
- A('303954','base',[80],'plates','درج طبقتين مع شكاكة صحون',0), A('303955','base',[90],'plates','درج طبقتين مع شكاكة صحون',0),
+ A('303885','base',[60],'magic','درج طبقات (درج داخل درج)',0), A('303881','base',[90],'magic','درج طبقات (درج داخل درج)',0),
+ A('303954','base',[80],'plates','درج بطبقتين مع حامل صحون',0), A('303955','base',[90],'plates','درج بطبقتين مع حامل صحون',0),
  A('303271','base',[60],'plates','درج شبك مقطع (طبقتين)',1),
- A('303725','base',[60,80,90],'flip','درج طبقات قلاب',0,'عرض الكبينة وحركة القلب لازم يتأكدوا من المورد'),
+ A('303725','base',[60,80,90],'flip','درج طبقات قلّاب',0,'يجب تأكيد عرض الخزانة وحركة القلب من المورّد'),
  A('301002','base',[45],'wire','درج شبك',0), A('301004','base',[60],'wire','درج شبك',0),
  A('301514','base',[80],'wire','درج شبك',0), A('301515','base',[90],'wire','درج شبك',0),
- A('301504','base',[80],'wire','درج شبك مع تقطيعات',0), A('301505','base',[90],'wire','درج شبك مع تقطيعات',0),
- A('304181','base',[15],'pull','بول أوت (شمال)',1), A('304182','base',[15],'pull','بول أوت (يمين)',1),
- A('304183','base',[20],'pull','بول أوت (شمال)',0), A('304184','base',[20],'pull','بول أوت (يمين)',0),
- A('304098L','base',[15],'pull','بول أوت شبك (شمال)',1), A('304098R','base',[15],'pull','بول أوت شبك (يمين)',1),
- A('304099L','base',[20],'pull','بول أوت شبك (شمال)',1), A('304099R','base',[20],'pull','بول أوت شبك (يمين)',1),
+ A('301504','base',[80],'wire','درج شبك مع مقسّمات',0), A('301505','base',[90],'wire','درج شبك مع مقسّمات',0),
+ A('304181','base',[15],'pull','بول أوت (يسار)',1), A('304182','base',[15],'pull','بول أوت (يمين)',1),
+ A('304183','base',[20],'pull','بول أوت (يسار)',0), A('304184','base',[20],'pull','بول أوت (يمين)',0),
+ A('304098L','base',[15],'pull','بول أوت شبك (يسار)',1), A('304098R','base',[15],'pull','بول أوت شبك (يمين)',1),
+ A('304099L','base',[20],'pull','بول أوت شبك (يسار)',1), A('304099R','base',[20],'pull','بول أوت شبك (يمين)',1),
  A('304307','base',[20],'pull','بول أوت',0), A('306271','base',[30],'pull','بول أوت بهارات',1),
  A('306233','base',[40],'pull','بول أوت',0), A('306274','base',[45],'pull','بول أوت بهارات',1),
  A('306304','base',[45],'pull','بول أوت شبك',0),
- A('307013','base',[40,45,60],'waste','سلة قمامة',0,'عرض الكبينة غير مؤكد، وتحت المغسلة انتبه للسيفون'),
- A('420-20H','base',[40,45],'waste','سطل قمامة 40 ليتر سحب',0,'عرض الكبينة غير مؤكد'),
- A('420-20D','base',[40,45],'waste','سطل قمامة 40 ليتر سحب مع الدرفة',0,'بيتثبت على الدرفة'),
- A('300-35H','base',[30],'waste','سلة غسيل سحب (غرفة الغسيل)',0), A('450-35H','base',[45],'waste','سلة غسيل مع درفة (غرفة الغسيل)',0),
+ A('307013','base',[40,45,60],'waste','سلة قمامة',0,'عرض الخزانة غير مؤكد، وتحت المغسلة يجب الانتباه إلى السيفون'),
+ A('420-20H','base',[40,45],'waste','سلة قمامة منزلقة 40 لتراً',0,'عرض الخزانة غير مؤكد'),
+ A('420-20D','base',[40,45],'waste','سلة قمامة منزلقة 40 لتراً مع الدرفة',0,'تُثبَّت على الدرفة'),
+ A('300-35H','base',[30],'waste','سلة غسيل منزلقة (غرفة الغسيل)',0), A('450-35H','base',[45],'waste','سلة غسيل مع درفة (غرفة الغسيل)',0),
  // ── زاوية
  A('cshelf','corner',[80,90],'door','زاوية برف عادي',1),
- A('101081','corner',[90],'swing','ماجيك كورنر دولف (شمال)',1,'اتجاه الشمال واليمين يتأكد من المورد قبل الطلب'), A('101082','corner',[90],'swing','ماجيك كورنر دولف (يمين)',1,'اتجاه الشمال واليمين يتأكد من المورد قبل الطلب'),
- A('101055','corner',[90],'lemans','ماجيك كورنر بوكسات (شمال)',1,'اتجاه الشمال واليمين يتأكد من المورد قبل الطلب'), A('101056','corner',[90],'lemans','ماجيك كورنر بوكسات (يمين)',1,'اتجاه الشمال واليمين يتأكد من المورد قبل الطلب'),
+ A('101081','corner',[90],'swing','ماجيك كورنر دولف (يسار)',1,'يُؤكَّد اتجاه اليسار واليمين مع المورّد قبل الطلب'), A('101082','corner',[90],'swing','ماجيك كورنر دولف (يمين)',1,'يُؤكَّد اتجاه اليسار واليمين مع المورّد قبل الطلب'),
+ A('101055','corner',[90],'lemans','ماجيك كورنر بوكسات (يسار)',1,'يُؤكَّد اتجاه اليسار واليمين مع المورّد قبل الطلب'), A('101056','corner',[90],'lemans','ماجيك كورنر بوكسات (يمين)',1,'يُؤكَّد اتجاه اليسار واليمين مع المورّد قبل الطلب'),
  A('101011','corner',[80,90],'lemans','ماجيك كورنر شبك',1), A('101148','corner',[80,90],'showhand','ماجيك كورنر سحب',1),
  /* 2026-12-21 (حمدي): رفوف الفاصولية (لومان) يلي بتطلع كلها لبرا وبترجع. مو بكتالوج المورد الحالي */
- A('lemans','corner',[90],'kidney','زاوية فاصولية (رفين بيطلعوا لبرا)',0,'مو بكتالوج المورد الحالي: الكود والسعر يتأكدوا من المورد قبل الطلب'),
+ A('lemans','corner',[90],'kidney','زاوية برفّين على شكل الفاصولياء (ينزلقان إلى الخارج)',0,'غير مدرجة في كتالوج المورّد الحالي: يُؤكَّد الكود والسعر مع المورّد قبل الطلب'),
  // ── طويل
  A('tshelf','tall',[30,40,45,60,90],'door','خزانة مونة برفوف',1),
- A('fridge','tall',[60,70,80],'fridge','براد (فريزر فوق)',1,'قيس البراد وخلي فراغ تهوية'),
- A('fridge2','tall',[90,100],'fridge2','براد بابين جنب بعض',1,'قيس البراد وخلي فراغ تهوية'),
+ A('fridge','tall',[60,70,80],'fridge','براد (فريزر فوق)',1,'يُقاس البراد ويُترك فراغ للتهوية'),
+ A('fridge2','tall',[90,100],'fridge2','براد ببابين متجاورين',1,'يُقاس البراد ويُترك فراغ للتهوية'),
  A('fridgebi','tall',[60],'fridge','براد مخفي (بيلت إن)',1,'مقاس حسب الجهاز'),
- A('freezer','tall',[60,70],'fridge','فريزر عمودي',1,'قيس الجهاز'),
+ A('freezer','tall',[60,70],'fridge','فريزر عمودي',1,'يُقاس الجهاز'),
  A('tower','tall',[60],'tower','عمود فرن وميكرويف',1,'مقاس حسب الأجهزة'),
- A('201192','tall',[15],'tpull','سوبر ماركت سحب',0), A('201182','tall',[30],'tpull','سوبر ماركت سحب',1),
- A('205185','tall',[60],'tpull','سوبر ماركت سحب',1),
+ A('201192','tall',[15],'tpull','سوبر ماركت منزلق',0), A('201182','tall',[30],'tpull','سوبر ماركت منزلق',1),
+ A('205185','tall',[60],'tpull','سوبر ماركت منزلق',1),
  A('202003','tall',[45],'topen','سوبر ماركت فتح شبك',0),
  A('202253','tall',[45],'topen','سوبر ماركت 12 سلة',1), A('202256','tall',[60],'topen','سوبر ماركت 12 سلة',1),
- A('202295','tall',[60],'trot','سوبر ماركت رفوف دوار',0,'زاوية فتح الدرفة المطلوبة تتأكد من ورقة التركيب'),
- A('303805','tall',[60],'tdrawer','أدراج داخلية بالعمود',0),
+ A('202295','tall',[60],'trot','سوبر ماركت رفوف دوار',0,'تُؤكَّد زاوية فتح الدرفة المطلوبة من دليل التركيب'),
+ A('303805','tall',[60],'tdrawer','أدراج داخلية في العمود',0),
  // ── علوي
  A('udoor','upper',ALL,'door','درفة ورف',1),
- A('flap','upper',[40,45,50,60,70,80,90],'flap','درفة قلاب لفوق (زند)',1),
- A('bifold','upper',[60,70,80,90],'bifold','درفتين رفع',1),
- A('hood','upper',[60,90],'none','شفاط مدخنة',1,'بدو فتحة طرد لبرا أو فلتر كربون'),
- A('hoodbi','upper',[60,90],'hoodbi','شفاط مخفي جوا الخزانة',1,'بدو فتحة طرد لبرا أو فلتر كربون'),
- A('micro','upper',[60],'micro','ميكرويف بالعلوي',1,'قيس عمق الميكرويف'),
+ A('flap','upper',[40,45,50,60,70,80,90],'flap','درفة قلّابة إلى الأعلى (ذراع رفع)',1),
+ A('bifold','upper',[60,70,80,90],'bifold','درفتان ترتفعان إلى الأعلى',1),
+ A('hood','upper',[60,90],'none','شفاط مدخنة',1,'يحتاج إلى فتحة طرد إلى الخارج أو فلتر كربون'),
+ A('hoodbi','upper',[60,90],'hoodbi','شفاط مخفي داخل الخزانة',1,'يحتاج إلى فتحة طرد إلى الخارج أو فلتر كربون'),
+ A('micro','upper',[60],'micro','ميكرويف في الخزانة العلوية',1,'يُقاس عمق الميكرويف'),
  A('open','upper',ALL,'none','رفوف مفتوحة',1),
- A('window','upper',ALL,'none','شباك (بلا كبينة)',1),
- A('401070','upper',[60],'rack','مصحنة ستانلس 304',1), A('401071','upper',[70],'rack','مصحنة ستانلس 304',1),
- A('401072','upper',[80],'rack','مصحنة ستانلس 304',1), A('401073','upper',[90],'rack','مصحنة ستانلس 304',1),
- A('401283','upper',[80],'lift','ستاند هيدروليك',1), A('401284','upper',[90],'lift','ستاند هيدروليك',1),
- A('401331','upper',[60],'lift','مشك هيدروليك',1,'ارتفاع داخلي 60 سم على الأقل'), A('401332','upper',[70],'lift','مشك هيدروليك',1,'ارتفاع داخلي 60 سم على الأقل'),
- A('401333','upper',[80],'lift','مشك هيدروليك',1,'ارتفاع داخلي 60 سم على الأقل'), A('401334','upper',[90],'lift','مشك هيدروليك',1,'ارتفاع داخلي 60 سم على الأقل'),
- A('401453','upper',[80],'elift','ستاند تنزيل كهربائي',0,'بدو كهربا'), A('401454','upper',[90],'elift','ستاند تنزيل كهربائي',0,'بدو كهربا'),
- A('401384','upper',[90],'elift','ستاند تنزيل كهربائي (أدوات)',0,'بدو كهربا'),
- A('401474','upper',[80],'elift','مشك تنزيل كهربائي',0,'بدو كهربا'), A('401473','upper',[90],'elift','مشك تنزيل كهربائي',0,'بدو كهربا'),
- A('gap','upper',ALL,'none','فراغ (بلا كبينة)',1)
+ A('window','upper',ALL,'none','شباك (بلا خزانة)',1),
+ A('401070','upper',[60],'rack','حامل تجفيف صحون ستانلس 304',1), A('401071','upper',[70],'rack','حامل تجفيف صحون ستانلس 304',1),
+ A('401072','upper',[80],'rack','حامل تجفيف صحون ستانلس 304',1), A('401073','upper',[90],'rack','حامل تجفيف صحون ستانلس 304',1),
+ A('401283','upper',[80],'lift','حامل هيدروليكي',1), A('401284','upper',[90],'lift','حامل هيدروليكي',1),
+ A('401331','upper',[60],'lift','حامل صحون هيدروليكي',1,'ارتفاع داخلي 60 سم على الأقل'), A('401332','upper',[70],'lift','حامل صحون هيدروليكي',1,'ارتفاع داخلي 60 سم على الأقل'),
+ A('401333','upper',[80],'lift','حامل صحون هيدروليكي',1,'ارتفاع داخلي 60 سم على الأقل'), A('401334','upper',[90],'lift','حامل صحون هيدروليكي',1,'ارتفاع داخلي 60 سم على الأقل'),
+ A('401453','upper',[80],'elift','حامل كهربائي ينزل إلى الأسفل',0,'يحتاج إلى كهرباء'), A('401454','upper',[90],'elift','حامل كهربائي ينزل إلى الأسفل',0,'يحتاج إلى كهرباء'),
+ A('401384','upper',[90],'elift','حامل كهربائي ينزل إلى الأسفل (أدوات)',0,'يحتاج إلى كهرباء'),
+ A('401474','upper',[80],'elift','حامل صحون كهربائي ينزل إلى الأسفل',0,'يحتاج إلى كهرباء'), A('401473','upper',[90],'elift','حامل صحون كهربائي ينزل إلى الأسفل',0,'يحتاج إلى كهرباء'),
+ A('gap','upper',ALL,'none','فراغ (بلا خزانة)',1)
 ];
 var BY={}; ACC.forEach(function(a){BY[a.id]=a;});
 var VIRTUAL={filler:1,hob:1,range:1,washer:1,minif:1,cyl:1,fridge2:1,fridgebi:1,freezer:1,hoodbi:1,micro:1,open:1,window:1,door:1,drawers:1,sink:1,oven:1,dish:1,cshelf:1,tshelf:1,fridge:1,tower:1,udoor:1,flap:1,bifold:1,hood:1,gap:1};
-var ADDONS={ '400N':[40,'تقطيعات معالق 40'],'450N':[45,'تقطيعات معالق 45'],'500N':[50,'تقطيعات معالق 50'],'600N':[60,'تقطيعات معالق 60'],
- '700N':[70,'تقطيعات معالق 70'],'800N':[80,'تقطيعات معالق 80'],'900N':[90,'تقطيعات معالق 90'],'26031':[0,'تقطيعة سكاكين'],
- '26032':[60,'تقطيعة صحون 60'],'26033':[90,'تقطيعة صحون 90'],'301081':[60,'تقطيعات خشب 60'],'301084':[90,'تقطيعات خشب 90'] };
+var ADDONS={ '400N':[40,'مقسّم ملاعق 40'],'450N':[45,'مقسّم ملاعق 45'],'500N':[50,'مقسّم ملاعق 50'],'600N':[60,'مقسّم ملاعق 60'],
+ '700N':[70,'مقسّم ملاعق 70'],'800N':[80,'مقسّم ملاعق 80'],'900N':[90,'مقسّم ملاعق 90'],'26031':[0,'مقسّم سكاكين'],
+ '26032':[60,'مقسّم صحون 60'],'26033':[90,'مقسّم صحون 90'],'301081':[60,'مقسّم خشبي 60'],'301084':[90,'مقسّم خشبي 90'] };
 function addonsFor(m){
   var a=BY[m.a]; if(!a || a.where!=='base' || ['drawers','magic','plates','wire','flip'].indexOf(a.anim)<0) return [];
   return Object.keys(ADDONS).filter(function(k){ var w=ADDONS[k][0]; return w===0||w===m.w; });
 }
 /* أجهزة بتنحط على الرخامة أو تحت المغسلة */
-var TOP={ t_micro:'ميكرويف عالرخامة', t_coffee:'مكنة قهوة', t_kettle:'غلاية', t_toaster:'محمصة خبز', t_mixer:'خلاط', t_water:'براد مي', t_air:'قلاية هوائية', t_filter:'فلتر مي تحت المغسلة' };
+var TOP={ t_micro:'ميكرويف على الرخامة', t_coffee:'آلة قهوة', t_kettle:'غلاية', t_toaster:'محمصة خبز', t_mixer:'خلاط', t_water:'مبرّد مياه', t_air:'قلاية هوائية', t_filter:'فلتر مياه تحت المغسلة' };
 function topFor(m){ var a=BY[m.a]; if(!a||(a.where!=='base'&&a.where!=='corner')||['range','oven','hob'].indexOf(m.a)>=0) return [];
   return Object.keys(TOP).filter(function(k){ return k!=='t_filter'||m.a==='sink'; }); }
-var APPL={oven:'غاز سطحي + فرن بيلت إن',hob:'غاز سطحي',range:'غاز مع فرن',dish:'جلاية',washer:'غسالة',minif:'براد صغير',fridge:'براد',fridge2:'براد بابين',fridgebi:'براد مخفي',freezer:'فريزر',tower:'فرن + ميكرويف بالعمود',hood:'شفاط مدخنة',hoodbi:'شفاط مخفي',micro:'ميكرويف',sink:'مغسلة'};
+var APPL={oven:'موقد سطحي + فرن بيلت إن',hob:'موقد سطحي',range:'موقد مع فرن',dish:'غسالة صحون',washer:'غسالة ملابس',minif:'براد صغير',fridge:'براد',fridge2:'براد ببابين',fridgebi:'براد مخفي',freezer:'فريزر',tower:'فرن + ميكرويف في العمود',hood:'شفاط مدخنة',hoodbi:'شفاط مخفي',micro:'ميكرويف',sink:'مغسلة'};
 function appliances(d){ var q={}; runs(d).forEach(function(r){ ['base','up'].forEach(function(k){ d[k][r].forEach(function(m){
   var add=function(n){ q[n]=(q[n]||0)+1; }; if(APPL[m.a]) add(APPL[m.a]+' '+m.w); (m.x||[]).forEach(function(c){ if(TOP[c]) add(TOP[c]); }); }); }); }); return q; }
 /* القطع يلي عرضها حسب الجهاز أو بتنعمل عالطلب: بتقبل أي مقاس (البراد 92 مثلاً) */
@@ -97,7 +97,7 @@ var FREE_W={fridge:1,fridge2:1,fridgebi:1,freezer:1,tower:1,minif:1,washer:1,dis
 function fridgeW(v){ v=Math.round(Number(v)*10)/10; return v>=40&&v<=150?v:0; }
 function freeW(id){ return !!FREE_W[id]; }
 /* 2026-12-20 (حمدي): الشباك والباب إلهم طول (ارتفاع) ونوع، والشباك ارتفاعه عن الأرض */
-var OPK={window:[['slide','سحاب'],['hummer','همر سحاب'],['hinge','مفصلي'],['tilt','قلاب'],['fixed','ثابت']], door:[['hinge','مفصلي'],['slide','سحاب'],['open','فتحة بلا باب']]};
+var OPK={window:[['slide','سحّاب'],['hummer','همر سحّاب'],['hinge','مفصلي'],['tilt','قلّاب'],['fixed','ثابت']], door:[['hinge','مفصلي'],['slide','سحّاب'],['open','فتحة بلا باب']]};
 function opH(o){ return o.h>0?o.h:o.t==='door'?215:o.t==='window'?120:8; }
 function opY(o){ return o.t==='window'?(o.y>=0&&o.y!==null&&o.y!==undefined&&o.y!==''?+o.y:100):o.t==='door'?0:40; }
 function opK(o){ var l=OPK[o.t]; return l?(l.some(function(k){return k[0]===o.k;})?o.k:l[0][0]):''; }
@@ -160,10 +160,10 @@ function generate(cfg, style){
 }
 /* رسمة المطبخ لعرض السعر والطباعة: المسقط من فوق + واجهة كل حيط بعروض الكباين (سم) */
 function sheetSVG(d){
-  var parts=[], W=Math.max(d.A,300), y=0, RN={A:'واجهة الحيط الأساسي',B:'واجهة الضلع التاني',C:'واجهة الضلع التالت',D:'واجهة الحيط المقابل'};
+  var parts=[], W=Math.max(d.A,300), y=0, RN={A:'واجهة الجدار الأساسي',B:'واجهة الضلع الثاني',C:'واجهة الضلع الثالث',D:'واجهة الجدار المقابل'};
   function R(x,yy,w,h,f){ parts.push('<rect x="'+x+'" y="'+yy+'" width="'+w+'" height="'+h+'" fill="'+f+'" stroke="#444" stroke-width="1"/>'); }
   function T(x,yy,s,z){ parts.push('<text x="'+x+'" y="'+yy+'" font-size="'+(z||10)+'" text-anchor="middle" fill="#111" direction="rtl">'+String(s).replace(/[&<>]/g,'')+'</text>'); }
-  function nm(m){ return m.a==='filler'||m.a==='gap'?'':m.a==='sink'?'مغسلة':/^(oven|hob|range)$/.test(m.a)?'غاز':/^fridge|^freezer/.test(m.a)?'براد':m.a==='dish'?'جلاية':m.a==='washer'?'غسالة':m.a==='micro'?'ميكرويف':/^hood/.test(m.a)?'شفاط':BY[m.a].where==='corner'?'زاوية':VIRTUAL[m.a]?'':m.a; }
+  function nm(m){ return m.a==='filler'||m.a==='gap'?'':m.a==='sink'?'مغسلة':/^(oven|hob|range)$/.test(m.a)?'موقد':/^fridge|^freezer/.test(m.a)?'براد':m.a==='dish'?'غسالة صحون':m.a==='washer'?'غسالة ملابس':m.a==='micro'?'ميكرويف':/^hood/.test(m.a)?'شفاط':BY[m.a].where==='corner'?'زاوية':VIRTUAL[m.a]?'':m.a; }
   runs(d).forEach(function(r){
     T(W/2,y+12,RN[r]+' - '+Math.round((r==='A'?d.A:r==='B'?d.B:r==='C'?d.C:d.D.len)*10)/10+' سم',12); y+=34;
     var h2=tierH(d), tf=tier(d,r); y+=h2; var floor=y+217, p=runStart(d,r);
@@ -201,18 +201,18 @@ function applyRoom(d){
   return fixCornerUp(d);
 }
 function checkRoom(d,add){
-  var RN={A:'الحيط الأساسي',B:'الحيط الشمال',C:'الحيط اليمين',D:'الحيط المقابل'};
+  var RN={A:'الجدار الأساسي',B:'الجدار الأيسر',C:'الجدار الأيمن',D:'الجدار المقابل'};
   openings(d).forEach(function(x){
     var occ=occupied(d,x.wall);
-    if(x.t==='door' && occ && cross(occ[0],occ[1],x.at,x.at+x.w)>0.5) add('bad','الباب ('+RN[x.wall]+') مسكّر بالكباين: قصّر الضلع أو انقل الباب');
+    if(x.t==='door' && occ && cross(occ[0],occ[1],x.at,x.at+x.w)>0.5) add('bad','الباب ('+RN[x.wall]+') تسدّه الخزائن: قصّر الضلع أو انقل الباب');
     if(x.t==='window' && RN[x.wall]){
-      var p=runStart(d,x.wall); (d.base[x.wall]||[]).forEach(function(m,i){ var w=footprint(m); if(BY[m.a].where==='tall' && cross(p,p+w,x.at,x.at+x.w)>1) add('bad',BY[m.a].name+' قدام الشباك',x.wall+':base:'+i); p+=w; });
-      p=runStart(d,x.wall); (d.up[x.wall]||[]).forEach(function(m,i){ var w=footprint(m); if(['gap','window','filler'].indexOf(m.a)<0 && m.a!=='hood' && cross(p,p+w,x.at,x.at+x.w)>1) add('bad','خزانة علوية قدام الشباك',x.wall+':up:'+i); if(['oven','hob','range'].length && m.a==='hood' && cross(p,p+w,x.at,x.at+x.w)>1) add('bad','الغاز والشفاط تحت الشباك: الهوا بيطفي النار',x.wall+':up:'+i); p+=w; });
+      var p=runStart(d,x.wall); (d.base[x.wall]||[]).forEach(function(m,i){ var w=footprint(m); if(BY[m.a].where==='tall' && cross(p,p+w,x.at,x.at+x.w)>1) add('bad',BY[m.a].name+' أمام الشباك',x.wall+':base:'+i); p+=w; });
+      p=runStart(d,x.wall); (d.up[x.wall]||[]).forEach(function(m,i){ var w=footprint(m); if(['gap','window','filler'].indexOf(m.a)<0 && m.a!=='hood' && cross(p,p+w,x.at,x.at+x.w)>1) add('bad','خزانة علوية أمام الشباك',x.wall+':up:'+i); if(['oven','hob','range'].length && m.a==='hood' && cross(p,p+w,x.at,x.at+x.w)>1) add('bad','الموقد والشفاط تحت الشباك: الهواء يطفئ النار',x.wall+':up:'+i); p+=w; });
     }
   });
   var water=openings(d).filter(function(x){return x.t==='water';})[0];
   if(water){ var pos=function(w,v){ return w==='B'?-v:w==='C'?d.A+v:v; }, wp=pos(water.wall,water.at+water.w/2);
-    runs(d).forEach(function(r){ var p=runStart(d,r); d.base[r].forEach(function(m,i){ var w=footprint(m); if(m.a==='sink' && Math.abs(pos(r,p+w/2)-wp)>150) add('warn','المغسلة بعيدة عن نقطة المي '+Math.round(Math.abs(pos(r,p+w/2)-wp))+' سم: بدها تمديد',r+':base:'+i); p+=w; }); }); }
+    runs(d).forEach(function(r){ var p=runStart(d,r); d.base[r].forEach(function(m,i){ var w=footprint(m); if(m.a==='sink' && Math.abs(pos(r,p+w/2)-wp)>150) add('warn','المغسلة بعيدة عن نقطة المياه '+Math.round(Math.abs(pos(r,p+w/2)-wp))+' سم: تحتاج إلى تمديد',r+':base:'+i); p+=w; }); }); }
 }
 
 /* فحص منطقي للتصميم: bad = غلط لازم يتصلّح، warn = انتبه */
@@ -248,64 +248,64 @@ function upCornerAt(d,r,end){
 }
 function check(d){
   var out=[], add=function(sev,msg,id){ out.push({sev:sev,msg:msg,id:id||null}); };
-  var HOB={oven:1,hob:1,range:1}, RN={A:'الحيط الأساسي',B:'الضلع التاني',C:'الضلع التالت',D:'الحيط المقابل'};
+  var HOB={oven:1,hob:1,range:1}, RN={A:'الجدار الأساسي',B:'الضلع الثاني',C:'الضلع الثالث',D:'الجدار المقابل'};
   var items=[], ups=[];
   runs(d).forEach(function(r){
     [['base',items],['up',ups]].forEach(function(k){ var p=runStart(d,r); d[k[0]][r].forEach(function(m,i){ var f=footprint(m); k[1].push({m:m,a:BY[m.a],r:r,i:i,s:p,e:p+f,id:r+':'+k[0]+':'+i}); p+=f; }); });
-    ['base','up'].forEach(function(k){ var over=used(d[k][r])-runLen(d,r); if(over>0.01) add('bad',RN[r]+(k==='up'?' (فوق)':'')+': الكباين أطول من الحيط بـ '+Math.round(over*10)/10+' سم'); });
+    ['base','up'].forEach(function(k){ var over=used(d[k][r])-runLen(d,r); if(over>0.01) add('bad',RN[r]+(k==='up'?' (الخزائن العلوية)':'')+': الخزائن أطول من الجدار بمقدار '+Math.round(over*10)/10+' سم'); });
   });
   var gap=function(x,y){ return Math.max(x.s,y.s)-Math.min(x.e,y.e); };
   var same=function(x){ return items.filter(function(y){ return y.r===x.r && y!==x; }); };
   var hobs=items.filter(function(x){return HOB[x.m.a];}), sinks=items.filter(function(x){return x.m.a==='sink';}), fridges=items.filter(function(x){return /^(fridge|fridge2|fridgebi|freezer)$/.test(x.m.a);});
-  if(!sinks.length) add('warn','ما في مغسلة بالتصميم');
-  if(!hobs.length) add('warn','ما في غاز بالتصميم');
-  if(!fridges.length) add('warn','ما في مكان براد، إذا البراد جوا المطبخ لازم نحجزله مكان');
+  if(!sinks.length) add('warn','لا توجد مغسلة في التصميم');
+  if(!hobs.length) add('warn','لا يوجد موقد في التصميم');
+  if(!fridges.length) add('warn','لا يوجد مكان للبراد، وإذا كان البراد داخل المطبخ فيجب تخصيص مكان له');
   hobs.forEach(function(h){
-    sinks.forEach(function(s){ if(s.r===h.r && gap(h,s)<40) add('bad','الغاز قريب من المغسلة: لازم 40 سم سطح شغل بيناتهم عالأقل',h.id); });
-    same(h).forEach(function(t){ if(t.a.where==='tall' && gap(h,t)<30) add('bad','الغاز لزق '+t.a.name+': لازم 30 سم عالأقل (حرارة وفتحة الدرفة)',h.id);
-      if(t.a.where==='corner' && gap(h,t)<15) add('warn','الغاز لزق الزاوية: ما في مكان لإيد الطنجرة',h.id);
-      if(t.m.a==='cyl' && gap(h,t)<20) add('bad','جرة الغاز لزق الفرن: لازم تبعد عن الحرارة',t.id); });
-    if((h.r==='A' && h.s<15) || (h.e>runStart(d,h.r)+runLen(d,h.r)-15 && (d.shape==='U'&&h.r==='A'))) add('warn','الغاز لزق الحيط: خلي 15 سم عالأقل',h.id);
+    sinks.forEach(function(s){ if(s.r===h.r && gap(h,s)<40) add('bad','الموقد قريب من المغسلة: يلزم سطح عمل بينهما لا يقل عن 40 سم',h.id); });
+    same(h).forEach(function(t){ if(t.a.where==='tall' && gap(h,t)<30) add('bad','الموقد ملاصق لـ «'+t.a.name+'»: يلزم 30 سم على الأقل (الحرارة وفتحة الدرفة)',h.id);
+      if(t.a.where==='corner' && gap(h,t)<15) add('warn','الموقد ملاصق للزاوية: لا يوجد مكان لمقبض القدر',h.id);
+      if(t.m.a==='cyl' && gap(h,t)<20) add('bad','أسطوانة الغاز ملاصقة للفرن: يجب إبعادها عن الحرارة',t.id); });
+    if((h.r==='A' && h.s<15) || (h.e>runStart(d,h.r)+runLen(d,h.r)-15 && (d.shape==='U'&&h.r==='A'))) add('warn','الموقد ملاصق للجدار: اترك 15 سم على الأقل',h.id);
     var hood=false; ups.forEach(function(u){ if(u.r!==h.r || gap(h,u)>=-5) return;
       if(u.a.anim==='hoodbi' || u.m.a==='hood') hood=true;
-      else if(u.m.a==='window') add('bad','شباك فوق الغاز: الهوا بيطفي النار، غيّر مكان واحد منهم',u.id);
-      else if(u.m.a==='micro') add('bad','ميكرويف فوق الغاز: خطر، انقله',u.id);
-      else if(['lift','elift','rack','flap','bifold'].indexOf(u.a.anim)>=0) add('bad',u.a.name+' فوق الغاز: ما بيصير، حط شفاط',u.id); });
-    if(!hood) add('warn','ما في شفاط فوق الغاز',h.id);
+      else if(u.m.a==='window') add('bad','شباك فوق الموقد: الهواء يطفئ النار، غيّر مكان أحدهما',u.id);
+      else if(u.m.a==='micro') add('bad','ميكرويف فوق الموقد: خطر، انقله',u.id);
+      else if(['lift','elift','rack','flap','bifold'].indexOf(u.a.anim)>=0) add('bad',u.a.name+' فوق الموقد: غير ممكن، ضع شفاطاً',u.id); });
+    if(!hood) add('warn','لا يوجد شفاط فوق الموقد',h.id);
   });
-  ups.forEach(function(u){ if(u.a.anim==='rack' && !sinks.some(function(s){return s.r===u.r && gap(s,u)<-5;})) add('warn','المصحنة مو فوق المغسلة: المي بتنقط على الرخامة',u.id); });
+  ups.forEach(function(u){ if(u.a.anim==='rack' && !sinks.some(function(s){return s.r===u.r && gap(s,u)<-5;})) add('warn','حامل تجفيف الصحون ليس فوق المغسلة: يقطر الماء على الرخامة',u.id); });
   items.forEach(function(x){
     /* 2026-12-21 (حمدي): نقطة مي وتصريف ورا الغسالة نفسها بتكفي */
-    if((x.m.a==='dish'||x.m.a==='washer') && !sinks.some(function(s){return s.r===x.r && gap(s,x)<=(x.m.a==='dish'?10:120);}) && !openings(d).some(function(o){ return o.t==='water' && o.wall===x.r && cross(x.s-30,x.e+30,o.at,o.at+o.w)>0; })) add('warn',x.a.name+' بعيدة عن المغسلة: تمديد المي والتصريف بيصير أصعب',x.id);
-    if((x.r==='B'||x.r==='C') && x.s<SIDE_START+FILLER-0.01 && x.m.a!=='filler') add('bad',RN[x.r]+': أول كبينة لزق الزاوية، الدرف والأدراج بتخبط. حط فيلر 5 سم قبلها',x.id);
-    if(x.a.where==='tall'){ var l=same(x).filter(function(y){return y.a.where!=='tall'&&y.m.a!=='filler';}); if(l.some(function(y){return y.s<x.s;}) && l.some(function(y){return y.s>x.s;})) add('warn',x.a.name+' بنص الضلع بيقطع الرخامة، الأحسن عالطرف',x.id); }
-    if(x.m.a==='sink' && (x.m.x||[]).some(function(c){return ['t_micro','t_coffee','t_kettle','t_toaster','t_mixer','t_air'].indexOf(c)>=0;})) add('warn','جهاز كهربا عالمغسلة: انقله لكبينة تانية',x.id);
+    if((x.m.a==='dish'||x.m.a==='washer') && !sinks.some(function(s){return s.r===x.r && gap(s,x)<=(x.m.a==='dish'?10:120);}) && !openings(d).some(function(o){ return o.t==='water' && o.wall===x.r && cross(x.s-30,x.e+30,o.at,o.at+o.w)>0; })) add('warn',x.a.name+' بعيدة عن المغسلة: يصبح تمديد المياه والتصريف أصعب',x.id);
+    if((x.r==='B'||x.r==='C') && x.s<SIDE_START+FILLER-0.01 && x.m.a!=='filler') add('bad',RN[x.r]+': أول خزانة ملاصقة للزاوية، فتتصادم الدرف والأدراج. ضع فيلر 5 سم قبلها',x.id);
+    if(x.a.where==='tall'){ var l=same(x).filter(function(y){return y.a.where!=='tall'&&y.m.a!=='filler';}); if(l.some(function(y){return y.s<x.s;}) && l.some(function(y){return y.s>x.s;})) add('warn',x.a.name+' في وسط الضلع يقطع الرخامة، والأفضل أن يكون في الطرف',x.id); }
+    if(x.m.a==='sink' && (x.m.x||[]).some(function(c){return ['t_micro','t_coffee','t_kettle','t_toaster','t_mixer','t_air'].indexOf(c)>=0;})) add('warn','جهاز كهربائي على المغسلة: انقله إلى خزانة أخرى',x.id);
   });
-  if(d.shape!=='I' && !items.some(function(x){return x.r==='A'&&x.i===0&&x.a.where==='corner';})) add('warn','ما في كبينة زاوية: الزاوية رايحة أو الكباين بتتخانق فيها');
+  if(d.shape!=='I' && !items.some(function(x){return x.r==='A'&&x.i===0&&x.a.where==='corner';})) add('warn','لا توجد خزانة زاوية: الزاوية غير مستغلّة أو تتعارض الخزائن فيها');
   /* 2026-12-21 (حمدي): باب الزاوية لازم يبلش بعد وش كباين الضلع (60 سم)، وإلا بيخبط فيها وما بيفتح */
   items.forEach(function(x){ if(x.a.where!=='corner'||x.m.ng||x.r!=='A') return;
     var atStart=x.i===0 && d.shape!=='I', atEnd=d.shape==='U' && x.i===d.base.A.length-1;
-    if(atStart && footprint(x.m)-45<SIDE_START-0.01) add('bad','باب الزاوية بيبلش ورا كباين الضلع ('+Math.round((SIDE_START-(footprint(x.m)-45))*10)/10+' سم): ما بيفتح وبيخبط فيها. خلّي الزاوية 90',x.id);
-    if(atEnd && d.A-(x.s+45)<SIDE_START-0.01) add('bad','باب الزاوية بيبلش ورا كباين الضلع التالت: ما بيفتح. خلّي الزاوية 90',x.id); });
+    if(atStart && footprint(x.m)-45<SIDE_START-0.01) add('bad','باب الزاوية يبدأ خلف خزائن الضلع ('+Math.round((SIDE_START-(footprint(x.m)-45))*10)/10+' سم): لن يفتح وسيصطدم بها. اجعل الزاوية 90',x.id);
+    if(atEnd && d.A-(x.s+45)<SIDE_START-0.01) add('bad','باب الزاوية يبدأ خلف خزائن الضلع الثالث: لن يفتح. اجعل الزاوية 90',x.id); });
   /* الدرف المفردة: ما بتفتح عالحيط أو الشباك، والدرفة جنب الزاوية بتفتح لبعيد عنها */
   runs(d).forEach(function(r){ ['up','base'].forEach(function(lvl){ (d[lvl][r]||[]).forEach(function(m,i){ if(!single(m)||(m.h!=='S'&&m.h!=='E')) return;
     var mm=JSON.parse(JSON.stringify(m)); delete mm.h; var dd={shape:d.shape,A:d.A,B:d.B,C:d.C,D:d.D,base:d.base,up:{}}; dd.up=d.up; dd[lvl]=JSON.parse(JSON.stringify(d[lvl])); dd[lvl][r][i]=mm;
-    var want=hingeSide(dd,lvl,r,i); if(want!==m.h) add('warn',(lvl==='up'?'درفة فوق':'درفة')+' '+m.w+': مفصلتها بالجهة الغلط، بتفتح '+(lvl==='up'?'عالحيط أو الشباك':'عالزاوية')+'. اقلب جهة الفتح',r+':'+lvl+':'+i); }); }); });
-  runs(d).forEach(function(r){ (d.up[r]||[]).forEach(function(m,i){ if(loneCornerUp(d,r,i)) add('warn','درفة فوق '+m.w+' عند الزاوية لحالها: إذا فتحت عالزاوية بتجي عالشباك أو الحيط، وإذا فتحت للجهة التانية بتصير حيط قدام يلي واقف. خليها قلاب لفوق',r+':up:'+i); }); });
+    var want=hingeSide(dd,lvl,r,i); if(want!==m.h) add('warn',(lvl==='up'?'درفة علوية':'درفة')+' '+m.w+': مفصلتها في الجهة الخاطئة، تفتح '+(lvl==='up'?'نحو الجدار أو الشباك':'نحو الزاوية')+'. اقلب جهة الفتح',r+':'+lvl+':'+i); }); }); });
+  runs(d).forEach(function(r){ (d.up[r]||[]).forEach(function(m,i){ if(loneCornerUp(d,r,i)) add('warn','درفة علوية '+m.w+' منفردة عند الزاوية: إذا فتحت نحو الزاوية اصطدمت بالشباك أو الجدار، وإذا فتحت نحو الجهة الأخرى حجبت الواقف أمامها. اجعلها قلّابة إلى الأعلى',r+':up:'+i); }); });
   /* 2026-12-20: كباين عالحيط المقابل (مطبخ ممر): الممر بين الصفين */
-  if(hasD(d) && d.base.D.length && d.base.A.length && cross(0,used(d.base.A),d.D.at,d.D.at+used(d.base.D))>0){ var gw=dWall(d)-2*60; if(gw<90) add('bad','الممر بين الكباين والحيط المقابل '+Math.round(gw*10)/10+' سم بس: ضيق، لازم 90 عالأقل'); else if(gw<110) add('warn','الممر '+Math.round(gw*10)/10+' سم: مقبول بس ضيق مع باب الفرن والجلاية'); }
-  if(d.shape==='U'){ var pass=d.A-2*60; if(pass<90) add('bad','الممر بين الضلعين '+pass+' سم بس: ضيق، لازم 90 عالأقل'); else if(pass<110) add('warn','الممر '+pass+' سم: مقبول بس ضيق مع باب الفرن والجلاية'); }
+  if(hasD(d) && d.base.D.length && d.base.A.length && cross(0,used(d.base.A),d.D.at,d.D.at+used(d.base.D))>0){ var gw=dWall(d)-2*60; if(gw<90) add('bad','الممر بين الخزائن والجدار المقابل '+Math.round(gw*10)/10+' سم فقط: ضيّق، يلزم 90 على الأقل'); else if(gw<110) add('warn','الممر '+Math.round(gw*10)/10+' سم: مقبول لكنه ضيّق مع باب الفرن وغسالة الصحون'); }
+  if(d.shape==='U'){ var pass=d.A-2*60; if(pass<90) add('bad','الممر بين الضلعين '+pass+' سم فقط: ضيّق، يلزم 90 على الأقل'); else if(pass<110) add('warn','الممر '+pass+' سم: مقبول لكنه ضيّق مع باب الفرن وغسالة الصحون'); }
   /* 2026-12-21 (حمدي، أبو محمد): الضلع والصف المقابل بيلتقوا بزاوية جوّا: آخر كبينة عالضلع لازم تبعد 5 سم عن الصف المقابل، وباب زاوية الصف المقابل لازم يكون بالممر مو ورا كباين الضلع */
   if(hasD(d) && d.shape!=='I' && d.D.at<SIDE_START && d.base.D.length){
     var bl=d.base.B||[], bEnd=SIDE_START+used(bl), lim=dWall(d)-60, li=bl.length-1;
-    if(li>=1){ if(bEnd>lim+0.01) add('bad','الضلع التاني داخل بالصف المقابل '+Math.round((bEnd-lim)*10)/10+' سم: قصّر الضلع','B:base:'+li);
-      else if(bl[li].a!=='filler'){ if(lim-bEnd<FILLER-0.01) add('bad','آخر كبينة عالضلع لزق الصف المقابل: الدرج وباب الزاوية بيتخبطوا. خلّي 5 سم فيلر','B:base:'+li);
-        else add('bad','بين آخر الضلع والصف المقابل فراغ '+Math.round((lim-bEnd)*10)/10+' سم مكشوف: سكّرو بفيلر زاوية','B:base:'+li); }
-      else if(lim-bEnd>0.5) add('bad','بين فيلر الضلع والصف المقابل فراغ '+Math.round((lim-bEnd)*10)/10+' سم مكشوف: كبّر الفيلر لوش الصف المقابل','B:base:'+li); }
-    var dFree=runLen(d,'D')-used(d.base.D); if(dFree>=3-0.01 && dFree<=15+0.01) add('warn','آخر الصف المقابل فراغ '+Math.round(dFree*10)/10+' سم لزق الحيط: سكّرو بفيلر');
+    if(li>=1){ if(bEnd>lim+0.01) add('bad','الضلع الثاني متداخل مع الصف المقابل بمقدار '+Math.round((bEnd-lim)*10)/10+' سم: قصّر الضلع','B:base:'+li);
+      else if(bl[li].a!=='filler'){ if(lim-bEnd<FILLER-0.01) add('bad','آخر خزانة على الضلع ملاصقة للصف المقابل: يتصادم الدرج مع باب الزاوية. اترك 5 سم فيلر','B:base:'+li);
+        else add('bad','بين آخر الضلع والصف المقابل فراغ '+Math.round((lim-bEnd)*10)/10+' سم مكشوف: أغلقه بفيلر زاوية','B:base:'+li); }
+      else if(lim-bEnd>0.5) add('bad','بين فيلر الضلع والصف المقابل فراغ '+Math.round((lim-bEnd)*10)/10+' سم مكشوف: كبّر الفيلر حتى وجه الصف المقابل','B:base:'+li); }
+    var dFree=runLen(d,'D')-used(d.base.D); if(dFree>=3-0.01 && dFree<=15+0.01) add('warn','آخر الصف المقابل فراغ '+Math.round(dFree*10)/10+' سم ملاصق للجدار: أغلقه بفيلر');
     var c0=d.base.D[0];
-    if(BY[c0.a].where==='corner'){ if(d.D.at+footprint(c0)-45<SIDE_START+FILLER-0.01) add('bad','زاوية الحيط المقابل بابها ورا كباين الضلع: ما بتفتح','D:base:0'); }
-    else add('bad','أول كبينة عالحيط المقابل ورا كباين الضلع: ما بتفتح. حط زاوية عمياء','D:base:0');
+    if(BY[c0.a].where==='corner'){ if(d.D.at+footprint(c0)-45<SIDE_START+FILLER-0.01) add('bad','زاوية الجدار المقابل بابها خلف خزائن الضلع: لن تفتح','D:base:0'); }
+    else add('bad','أول خزانة على الجدار المقابل خلف خزائن الضلع: لن تفتح. ضع زاوية عمياء','D:base:0');
   }
   checkRoom(d,add);
   return out;
@@ -355,7 +355,7 @@ function fromAI(cfg,room,r){
 }
 /* ═════ 🧠 المصمم الذكي المجاني (2026-12-17) - بيشتغل جوا الصفحة بلا أي تكلفة:
    بيجرّب آلاف التوزيعات على مقاسات الزبون، وبيعطي كل وحدة علامة حسب قواعد المصممين، وبيرجّع أحسن 3 مختلفين */
-var RUNAR={A:'الحيط الأساسي',B:'حيط الشمال',C:'حيط اليمين',D:'الحيط المقابل'};
+var RUNAR={A:'الجدار الأساسي',B:'الجدار الأيسر',C:'الجدار الأيمن',D:'الجدار المقابل'};
 var SPLIT=[0,30,45,60,80,90,120,150,180];
 function prefs(p){ var o={dish:true, washer:false, tower:false, pantry:true, micro:true, fridge:'std', style:'full'}; for(var k in (p||{})) o[k]=p[k]; if(!STYLES[o.style]) o.style='full'; return o; }
 /* مكان نقطة على الأرض (سم): x على طول الحيط الأساسي، y لبعيد عنه */
@@ -463,19 +463,19 @@ function build(c,room){
 }
 function whyOf(d,o,miss){
   var f=facts(d), w=[];
-  if(f.sink){ var t='المغسلة على '+RUNAR[f.sink.r]; if(f.under) t+=' تحت الشباك (ضو طبيعي)'; if(f.dw!==undefined) t+=f.dw<=100?'، وقريبة من نقطة المي':'، وبعيدة '+f.dw+' سم عن نقطة المي (بدها تمديد)'; w.push(t+'.'); }
-  if(f.hob){ var g='الغاز على '+RUNAR[f.hob.r]; if(f.dg!==undefined) g+=f.dg<=120?'، قريب من نقطة الغاز':'، بعيد '+f.dg+' سم عن نقطة الغاز'; w.push(g+'.'); }
-  if(f.prep!==undefined) w.push('مساحة التحضير بين المغسلة والغاز '+f.prep+' سم'+(f.prep>=60?' (مريحة).':' (ضيقة شوي).'));
-  if(f.fridge) w.push('البراد بطرف '+RUNAR[f.fridge.r]+' حتى ما يقطع الرخامة.');
-  if(f.tri) w.push('مجموع المشي بين البراد والمغسلة والغاز '+(Math.round(f.tri/10)/10)+' متر'+(f.tri>=400&&f.tri<=800?' (ممتاز).':f.tri<400?' (متقاربين).':' (طويل شوي).'));
-  if(find(d,function(m){return m.a==='dish';})) w.push('الجلاية لزق المغسلة.');
-  var gone=[]; if(o.dish&&!find(d,function(m){return m.a==='dish';})) gone.push('الجلاية'); if(o.pantry&&!find(d,function(m){return m.a===STYLES[o.style].tall;})) gone.push('خزانة المونة'); if(o.tower&&!find(d,function(m){return m.a==='tower';})) gone.push('عمود الفرن'); if(o.fridge!=='none'&&!f.fridge) gone.push('البراد');
-  if(gone.length) w.push('⚠️ ما وسع: '+gone.join('، ')+'.');
+  if(f.sink){ var t='المغسلة على '+RUNAR[f.sink.r]; if(f.under) t+=' تحت الشباك (إضاءة طبيعية)'; if(f.dw!==undefined) t+=f.dw<=100?'، وقريبة من نقطة المياه':'، وبعيدة '+f.dw+' سم عن نقطة المياه (تحتاج إلى تمديد)'; w.push(t+'.'); }
+  if(f.hob){ var g='الموقد على '+RUNAR[f.hob.r]; if(f.dg!==undefined) g+=f.dg<=120?'، قريب من نقطة الغاز':'، بعيد '+f.dg+' سم عن نقطة الغاز'; w.push(g+'.'); }
+  if(f.prep!==undefined) w.push('مساحة التحضير بين المغسلة والموقد '+f.prep+' سم'+(f.prep>=60?' (مريحة).':' (ضيّقة قليلاً).'));
+  if(f.fridge) w.push('البراد في طرف '+RUNAR[f.fridge.r]+' حتى لا يقطع الرخامة.');
+  if(f.tri) w.push('مجموع المسافة بين البراد والمغسلة والموقد '+(Math.round(f.tri/10)/10)+' متر'+(f.tri>=400&&f.tri<=800?' (ممتاز).':f.tri<400?' (متقاربة).':' (طويلة قليلاً).'));
+  if(find(d,function(m){return m.a==='dish';})) w.push('غسالة الصحون ملاصقة للمغسلة.');
+  var gone=[]; if(o.dish&&!find(d,function(m){return m.a==='dish';})) gone.push('غسالة الصحون'); if(o.pantry&&!find(d,function(m){return m.a===STYLES[o.style].tall;})) gone.push('خزانة المونة'); if(o.tower&&!find(d,function(m){return m.a==='tower';})) gone.push('عمود الفرن'); if(o.fridge!=='none'&&!f.fridge) gone.push('البراد');
+  if(gone.length) w.push('⚠️ لم يتّسع المكان لـ: '+gone.join('، ')+'.');
   return w;
 }
 function smartOptions(cfg,room,p){
   var o=prefs(p), c=fitCfg(cfg,room), list=candidates(c,room,o);
-  if(!list.length){ var d=generate(c,o.style); d.room=room; d.style=o.style; applyRoom(d); return [{design:d, why:['المساحة صغيرة على الطلبات، هاد تقسيم مبسّط: راجع الملاحظات بفحص التصميم.']}]; }
+  if(!list.length){ var d=generate(c,o.style); d.room=room; d.style=o.style; applyRoom(d); return [{design:d, why:['المساحة صغيرة بالنسبة إلى الطلبات، وهذا تقسيم مبسّط: راجع الملاحظات في فحص التصميم.']}]; }
   var scored=list.map(function(k){ var d=build(k,room); return {d:d, s:rate(d,k), miss:k.miss}; }).sort(function(a,b){ return a.s-b.s; });
   /* 3 خيارات مختلفين فعلاً: مكان المغسلة أو الغاز أو البراد أو ترتيبهم */
   function sig(d){ var f=facts(d); function z(x){ return x?x.r+Math.round(x.s/70):'-'; } return [z(f.sink),z(f.hob),z(f.fridge)]; }
@@ -484,7 +484,7 @@ function smartOptions(cfg,room,p){
     var g=sig(x.d); if(picked.every(function(q){ return q.g.filter(function(v,i){return v!==g[i];}).length>=(picked.length?1:0); }) && (!picked.length || x.s<picked[0].x.s+600)) picked.push({g:g, x:x});
     return picked.length>=3;
   });
-  return picked.map(function(q){ var bin=o.style!=='eco'&&addBin(q.x.d); return {design:q.x.d, why:whyOf(q.x.d,o,q.x.miss).concat(bin?['سلة قمامة سحب جنب المغسلة (بتقشّر وبتكبّ بنفس المطرح).']:[]), score:Math.round(q.x.s)}; });
+  return picked.map(function(q){ var bin=o.style!=='eco'&&addBin(q.x.d); return {design:q.x.d, why:whyOf(q.x.d,o,q.x.miss).concat(bin?['سلة قمامة منزلقة بجانب المغسلة (للتقشير والتخلص من البقايا في المكان نفسه).']:[]), score:Math.round(q.x.s)}; });
 }
 /* 2026-12-21: سلة قمامة سحب لزق المغسلة إذا ما في وحدة: بتاخد مكان الكبينة الجنب (40/45/60)، أو بتنقسم كبينة 80/90 لسلة 40/45 وبول أوت */
 function addBin(d){
@@ -546,7 +546,7 @@ function used(list){ return list.reduce(function(s,m){ return s+footprint(m); },
 function hasD(d){ return !!(d&&d.D&&d.D.len>=30&&d.base&&Array.isArray(d.base.D)&&d.up&&Array.isArray(d.up.D)); }
 function dWall(d){ return (d.D&&d.D.v)||d.depth||300; }
 /* تعبية الحيط المقابل، 3 طرق (وحدة لكل خيار). الميكرويف بيروح عالعلوي هون إذا ما في واحد بالمطبخ (بعيد عن الغاز وعلى قد الإيد) */
-var D_WAYS=['أدراج طبقات مع شكاكة صحون، وفوق مشك هيدروليك','أدراج شبك، وفوق درفتين رفع','ركن قهوة: رفوف مفتوحة فوق وأدراج تحت','خزانة مونة طويلة سوبر ماركت'];
+var D_WAYS=['أدراج طبقات مع حامل صحون، وفي الأعلى حامل صحون هيدروليكي','أدراج شبك، وفي الأعلى درفتان ترتفعان','ركن قهوة: رفوف مفتوحة في الأعلى وأدراج في الأسفل','خزانة مونة طويلة سوبر ماركت'];
 function fillD(d,style,way,micro){ if(!d.D||!(d.D.len>=30)){ delete d.D; if(d.base) delete d.base.D; if(d.up) delete d.up.D; return d; }
   var S=STYLES[style]||STYLES.full, L=d.D.len, eco=style==='eco', w=(way|0)%3, base, others=[];
   ['A','B','C'].forEach(function(r){ ['base','up'].forEach(function(k){ others=others.concat((d[k]&&d[k][r])||[]); }); });
@@ -587,8 +587,8 @@ function nook(d,segs){ if(!hasD(d) || d.shape==='I' || !(d.D.at<SIDE_START) || !
   segs.forEach(function(g){ if(g.k!=='wall' || g.side || g.v0!==g.v1) return; var lo=Math.min(g.u0,g.u1), hi=Math.max(g.u0,g.u1);
     if(lo<1 && Math.abs(hi-d.D.at)<1.5 && g.v0>lim+0.5 && g.v0<lim+60) best=[0,lim,d.D.at,g.v0]; });
   return best; }
-function dText(d){ var nm=function(l){ return l.filter(function(m){ return m.a!=='gap'&&m.a!=='filler'; }).map(function(m){ return BY[m.a].name; }).filter(function(x,i,a){ return a.indexOf(x)===i; }).join(' و'); };
-  var up=nm(d.up.D||[]); return 'الحيط المقابل ('+d.D.len+' سم): '+nm(d.base.D||[])+(up?'، وفوق '+up:'')+'.'; }
+function dText(d){ var nm=function(l){ return l.filter(function(m){ return m.a!=='gap'&&m.a!=='filler'; }).map(function(m){ return BY[m.a].name; }).filter(function(x,i,a){ return a.indexOf(x)===i; }).join('، '); };
+  var up=nm(d.up.D||[]); return 'الجدار المقابل ('+d.D.len+' سم): '+nm(d.base.D||[])+(up?'، وفي الأعلى: '+up:'')+'.'; }
 function runs(d){ var l=d.shape==='I'?['A']:d.shape==='L'?['A','B']:['A','B','C']; if(hasD(d)) l.push('D'); return l; }
 /* قائمة القطع. hw = مفصلات/سكك/أرجل (الكمية تقديرية حسب القاعدة العامة) */
 function bom(d, opt){

@@ -236,7 +236,7 @@
     'رح نستورد': 'We will import', 'انستورد': 'Imported', 'انستوردت البيانات': 'Data imported', 'انرفض الاستيراد، وما تغيّر شي': 'Import rejected, nothing changed',
     'الملف مش': 'The file is not', 'ملف الحسابات': 'Accounts file', 'منقول من': 'imported from', 'يلي جهّزناه من': 'that we prepared from',
     'السيرفر بيتحقق إنو ميزان المراجعة بعد الاستيراد مطابق رقم برقم، وإلا بيرفض الملف كامل': 'The server checks that the trial balance after import matches figure for figure, otherwise it rejects the whole file',
-    'للمستندات الجديدة': 'for new documents', 'استلمنا على': 'received into', 'دفعنا من': 'paid from', 'له عندنا': 'we owe them', 'إلو علينا': 'they owe us',
+    'للمستندات الجديدة': 'for new documents', 'استلمنا على': 'received into', 'دفعنا من': 'paid from', 'المستحق لنا': 'owed to us', 'المستحق له': 'owed to them',
     'رصيد للطرف': 'party balance', 'طرف و': 'party and', 'مستند و': 'document and', 'صفرية': 'zero', 'لـ': 'to', 'للـ': 'for',
     'استخدم الجهة التانية': 'use the other side', 'آخر خطوة': 'Last step', 'أحرف عالأقل': 'characters at least', 'قبضت من أبو أحمد': 'Received from Abu Ahmad',
     'كاش دفعة على فيلا الخويش': 'cash, payment on Al-Khweish villa', 'أو ارفق صورة فاتورة واكتب': 'or attach a bill photo and write',
