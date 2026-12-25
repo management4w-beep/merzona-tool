@@ -166,7 +166,7 @@ button{font:inherit;color:inherit}
 
 <header class="bar">
   <div class="wrap">
-    <a class="btn btn-ghost back-btn" id="backBtn" href="catalog.html" hidden aria-label="رجوع لكل الأقسام"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg><span>الأقسام</span></a>
+    <a class="btn btn-ghost back-btn" id="backBtn" href="catalog.html" hidden aria-label="العودة إلى كل الأقسام"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg><span>الأقسام</span></a>
     <a class="brand" href="catalog.html"><span class="logo" aria-label="Merzona"><img class="mk" src="img/logo-light-mark.png" alt=""><img class="wd" src="img/logo-light-word.png" alt="Merzona"></span><span>ألمنيوم وزجاج · كتالوج الأعمال</span></a>
     <div class="sp"></div>
     <button class="btn btn-ghost icon-only" id="shareBtn" type="button" aria-label="مشاركة الكتالوج" title="مشاركة">
@@ -199,8 +199,8 @@ button{font:inherit;color:inherit}
   <div class="wrap">
     <div>
       <div class="foot-brand"><img src="img/logo-light.png" alt="Merzona"></div>
-      <h3>عجبك تصميم؟ خلّينا ننفّذلك ياه</h3>
-      <p>ابعتلنا رقم الصورة أو صورة المكان، ومنرجعلك بعرض سعر وتصميم مناسب لمساحتك.</p>
+      <h3>أعجبك تصميم؟ دعنا ننفّذه لك</h3>
+      <p>أرسل إلينا رقم الصورة أو صورة المكان، وسنوافيك بعرض سعر وتصميم مناسب لمساحتك.</p>
       <a class="btn btn-wa" id="waBottom" target="_blank" rel="noopener">
         <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2z"/></svg>
         تواصل معنا على واتساب
@@ -228,12 +228,12 @@ button{font:inherit;color:inherit}
     <div class="lb-spin" id="lbSpin"><i></i></div>
     <button class="lb-nav lb-prev" id="lbPrev" type="button" aria-label="السابقة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
     <button class="lb-nav lb-next" id="lbNext" type="button" aria-label="التالية"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
-    <div class="lb-hint" id="lbHint">اسحب للتقليب · قرّب بإصبعين أو دبل كليك للتكبير</div>
+    <div class="lb-hint" id="lbHint">اسحب للتقليب · قرّب بإصبعين أو انقر نقراً مزدوجاً للتكبير</div>
   </div>
   <div class="lb-bottom">
     <div class="lb-actions"><a class="btn btn-wa" id="lbAsk" target="_blank" rel="noopener">
       <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2z"/></svg>
-      استفسر عن هالتصميم</a></div>
+      استفسر عن هذا التصميم</a></div>
     <div class="lb-strip" id="lbStrip"></div>
   </div>
 </div>
@@ -290,7 +290,7 @@ button{font:inherit;color:inherit}
   async function share(title, url){
     try{ if(window.MzCompany && MzCompany.shortLink) url = MzCompany.shortLink(url); }catch(e){} window.__catLastShare = url;
     try{ if(navigator.share){ await navigator.share({ title: title, url: url }); return; } }catch(e){ if(e && e.name === 'AbortError') return; }
-    try{ await navigator.clipboard.writeText(url); toast('انسخ الرابط ✓'); }catch(e){ prompt('انسخ الرابط:', url); }
+    try{ await navigator.clipboard.writeText(url); toast('نُسخ الرابط ✓'); }catch(e){ prompt('انسخ الرابط:', url); }
   }
 
   /* ===== الشبكة ===== */
@@ -401,9 +401,9 @@ button{font:inherit;color:inherit}
   }
   function renderHome(){
     var total = S.cats.reduce(function(s, c){ return s + c.count; }, 0);
-    setHero('كتالوج أعمال Merzona', 'مشاريع منفّذة بالألمنيوم والزجاج: درابزين، واجهات زجاجية، كبائن شاور، برغولات، أبواب ونوافذ. اختار القسم يلي بيهمك.', 'MERZONA · ALUMINIUM & GLASS',
+    setHero('كتالوج أعمال Merzona', 'مشاريع منفّذة بالألمنيوم والزجاج: درابزين، واجهات زجاجية، كبائن شاور، برغولات، أبواب ونوافذ. اختر القسم الذي يهمّك.', 'MERZONA · ALUMINIUM & GLASS',
       '<span class="stat"><b>' + S.cats.length + '</b> أقسام</span><span class="stat"><b>' + total + '</b> صورة مشاريع</span>', S.cats[0] && S.cats[0].cover);
-    $('content').innerHTML = '<div class="sec-head"><h2>أقسام الأعمال</h2><span>اختار قسم لتتصفح صوره</span></div><div class="cats">' + S.cats.map(function(c, i){
+    $('content').innerHTML = '<div class="sec-head"><h2>أقسام الأعمال</h2><span>اختر قسماً لتصفّح صوره</span></div><div class="cats">' + S.cats.map(function(c, i){
       var off = MANAGE && HID.has(c.id), hc = MANAGE && c.hiddenCount ? ' · ' + c.hiddenCount + ' مطفية' : '';
       return '<a class="cat' + (off ? ' mz-off' : '') + '" href="?c=' + encodeURIComponent(c.id) + navQ(false) + '"><img alt="" data-c="' + i + '">' + (MANAGE && MANAGE_OK ? swHtml(c.id) : '') + '<div class="t"><b>' + esc(labelOf(c.name)) + '</b><span>' + c.count + ' صورة' + hc + '</span></div></a>';
     }).join('') + '</div>';
@@ -412,7 +412,7 @@ button{font:inherit;color:inherit}
   function renderCatalog(){
     var c = S.cat, items = S.items;
     setHero(labelOf(c.name), blurbOf(c.name), c.name, '<span class="stat"><b>' + items.length + '</b> صورة</span><a class="btn btn-ghost" href="#gallery">تصفّح الأعمال ↓</a>' + (MANAGE && MANAGE_OK ? '<button type="button" class="mz-secsw' + (HID.has(c.id) ? ' off' : '') + '" data-hide="' + esc(c.id) + '">' + (HID.has(c.id) ? '⛔ هالقسم كله مطفي — كبسة لتشغيله' : '✅ هالقسم ظاهر — كبسة لإطفائه كله') + '</button>' : ''), items[0]);
-    if(!items.length){ $('content').innerHTML = '<div class="state"><b>ما في صور بهالقسم حاليًا</b>رح نضيف أعمال جديدة قريبًا.</div>'; return; }
+    if(!items.length){ $('content').innerHTML = '<div class="state"><b>لا توجد صور في هذا القسم حاليًا</b>سنضيف أعمالاً جديدة قريبًا.</div>'; return; }
     $('content').innerHTML = '<div class="sec-head" id="gallery"><h2>' + esc(labelOf(c.name)) + '</h2><span>اضغط على أي صورة لتكبيرها</span></div><div class="masonry">' + items.map(function(it, i){
       var ar = it.w && it.h ? it.w + ' / ' + it.h : '4 / 3';
       return '<button type="button" class="tile loading' + (MANAGE && HID.has(it.id) ? ' mz-off' : '') + '" data-open="' + i + '" style="aspect-ratio:' + ar + '" aria-label="صورة ' + (i + 1) + '"><img alt="" data-i="' + i + '">' + (MANAGE && MANAGE_OK ? swHtml(it.id) : '') + '<span class="n">' + (i + 1) + '</span></button>';
@@ -421,7 +421,7 @@ button{font:inherit;color:inherit}
   }
   function setBack(){ var b = $('backBtn'); if(!b) return; b.href = 'catalog.html' + navQ(true); b.hidden = !S.catId; }
   function setWa(){
-    var t = S.cat ? 'مرحبا Merzona، شفت كتالوج ' + labelOf(S.cat.name) + ' وحابب اطلب عرض سعر.' : 'مرحبا Merzona، شفت كتالوج الأعمال وحابب اطلب عرض سعر.';
+    var t = S.cat ? 'مرحباً Merzona، اطّلعت على كتالوج ' + labelOf(S.cat.name) + ' وأرغب في طلب عرض سعر.' : 'مرحباً Merzona، اطّلعت على كتالوج الأعمال وأرغب في طلب عرض سعر.';
     $('waTop').href = waLink(t + '\n' + pageUrl()); $('waBottom').href = $('waTop').href;
   }
 
@@ -441,8 +441,8 @@ button{font:inherit;color:inherit}
       if(!quiet){ var m = location.hash.match(/^#p=(\d+)/); if(m && S.items[m[1] - 1]) openLb(m[1] - 1); }
     }catch(e){
       if(quiet) return;
-      $('content').innerHTML = '<div class="state"><b>' + (String(e.message).indexOf('404') >= 0 ? 'ما لقينا هالكتالوج' : 'ما قدرنا نحمّل الكتالوج') + '</b>' +
-        (String(e.message).indexOf('404') >= 0 ? '<a href="catalog.html' + bq(true) + '">شوف كل الأعمال</a>' : 'تأكد من الإنترنت وحدّث الصفحة.') + '</div>';
+      $('content').innerHTML = '<div class="state"><b>' + (String(e.message).indexOf('404') >= 0 ? 'لم نعثر على هذا الكتالوج' : 'تعذّر تحميل الكتالوج') + '</b>' +
+        (String(e.message).indexOf('404') >= 0 ? '<a href="catalog.html' + bq(true) + '">عرض كل الأعمال</a>' : 'تحقّق من الاتصال بالإنترنت ثم حدّث الصفحة.') + '</div>';
     }
   }
 
@@ -464,7 +464,7 @@ button{font:inherit;color:inherit}
     L.i = (i + n) % n; var it = S.items[L.i];
     $('lbCount').textContent = (L.i + 1) + ' / ' + n;
     $('lbTitle').textContent = labelOf(S.cat.name);
-    $('lbAsk').href = waLink('مرحبا Merzona، حابب استفسر عن هالتصميم من كتالوج ' + labelOf(S.cat.name) + ' (صورة رقم ' + (L.i + 1) + '):\n' + pageUrl('#p=' + (L.i + 1)));
+    $('lbAsk').href = waLink('مرحباً Merzona، أرغب في الاستفسار عن هذا التصميم من كتالوج ' + labelOf(S.cat.name) + ' (صورة رقم ' + (L.i + 1) + '):\n' + pageUrl('#p=' + (L.i + 1)));
     history.replaceState({ lb: 1 }, '', '#p=' + (L.i + 1));
     resetZoom(false);
     $('lbSpin').style.display = '';

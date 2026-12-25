@@ -82,7 +82,7 @@
   // ===== فحص تلقائي لآخر نسخة منشورة (يحل مشكلة "المتصفح عم يعرض نسخة قديمة مخزنة") =====
   // 🔔 لازم تتحدث CURRENT_VERSION هون كل مرة يصير فيها تعديل جديد على هاد الملف، بنفس الوقت يلي
   // بينحدث فيه رقم النسخة تبع "procurement" جوا ملف version.json (لازم يترفع مع كل تحديث كمان).
-  var CURRENT_VERSION = '2026-12-22.1';
+  var CURRENT_VERSION = '2026-12-25.1';
   window.__mzVersion = CURRENT_VERSION;
   var TOOL_KEY = 'survey';
   var VERSION_URL = 'version.json';
@@ -1055,9 +1055,17 @@ function syncAll(){
 // كل خطوة: تمّت + ملاحظة + صور (قبل/بعد). بالآخر توقيع الزبون وتقرير PDF بينبعت بالواتس اب.
 var INST_KINDS = { install: 'تركيب', handover: 'تسليم', maint: 'صيانة' };
 var INST_STEPS = {
-  install: ['وصلت المواد وفحصتها (ما في كسر ولا نقص)', 'قيست الفتحة قبل التركيب وطابقت التصنيع', 'صور قبل التركيب', 'ثبّتت الإطار وزبطت الميزان (شاقول وأفقي)', 'ركّبت الزجاج والدرف', 'سيليكون وعزل من برّا ومن جوّا', 'جرّبت الفتح والسكّر والأقفال', 'نظّفت الموقع والزجاج', 'صور بعد التركيب'],
-  handover: ['الزبون شاف الشغل كامل', 'جرّب الفتح والسكّر والأقفال قدام الزبون', 'شرحت للزبون الاستعمال والتنظيف', 'سلّمت المفاتيح والملحقات', 'ما في ملاحظات مفتوحة (أو انكتبت تحت)', 'صور التسليم'],
-  maint: ['صور المشكلة قبل', 'سبب المشكلة', 'شو انعمل', 'جرّبت بعد التصليح', 'صور بعد'],
+  install: ['استلام المواد وفحصها (بلا كسر أو نقص)', 'قياس الفتحة قبل التركيب ومطابقتها للتصنيع', 'صور قبل التركيب', 'تثبيت الإطار وضبط الميزان (شاقولياً وأفقياً)', 'تركيب الزجاج والدرف', 'السيليكون والعزل من الخارج والداخل', 'اختبار الفتح والإغلاق والأقفال', 'تنظيف الموقع والزجاج', 'صور بعد التركيب'],
+  handover: ['اطّلاع الزبون على العمل كاملاً', 'اختبار الفتح والإغلاق والأقفال أمام الزبون', 'شرح الاستعمال والتنظيف للزبون', 'تسليم المفاتيح والملحقات', 'لا توجد ملاحظات مفتوحة (أو دُوّنت أدناه)', 'صور التسليم'],
+  maint: ['صور المشكلة قبل الإصلاح', 'سبب المشكلة', 'الأعمال المنفّذة', 'الاختبار بعد الإصلاح', 'صور بعد الإصلاح'],
+};
+// القوائم المحفوظة من قبل فيها الصيغة القديمة: التقرير بيوصل للزبون، فمنعرضها بالفصحى
+var INST_OLD = {
+  'وصلت المواد وفحصتها (ما في كسر ولا نقص)': 'استلام المواد وفحصها (بلا كسر أو نقص)', 'قيست الفتحة قبل التركيب وطابقت التصنيع': 'قياس الفتحة قبل التركيب ومطابقتها للتصنيع',
+  'ثبّتت الإطار وزبطت الميزان (شاقول وأفقي)': 'تثبيت الإطار وضبط الميزان (شاقولياً وأفقياً)', 'ركّبت الزجاج والدرف': 'تركيب الزجاج والدرف', 'سيليكون وعزل من برّا ومن جوّا': 'السيليكون والعزل من الخارج والداخل',
+  'جرّبت الفتح والسكّر والأقفال': 'اختبار الفتح والإغلاق والأقفال', 'نظّفت الموقع والزجاج': 'تنظيف الموقع والزجاج', 'الزبون شاف الشغل كامل': 'اطّلاع الزبون على العمل كاملاً',
+  'جرّب الفتح والسكّر والأقفال قدام الزبون': 'اختبار الفتح والإغلاق والأقفال أمام الزبون', 'شرحت للزبون الاستعمال والتنظيف': 'شرح الاستعمال والتنظيف للزبون', 'سلّمت المفاتيح والملحقات': 'تسليم المفاتيح والملحقات',
+  'ما في ملاحظات مفتوحة (أو انكتبت تحت)': 'لا توجد ملاحظات مفتوحة (أو دُوّنت أدناه)', 'صور المشكلة قبل': 'صور المشكلة قبل الإصلاح', 'شو انعمل': 'الأعمال المنفّذة', 'جرّبت بعد التصليح': 'الاختبار بعد الإصلاح', 'صور بعد': 'صور بعد الإصلاح',
 };
 function mkSteps(kind){ return (INST_STEPS[kind] || INST_STEPS.install).map(function(t){ return { id: uid('st'), title: t, done: false, note: '', photos: [] }; }); }
 function newInstall(fromId){
@@ -1068,6 +1076,7 @@ function newInstall(fromId){
 }
 function renderInstall(){
   var sv = S.cur; if(!sv) return;
+  sv.steps.forEach(function(st){ if(INST_OLD[st.title]) st.title = INST_OLD[st.title]; });
   var done = sv.steps.filter(function(x){ return x.done; }).length, tot = sv.steps.length;
   $('svTitle').textContent = '✅ ' + (INST_KINDS[sv.kind] || 'تركيب') + (sv.client ? ' · ' + sv.client : '');
   var h = '<div class="print-only"><h2>✅ تقرير ' + esc(INST_KINDS[sv.kind] || 'تركيب') + (sv.ref ? ' — ' + esc(sv.ref) : '') + '</h2></div>';
@@ -1088,11 +1097,11 @@ function renderInstall(){
       '<button class="btn red small no-print" onclick="SV.stepDel(\'' + st.id + '\')">🗑️</button></div></div>';
   });
   h += '<div class="row no-print" style="margin-bottom:10px"><button class="btn ghost" onclick="SV.stepAdd()">➕ خطوة</button></div>';
-  h += '<div class="card"><b>✍️ توقيع الزبون</b><div class="hint no-print">الزبون بيوقّع بإصبعه بالمربع.</div>' +
+  h += '<div class="card"><b>✍️ توقيع الزبون</b><div class="hint no-print">يوقّع الزبون بإصبعه داخل المربع.</div>' +
     (sv.signature ? '<img id="inSigImg" src="' + sv.signature + '" style="width:100%;max-width:420px;border:1px solid var(--line);border-radius:8px;background:#fff;display:block;margin-top:6px">' :
       '<canvas id="inSig" width="840" height="300" style="width:100%;max-width:420px;height:150px;border:1px dashed #90a4ae;border-radius:8px;background:#fff;touch-action:none;display:block;margin-top:6px"></canvas>') +
     '<label class="f" style="margin-top:8px;max-width:420px">اسم الموقّع<input value="' + esc(sv.signedName) + '" oninput="SV.field(\'signedName\',this.value)"></label>' +
-    (sv.signedAt ? '<div class="hint">انوقّع: ' + esc(new Date(sv.signedAt).toLocaleString('ar')) + '</div>' : '') +
+    (sv.signedAt ? '<div class="hint">تاريخ التوقيع: ' + esc(new Date(sv.signedAt).toLocaleString('ar')) + '</div>' : '') +
     '<div class="row no-print" style="margin-top:8px">' + (sv.signature ? '<button class="btn red small" onclick="SV.sigClear()">امسح التوقيع</button>' : '<button class="btn small" onclick="SV.sigSave()">✓ اعتمد التوقيع</button><button class="btn ghost small" onclick="SV.sigReset()">امسح</button>') + '</div></div>';
   h += '<div class="card no-print"><div class="row"><button class="btn" onclick="SV.report()">🖨️ تقرير PDF</button><button class="btn ghost" onclick="SV.instShare()">📤 ابعت للزبون بالواتس اب</button><button class="btn red small" onclick="SV.delSurvey()">🗑️ احذف</button></div></div>';
   $('svMain').innerHTML = h;

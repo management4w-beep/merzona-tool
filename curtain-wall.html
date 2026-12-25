@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>كرتن وول 50 — من الشباك للمبنى</title>
-<meta name="claude:search" content="مجسّم ثري دي تفاعلي لنظام كرتن وول 50 ملم: وحدة شباك، طابق، مبنى، ومبنى الزبون، مع فتح وفك وتركيب القطع بأرقامها.">
+<title>كرتن وول 50 — من الشباك إلى المبنى</title>
+<meta name="claude:search" content="مجسّم تفاعلي ثلاثي الأبعاد لنظام كرتن وول 50 ملم: وحدة شباك، طابق، مبنى، ومبنى الزبون، مع فتح القطع وفكّها وتركيبها بأرقامها.">
 <style>
 :root{color-scheme:light;--ink:#16232d;--muted:#56656f;--line:#d5dde3;--accent:#0b6ea8;--soft:#eef2f5;--paper:#fff;--gold:#8a5f2f}
 *{box-sizing:border-box}
@@ -79,43 +79,43 @@ button:disabled{opacity:.42;cursor:default}
 </head>
 <body>
 <header>
-  <a id="back" hidden>رجوع للكتالوج</a>
+  <a id="back" hidden>العودة إلى الكتالوج</a>
   <h1>كرتن وول 50 ملم</h1>
   <div id="modes" role="group" aria-label="حجم النموذج">
     <button type="button" data-m="unit" aria-pressed="true">وحدة شباك</button><button type="button" data-m="floor" aria-pressed="false">طابق</button><button type="button" data-m="tower" aria-pressed="false">مبنى</button><button type="button" data-m="client" aria-pressed="false">مبنى الزبون</button>
   </div>
 </header>
 <main id="stage">
-  <div id="fail" role="status">عم يتحمّل المجسّم...</div>
+  <div id="fail" role="status">جارٍ تحميل المجسّم...</div>
   <div id="hint" class="float"></div>
-  <div id="zoom" class="float"><button type="button" id="zi" aria-label="قرّب">+</button><button type="button" id="zo" aria-label="بعّد">−</button><button type="button" id="bHome">الكل</button></div>
+  <div id="zoom" class="float"><button type="button" id="zi" aria-label="تقريب">+</button><button type="button" id="zo" aria-label="إبعاد">−</button><button type="button" id="bHome">الكل</button></div>
   <div id="scale" class="float" aria-hidden="true"><span id="sbt"></span><div id="sb"></div></div>
-  <div id="part" class="float" hidden><button type="button" class="x" id="px" aria-label="سكّر">×</button><span id="pn"></span><span id="pc"></span><div id="ps"></div></div>
-  <div id="csel" class="float" hidden><div id="cselt"></div><div class="row"><button type="button" class="b p" id="cgo">لبّس هالسطح</button><button type="button" class="b" id="cgm">كل سطوح هالمادة</button><button type="button" class="b" id="chm">اخفي المادة</button><button type="button" class="b" id="cno">إلغاء</button></div></div>
+  <div id="part" class="float" hidden><button type="button" class="x" id="px" aria-label="إغلاق">×</button><span id="pn"></span><span id="pc"></span><div id="ps"></div></div>
+  <div id="csel" class="float" hidden><div id="cselt"></div><div class="row"><button type="button" class="b p" id="cgo">تلبيس هذا السطح</button><button type="button" class="b" id="cgm">كل سطوح هذه المادة</button><button type="button" class="b" id="chm">إخفاء المادة</button><button type="button" class="b" id="cno">إلغاء</button></div></div>
   <aside id="sheet" hidden aria-label="إعدادات">
-    <button type="button" class="x" id="sx" aria-label="سكّر الإعدادات">×</button>
+    <button type="button" class="x" id="sx" aria-label="إغلاق الإعدادات">×</button>
     <div id="set-client" hidden>
       <h2>مبنى الزبون</h2>
-      <label class="file">افتح ملف المبنى<input type="file" id="cfile" multiple accept=".fbx,.glb,.gltf,.bin,.obj,.mtl,.3ds,.dae,.stl,.max,.jpg,.jpeg,.png,.tga"></label>
-      <p class="note">FBX أو GLB أو OBJ أو 3DS. الملف بينفتح على جهازك وما بينرفع لأي مكان. ملف ‎.max لازم يتصدّر FBX من 3ds Max.</p>
-      <div class="row"><button type="button" class="b" id="csample">جرّب على مبنى تجريبي</button></div>
+      <label class="file">فتح ملف المبنى<input type="file" id="cfile" multiple accept=".fbx,.glb,.gltf,.bin,.obj,.mtl,.3ds,.dae,.stl,.max,.jpg,.jpeg,.png,.tga"></label>
+      <p class="note">FBX أو GLB أو OBJ أو 3DS. يُفتح الملف على جهازك ولا يُرفع إلى أي مكان. أما ملف ‎.max فيجب تصديره أولاً بصيغة FBX من 3ds Max.</p>
+      <div class="row"><button type="button" class="b" id="csample">تجربة على مبنى تجريبي</button></div>
       <p id="cmsg" role="status"></p>
-      <div class="row"><button type="button" class="b p" id="cdress">لبّس كل الزجاج</button><button type="button" class="b" id="cundo">رجّع الأصل</button></div>
+      <div class="row"><button type="button" class="b p" id="cdress">تلبيس كل الزجاج</button><button type="button" class="b" id="cundo">استعادة الأصل</button></div>
       <h3>التقسيم</h3>
       <div class="f"><label for="k1">أقصى عرض للوحدة (ملم)</label><input id="k1" type="number" inputmode="numeric" min="500" max="2500" data-cfg="client.bay"></div>
       <div class="f"><label for="k2">أقصى ارتفاع للوحدة (ملم)</label><input id="k2" type="number" inputmode="numeric" min="500" max="3500" data-cfg="client.pane"></div>
-      <div class="f"><label for="k3">فتحة كل كم وحدة (0 = بلا)</label><input id="k3" type="number" inputmode="numeric" min="0" max="12" data-cfg="client.vents"></div>
+      <div class="f"><label for="k3">عدد الوحدات بين كل فتحة وأخرى (0 = بلا فتحات)</label><input id="k3" type="number" inputmode="numeric" min="0" max="12" data-cfg="client.vents"></div>
       <h3>مقياس الملف</h3>
       <div class="f"><label for="ch">ارتفاع المبنى الحقيقي (م)</label><input id="ch" type="number" inputmode="decimal" step="0.01" min="1"></div>
-      <div class="row"><button type="button" class="b" id="czup">المبنى نايم؟ وقّفه</button></div>
+      <div class="row"><button type="button" class="b" id="czup">المبنى مستلقٍ؟ أوقِفه</button></div>
       <h3>مواد الملف</h3><div id="mats"></div>
     </div>
     <div id="set-unit" hidden>
       <h2>وحدة الشباك</h2>
       <div class="f"><label for="u1">عرض كل قسم (ملم)</label><input id="u1" type="number" inputmode="numeric" min="500" max="2500" data-cfg="unit.w"></div>
-      <div class="f"><label for="u2">ارتفاع القسم التحتاني (ملم)</label><input id="u2" type="number" inputmode="numeric" min="400" max="3000" data-cfg="unit.h1"></div>
+      <div class="f"><label for="u2">ارتفاع القسم السفلي (ملم)</label><input id="u2" type="number" inputmode="numeric" min="400" max="3000" data-cfg="unit.h1"></div>
       <div class="f"><label for="u3">ارتفاع قسم الفتحة (ملم)</label><input id="u3" type="number" inputmode="numeric" min="450" max="2200" data-cfg="unit.h2"></div>
-      <div class="f"><label for="u4">بيّن الجدار حواليه</label><input id="u4" type="checkbox" data-cfg="unit.wall"></div>
+      <div class="f"><label for="u4">إظهار الجدار المحيط</label><input id="u4" type="checkbox" data-cfg="unit.wall"></div>
     </div>
     <div id="set-tower" hidden>
       <h2>الواجهة</h2>
@@ -126,25 +126,25 @@ button:disabled{opacity:.42;cursor:default}
       <div class="f"><label for="t5">ارتفاع السبندرل (ملم)</label><input id="t5" type="number" inputmode="numeric" min="700" max="1500" data-cfg="tower.sp"></div>
       <div class="f"><label for="t6">ارتفاع الثابت (ملم)</label><input id="t6" type="number" inputmode="numeric" min="600" max="3000" data-cfg="tower.fx"></div>
       <div class="f"><label for="t7">ارتفاع الفتحة (ملم)</label><input id="t7" type="number" inputmode="numeric" min="500" max="2200" data-cfg="tower.vt"></div>
-      <p class="note">المقاسات والبيتون والزوايا للعرض، وبتتغيّر حسب المشروع. ترتيب الصفوف متل واجهة كتالوج المصنّع (ص 90).</p>
+      <p class="note">المقاسات والبيتون والزوايا للعرض فقط، وتتغيّر حسب المشروع. ترتيب الصفوف مطابق لواجهة كتالوج المصنّع (ص 90).</p>
     </div>
     <h3>لون الألمنيوم</h3><div id="fin" class="sws"></div>
     <h3>الزجاج</h3><div id="gls" class="sws"></div>
-    <p class="note">المقاطع مرسومة من كتالوج Gulf Extrusions لنظام 50 ملم التقليدي. طول الستاي آرم وشكل المسكة وتباعد البراغي توضيحيين.</p>
+    <p class="note">المقاطع مرسومة من كتالوج Gulf Extrusions لنظام 50 ملم التقليدي. أما طول الستاي آرم وشكل المقبض وتباعد البراغي فتوضيحية.</p>
   </aside>
 </main>
 <footer>
-  <div id="steps" hidden><div id="cap" role="status"></div><button type="button" class="b" id="prev">فكّ خطوة</button><input type="range" id="rng" min="0" max="8" step="0.01" aria-label="مراحل التركيب"><button type="button" class="b" id="next">ركّب خطوة</button><button type="button" class="b" id="done">خلص</button>
-    <div id="cty" class="row" style="grid-column:1/-1;margin:0" hidden><button type="button" class="b" data-ty="f">ثابت</button><button type="button" class="b" data-ty="v">فتحة</button><button type="button" class="b" data-ty="s">سبندرل</button><button type="button" class="b" id="cflip">اقلب الوجه</button><button type="button" class="b" id="cdel">شيل هالواجهة</button></div></div>
-  <div id="acts"><button type="button" class="p" id="bOpen">افتح الفتحات</button><button type="button" class="p" id="bEx">فكّ القطع</button><button type="button" id="bCut" aria-pressed="false">مقطع</button><button type="button" id="bIn">جوّا / برّا</button><button type="button" id="bShot">صورة</button><button type="button" id="bSet" aria-expanded="false">إعدادات</button></div>
+  <div id="steps" hidden><div id="cap" role="status"></div><button type="button" class="b" id="prev">فكّ خطوة</button><input type="range" id="rng" min="0" max="8" step="0.01" aria-label="مراحل التركيب"><button type="button" class="b" id="next">تركيب خطوة</button><button type="button" class="b" id="done">تم</button>
+    <div id="cty" class="row" style="grid-column:1/-1;margin:0" hidden><button type="button" class="b" data-ty="f">ثابت</button><button type="button" class="b" data-ty="v">فتحة</button><button type="button" class="b" data-ty="s">سبندرل</button><button type="button" class="b" id="cflip">قلب الوجه</button><button type="button" class="b" id="cdel">إزالة هذه الواجهة</button></div></div>
+  <div id="acts"><button type="button" class="p" id="bOpen">فتح الفتحات</button><button type="button" class="p" id="bEx">فكّ القطع</button><button type="button" id="bCut" aria-pressed="false">مقطع</button><button type="button" id="bIn">الداخل / الخارج</button><button type="button" id="bShot">صورة</button><button type="button" id="bSet" aria-expanded="false">إعدادات</button></div>
 </footer>
-<div id="shot" hidden><img id="shotimg" alt="صورة المجسّم"><div>كبسة طويلة على الصورة (أو كليك يمين) لتحفظها</div><button type="button" class="b" id="shotx" style="color:var(--ink)">رجوع</button></div>
+<div id="shot" hidden><img id="shotimg" alt="صورة المجسّم"><div>اضغط مطولاً على الصورة (أو انقر بالزر الأيمن) لحفظها</div><button type="button" class="b" id="shotx" style="color:var(--ink)">رجوع</button></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 // إذا المتصفح ما بيدعم الثري دي أو المكتبة ما وصلت: رسالة واضحة بدل شاشة فاضية
-if(!window.THREE) document.getElementById('fail').textContent = 'ما قدر يحمّل مكتبة الثري دي. تأكد من النت وافتح الصفحة من جديد.';
+if(!window.THREE) document.getElementById('fail').textContent = 'تعذّر تحميل مكتبة العرض ثلاثي الأبعاد. تحقّق من الاتصال بالإنترنت ثم أعد فتح الصفحة.';
 { const r = document.referrer.split('#')[0], b = document.getElementById('back'); if(/\/techcat\.html(\?|$)/.test(r) && r.startsWith(location.origin + '/')){ b.href = r + '#MZ-CW-01'; b.hidden = false; } }
-window.addEventListener('error', () => { const f = document.getElementById('fail'); if(f && window.THREE) f.textContent = 'المجسّم ما اشتغل على هالجهاز. جرّب من متصفح Chrome أو Safari محدّث.'; });
+window.addEventListener('error', () => { const f = document.getElementById('fail'); if(f && window.THREE) f.textContent = 'لم يعمل المجسّم على هذا الجهاز. جرّب متصفح Chrome أو Safari بإصدار حديث.'; });
 </script>
 <script>
 /* 🔦 إضاءة وظل وزوايا لكل نماذج الثري دي بالكتالوج (three r128).
@@ -521,12 +521,12 @@ function setGlass(k){ const g = GLASS[k]; [M.solo.gl, M.inst.gl].forEach(m => { 
 /* ---------- القطع: الاسم والرقم والمصدر بصفحة كتالوج المصنّع (الترقيم المطبوع) ---------- */
 const PART = {
   mul: ['قائم الكرتن وول 50×80', '13794', 'ص 13'], tra: ['عارضة الكرتن وول 50×80', '13794', 'ص 13'], con: ['وصلة العارضة بالقائم', '11359', 'ص 13'], adp: ['أدابتور بليت الضغط', '11472', 'ص 16'], pp: ['بليت الضغط', '11388', 'ص 14'], cap: ['الغطاء الخارجي', '11069', 'ص 14'],
-  g33: ['غاسكيت خارجي لبليت الضغط', 'GE-G-033', 'ص 92'], g21: ['غاسكيت داخلي للقائم والعارضة', 'GE-G-021', 'ص 92'], g48: ['غاسكيت الفريم', 'GE-G-048', 'ص 94'], g47: ['غاسكيت الفريم الداخلي', 'GE-G-047', 'ص 94'], g34: ['غاسكيت الدرفة', 'GE-G-034', 'ص 94'],
-  frm: ['فريم الفتحة', '10744', 'ص 18'], sas: ['درفة الفتحة', '13212', 'ص 18'], ch: ['قناة تعبئة الجيب', '03040', 'ص 94'], clt: ['زاوية تجميع الدرفة', '10296', 'ص 38'], clp: ['كلبس زجاج السبندرل', '10529', 'ص 16'], brk: ['براكيت التثبيت على البيتون', '11274', 'ص 38'],
-  igu: ['زجاج مزدوج 24 ملم (6 + 12 + 6)', '', 'ص 92'], spg: ['زجاج السبندرل المفرد 6 ملم', '', 'ص 95'], spc: ['فاصل الزجاج والسيليكون الثانوي', '', 'ص 92'], sty: ['ستاي آرم احتكاكي', 'GE-STAY ARM', 'ص 71'], hnd: ['مسكة القفل', 'GE-LOCKING SYSTEM', 'ص 71'], lck: ['جسم القفل', 'GE-LOCKING SYSTEM', 'ص 93'],
-  s1: ['براغي بليت الضغط', '', 'ص 92'], s2: ['براغي العارضة بالوصلة', '', 'ص 92'], s3: ['براغي الوصلة بالقائم', '', 'ص 92'], s4: ['براغي الفريم', '', 'ص 93'], anc: ['براغي التثبيت بالبيتون', '', 'ص 95'], blt: ['برغي البراكيت النافذ', '', 'ص 95'], wol: ['صوف صخري 50 ملم', '', 'ص 95'], sht: ['صاج ألمنيوم', '', 'ص 95'], edg: ['شريط حافة الزجاج', '', 'ص 94'], blk: ['قواعد الزجاج', '', 'ص 92'],
+  g33: ['غاسكيت خارجي لبليت الضغط', 'GE-G-033', 'ص 92'], g21: ['غاسكيت داخلي للقائم والعارضة', 'GE-G-021', 'ص 92'], g48: ['غاسكيت الإطار', 'GE-G-048', 'ص 94'], g47: ['غاسكيت الإطار الداخلي', 'GE-G-047', 'ص 94'], g34: ['غاسكيت الدرفة', 'GE-G-034', 'ص 94'],
+  frm: ['إطار الفتحة', '10744', 'ص 18'], sas: ['درفة الفتحة', '13212', 'ص 18'], ch: ['قناة تعبئة الجيب', '03040', 'ص 94'], clt: ['زاوية تجميع الدرفة', '10296', 'ص 38'], clp: ['كلبس زجاج السبندرل', '10529', 'ص 16'], brk: ['براكيت التثبيت على البيتون', '11274', 'ص 38'],
+  igu: ['زجاج مزدوج 24 ملم (6 + 12 + 6)', '', 'ص 92'], spg: ['زجاج السبندرل المفرد 6 ملم', '', 'ص 95'], spc: ['فاصل الزجاج والسيليكون الثانوي', '', 'ص 92'], sty: ['ستاي آرم احتكاكي', 'GE-STAY ARM', 'ص 71'], hnd: ['مقبض القفل', 'GE-LOCKING SYSTEM', 'ص 71'], lck: ['جسم القفل', 'GE-LOCKING SYSTEM', 'ص 93'],
+  s1: ['براغي بليت الضغط', '', 'ص 92'], s2: ['براغي العارضة بالوصلة', '', 'ص 92'], s3: ['براغي الوصلة بالقائم', '', 'ص 92'], s4: ['براغي الإطار', '', 'ص 93'], anc: ['براغي التثبيت بالبيتون', '', 'ص 95'], blt: ['برغي البراكيت النافذ', '', 'ص 95'], wol: ['صوف صخري 50 ملم', '', 'ص 95'], sht: ['صفيحة ألمنيوم', '', 'ص 95'], edg: ['شريط حافة الزجاج', '', 'ص 94'], blk: ['قواعد الزجاج', '', 'ص 92'],
 };
-const ILLU = { sty: 'طول الستاي وزاويته توضيحيين', hnd: 'شكل المسكة من رسمة الكتالوج وطولها توضيحي', s1: 'تباعد البراغي توضيحي', brk: 'ارتفاع البراكيت توضيحي', anc: 'المقاس حسب الرسمة', wol: '', lck: 'طول جسم القفل توضيحي' };
+const ILLU = { sty: 'طول الستاي وزاويته توضيحيان', hnd: 'شكل المقبض من رسم الكتالوج وطوله توضيحي', s1: 'تباعد البراغي توضيحي', brk: 'ارتفاع البراكيت توضيحي', anc: 'المقاس حسب الرسم', wol: '', lck: 'طول جسم القفل توضيحي' };
 
 /* ---------- قوالب الدرجة القريبة (نفس مقاطع المصنّع) والبعيدة (نفس الشكل الخارجي بأقل مثلثات) ---------- */
 const FX = { x0: 3.2, x1: 9.2, y0: 21.2, y1: 27.2 };        // وجوه الزجاج المزدوج من رسمة التفصيل 4
@@ -687,7 +687,7 @@ function screwGeo(d, len, tip, hd, hh, pitch){ // محور البرغي n: ال�
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); g.setIndex(idx); const f = g.toNonIndexed(); f.computeVertexNormals(); return plain(f, W1); }
 const hexGeo = (af, h) => plain(new T.CylinderGeometry(af / 1.732, af / 1.732, h, 6), W1), cyl = (r, h) => plain(new T.CylinderGeometry(r, r, h, 20), W1);
 const put = (g, f) => { const q = g.clone(); f(q); return q; };
-const STEPS = { brk: 'البراكيت على البيتون', str: 'القوائم', tra: 'الوصلات والعوارض', gsk: 'الغاسكيت الداخلي', frm: 'فريم الفتحة وقناة التعبئة', clp: 'كلبس السبندرل والعزل', gls: 'الزجاج', sas: 'الدرفة وزجاجها', hw: 'الستاي آرم والقفل والمسكة', adp: 'الأدابتور', pp: 'بليت الضغط والغاسكيت والبراغي', cap: 'الغطاء الخارجي' };
+const STEPS = { brk: 'البراكيت على البيتون', str: 'القوائم', tra: 'الوصلات والعوارض', gsk: 'الغاسكيت الداخلي', frm: 'إطار الفتحة وقناة التعبئة', clp: 'كلبس السبندرل والعزل', gls: 'الزجاج', sas: 'الدرفة وزجاجها', hw: 'الستاي آرم والقفل والمقبض', adp: 'الأدابتور', pp: 'بليت الضغط والغاسكيت والبراغي', cap: 'الغطاء الخارجي' };
 class Unit {
   constructor(fc, cell, o){
     this.fc = fc; this.c = cell; this.o = o; this.g = new T.Group(); this.k = o.spread || 1; this.g.matrixAutoUpdate = false; this.g.matrix.copy(cell.m); this.sash = new T.Group(); this.sash.matrixAutoUpdate = false; this.g.add(this.sash); this.parts = []; this.stays = [];
@@ -860,7 +860,7 @@ function scaleBar(d){ const mm = 2 * d * Math.tan(cam.fov * Math.PI / 360) / sta
 /* ---------- الأزرار ---------- */
 function stepUI(){ if(!unit) return; const n = unit.steps.length, s = ST.step, i = Math.round(ST.sgoal), r = $('rng'); r.max = n; if(document.activeElement !== r || ST.step === ST.sgoal) r.value = s; const at = Math.min(n - 1, Math.max(0, Math.ceil(s) - 1)); $('cap').textContent = s >= n ? 'الوحدة مركّبة' : s <= 0 ? 'كل القطع مفكوكة' : 'خطوة ' + (at + 1) + ' من ' + n + ': ' + STEPS[unit.steps[at]]; }
 function syncUI(){
-  const has = fc.cells.length > 0; $('bOpen').textContent = ST.goal ? 'سكّر الفتحات' : 'افتح الفتحات'; $('bOpen').disabled = !fc.cells.some(c => c.t === 'v') || fc.cut != null; const un = unit && ST.sgoal < unit.steps.length; $('bEx').textContent = un ? 'جمّع القطع' : 'فكّ القطع'; $('bEx').disabled = !has; $('bCut').setAttribute('aria-pressed', fc.cut != null); $('bCut').disabled = !has; $('steps').hidden = !unit; $('cty').hidden = mode !== 'client'; $('bIn').disabled = !has; stepUI(); $('hint').textContent = mode === 'client' && !has ? '' : unit ? 'المس أي قطعة بتعرف اسمها ورقمها' : mode === 'unit' ? 'اسحب لتدوّر · قرّب بإصبعين أو بالعجلة · المس قطعة لتعرفها' : 'المس أي وحدة بالواجهة لتفحصها وتفكّها بمكانها · كبستين بتقرّب'; }
+  const has = fc.cells.length > 0; $('bOpen').textContent = ST.goal ? 'إغلاق الفتحات' : 'فتح الفتحات'; $('bOpen').disabled = !fc.cells.some(c => c.t === 'v') || fc.cut != null; const un = unit && ST.sgoal < unit.steps.length; $('bEx').textContent = un ? 'تجميع القطع' : 'فكّ القطع'; $('bEx').disabled = !has; $('bCut').setAttribute('aria-pressed', fc.cut != null); $('bCut').disabled = !has; $('steps').hidden = !unit; $('cty').hidden = mode !== 'client'; $('bIn').disabled = !has; stepUI(); $('hint').textContent = mode === 'client' && !has ? '' : unit ? 'المس أي قطعة لتعرف اسمها ورقمها' : mode === 'unit' ? 'اسحب لتدوّر · قرّب بإصبعين أو بالعجلة · المس أي قطعة لتعرف اسمها' : 'المس أي وحدة في الواجهة لتفحصها وتفكّها في مكانها · نقرتان للتقريب'; }
 function panelUI(){ ['unit', 'tower', 'client'].forEach(k => { $('set-' + k).hidden = !(k === mode || (k === 'tower' && mode === 'floor')); }); document.querySelectorAll('[data-cfg]').forEach(i => { const [a, b] = i.dataset.cfg.split('.'); if(i.type === 'checkbox') i.checked = CFG[a][b]; else i.value = CFG[a][b]; }); }
 document.querySelectorAll('#modes button').forEach(b => b.onclick = () => setMode(b.dataset.m));
 $('bOpen').onclick = () => { if(unit && ST.sgoal < unit.steps.length){ ST.sgoal = unit.steps.length; } ST.goal = ST.goal ? 0 : 1; if(ST.goal && fc.cut != null) setCut(false); syncUI(); wake(3); };
@@ -892,8 +892,8 @@ const Client = (() => {
 
   async function open(files){
     files = [...files]; const ext = (f) => f.name.split('.').pop().toLowerCase(), main = files.find(f => NEED[ext(f)]);
-    if(!main){ const max = files.find(f => ext(f) === 'max'); say(max ? 'ملف .max ما بيقراه غير برنامج 3ds Max نفسه. اطلب من الزبون: File ‹ Export ‹ FBX مع تفعيل Embed Media، وارفع ملف FBX هون.' : 'نوع الملف مو مدعوم. المدعوم: FBX, GLB, GLTF, OBJ, 3DS, DAE, STL.', true); return; }
-    const e = ext(main); say('عم يقرأ ' + main.name + '...'); let real = null;
+    if(!main){ const max = files.find(f => ext(f) === 'max'); say(max ? 'ملف ‎.max لا يفتحه إلا برنامج 3ds Max نفسه. صدّره من هناك: File ‹ Export ‹ FBX مع تفعيل Embed Media، ثم افتح ملف FBX هنا.' : 'نوع الملف غير مدعوم. الأنواع المدعومة: FBX, GLB, GLTF, OBJ, 3DS, DAE, STL.', true); return; }
+    const e = ext(main); say('جارٍ قراءة ' + main.name + '...'); let real = null;
     try{
       for(const s of NEED[e]) await add(s);
       const buf = await readBuf(main), urls = {}; files.forEach(f => { if(f !== main) urls[f.name.toLowerCase()] = URL.createObjectURL(f); });
@@ -906,7 +906,7 @@ const Client = (() => {
         const g = new T.STLLoader(man).parse(buf); return new T.Mesh(g, new T.MeshStandardMaterial({ color: 0xcfcac0, name: 'STL' })); };
       let obj; try{ obj = await run(); } catch(er){ real = er; const L = T.TextureLoader.prototype.load; T.TextureLoader.prototype.load = function(u, ok){ const t = new T.Texture(); setTimeout(() => ok && ok(t), 0); return t; }; try{ obj = await run(); } finally { T.TextureLoader.prototype.load = L; } }
       isSample = false; const F = e === 'fbx' ? fbxMeta(buf) : null; take(obj, main.name, e === 'glb' || e === 'gltf' ? 1000 : F ? F.unit * 10 : 0, e === 'stl' || e === '3ds' || !!(F && F.up === 2), e === 'glb' || e === 'gltf');
-    } catch(er){ console.warn('[client]', real || er); say(er && er.message === 'lib' ? 'ما قدر يحمّل قارئ الملفات. تأكد من النت وجرّب مرة تانية.' : 'الملف ما انفتح: ' + ((real || er).message || '') + '. جرّب تصدّره GLB أو FBX (Binary).', true); }
+    } catch(er){ console.warn('[client]', real || er); say(er && er.message === 'lib' ? 'تعذّر تحميل قارئ الملفات. تحقّق من الاتصال بالإنترنت ثم حاول مرة أخرى.' : 'تعذّر فتح الملف: ' + ((real || er).message || '') + '. جرّب تصديره بصيغة GLB أو FBX (Binary).', true); }
   }
   // كل مادة بتصير مجسّمات بسيطة لحالها حتى نقدر نخفي أو نبدّل سطح واحد
   function take(obj, title, scale, zUp, lin){
@@ -915,12 +915,12 @@ const Client = (() => {
       grp.forEach(q => { const m = ms[q.materialIndex] || ms[0] || {}, key = (m.name || '') + '|' + (m.color ? m.color.getHexString() : ''); let e = byKey.get(key); const c = m.color ? m.color.clone() : new T.Color(0xcccccc), sw = lin ? c.clone().convertLinearToSRGB() : c.clone(); if(!lin) c.convertSRGBToLinear(); if(m.map && !lin && m.map.encoding !== T.sRGBEncoding){ m.map.encoding = T.sRGBEncoding; m.map.needsUpdate = true; }
         if(!e){ const op = m.opacity == null ? 1 : m.opacity, tr = op < 0.95 && (m.transparent || op < 0.9); e = { name: m.name || 'بلا اسم', color: sw, state: GLASSY.test(m.name || '') || tr ? 'glass' : 'show', mat: new T.MeshStandardMaterial({ color: c, map: null, roughness: m.roughness == null ? 0.85 : Math.max(0.25, m.roughness), metalness: m.metalness || 0, envMapIntensity: 0.6, side: T.DoubleSide, transparent: tr, opacity: tr ? Math.max(0.25, op) : 1 }), n: 0, tex: m.map || null, c }; byKey.set(key, e); mtl.push(e); }
         const end = Math.min(q.start + q.count, total), n = Math.floor((end - q.start) / 3); if(!fill){ e.n += n; tris += n; return; } const P = e.pos, U = e.uv; for(let t = 0; t < n; t++) for(let w = 0; w < 3; w++){ const j = q.start + t * 3 + (flip && w ? 3 - w : w), i = ix ? ix.getX(j) : j, k = e.k++; v.fromBufferAttribute(src, i).applyMatrix4(o.matrixWorld); P[k * 3] = v.x; P[k * 3 + 1] = v.y; P[k * 3 + 2] = v.z; if(uv){ U[k * 2] = uv.getX(i); U[k * 2 + 1] = uv.getY(i); } } }); }); });
-    if(!tris){ say('الملف انفتح بس ما فيه مجسّمات.', true); return; }
+    if(!tris){ say('فُتح الملف، لكنه لا يحتوي على مجسّمات.', true); return; }
     holder = new T.Group(); extra.add(holder); mtl.forEach((e, i) => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(e.pos, 3)); g.setAttribute('uv', new T.BufferAttribute(e.uv, 2)); g.computeVertexNormals(); const m = new T.Mesh(g, e.mat); e.mesh = m; e.raw = g.attributes.position.array; delete e.pos; delete e.uv; m.castShadow = !e.mat.transparent; m.receiveShadow = true; if(!e.mat.transparent) m.layers.enable(9); m.userData = { mi: i, noBounds: true }; holder.add(m); meshes.push(m); });
     const b = new T.Box3().setFromObject(holder), s = b.getSize(V3f()), up = zUp ? s.z : s.y; if(zUp) holder.rotation.x = -Math.PI / 2;
-    if(!scale) scale = [1, 10, 25.4, 1000].find(k => up * k > 2400 && up * k < 420000) || 1000; if(up * scale < 1500) scale = [10, 25.4, 1000].find(k => up * k > 2400) || scale; if(up * scale > 900000) scale = 1; place(scale); solids = meshes; refill(true); home(); textures(); say((isSample ? 'هاد مبنى تجريبي مو مبنى الزبون. ' : '') + 'عدد المثلثات ' + tris.toLocaleString('en') + '. ' + (mtl.some(e => e.state === 'glass') ? 'لقيت مواد زجاج، اكبس «لبّس كل الزجاج».' : 'ما لقيت مادة باسم زجاج. المس السطح يلي بدك تلبّسه.')); syncUI(); }
+    if(!scale) scale = [1, 10, 25.4, 1000].find(k => up * k > 2400 && up * k < 420000) || 1000; if(up * scale < 1500) scale = [10, 25.4, 1000].find(k => up * k > 2400) || scale; if(up * scale > 900000) scale = 1; place(scale); solids = meshes; refill(true); home(); textures(); say((isSample ? 'هذا مبنى تجريبي وليس مبنى الزبون. ' : '') + 'عدد المثلثات ' + tris.toLocaleString('en') + '. ' + (mtl.some(e => e.state === 'glass') ? 'وُجدت مواد زجاج، اضغط «تلبيس كل الزجاج».' : 'لا توجد مادة باسم زجاج. المس السطح الذي تريد تلبيسه.')); syncUI(); }
   // صور الخامات بتوصل بعد المجسّم. يلي ما بتوصل (الملف تصدّر بلا Embed Media) بيضل لونها الأصلي بدل ما تطلع سودا
-  function textures(){ const mine = mtl, t0 = performance.now(); let wait = mine.filter(e => e.tex); if(!wait.length) return; const go = () => { if(mtl !== mine) return; wait = wait.filter(e => { const i = e.tex.image; if(!i || !(i.width || i.naturalWidth || i.data)) return true; e.mat.map = e.tex; e.mat.color.set(0xffffff); e.mat.needsUpdate = true; wake(4); return false; }); if(!wait.length) return; if(performance.now() - t0 < 9000) setTimeout(go, 250); else say($('cmsg').textContent + ' في ' + wait.length + ' مادة صورتها مو جوّا الملف، فظهرت بلونها العادي. لتبيّن الصورة: فعّل Embed Media وقت التصدير.'); }; go(); }
+  function textures(){ const mine = mtl, t0 = performance.now(); let wait = mine.filter(e => e.tex); if(!wait.length) return; const go = () => { if(mtl !== mine) return; wait = wait.filter(e => { const i = e.tex.image; if(!i || !(i.width || i.naturalWidth || i.data)) return true; e.mat.map = e.tex; e.mat.color.set(0xffffff); e.mat.needsUpdate = true; wake(4); return false; }); if(!wait.length) return; if(performance.now() - t0 < 9000) setTimeout(go, 250); else say($('cmsg').textContent + ' عدد المواد التي لا توجد صورتها داخل الملف: ' + wait.length + '، وقد ظهرت بلونها العادي. لإظهار الصورة فعّل Embed Media عند التصدير.'); }; go(); }
   function place(scale){ holder.scale.setScalar(scale); holder.position.set(0, 0, 0); holder.updateMatrixWorld(true); const b = new T.Box3().setFromObject(holder), c = b.getCenter(V3f()); holder.position.set(-c.x, -b.min.y, -c.z); holder.updateMatrixWorld(true); H0 = (b.max.y - b.min.y); $('ch').value = (H0 / 1000).toFixed(2); }
   function wipe(){ drop(); surf = []; pick(null); fc.set([]); meshes = []; mtl = []; clearExtra(); holder = null; $('mats').innerHTML = ''; }
 
@@ -945,7 +945,7 @@ const Client = (() => {
         if(Math.abs(a.v0 - b.v0) < T1 && Math.abs(a.v1 - b.v1) < T1 && cl(a.cv, b.cv) && b.u0 - a.u1 > -T1 && b.u0 - a.u1 < G){ a.cu = a.cu.concat((a.u1 + b.u0) / 2, b.cu); a.u1 = b.u1; } else if(Math.abs(a.u0 - b.u0) < T1 && Math.abs(a.u1 - b.u1) < T1 && cl(a.cu, b.cu) && b.v0 - a.v1 > -T1 && b.v0 - a.v1 < G){ a.cv = a.cv.concat((a.v1 + b.v0) / 2, b.cv); a.v1 = b.v1; } else continue;
         a.area += b.area; a.tri2 = a.tri2.concat(b.tri2); L.splice(j, 1); go = true; break outer; } } return L; }
   function dressAll(){ if(!holder) return; let L = [], steep = 0, tiny = 0; mtl.forEach((e, mi) => { if(e.state !== 'glass') return; const W = weld(e), seen = new Uint8Array(W.n); for(let t = 0; t < W.n; t++){ if(seen[t]) continue; const f = flood(e, t, seen); if(!f.length) continue; const r = region(e, mi, f); if(r.steep){ if(r.area > 3e5) steep++; continue; } if(r.u1 - r.u0 < 380 || r.v1 - r.v0 < 380 || r.area < 2e5){ tiny++; continue; } L.push(r); } });
-    if(!L.length){ say('ما لقيت سطوح زجاج مناسبة. علّم مادة الزجاج من اللائحة، أو المس السطح مباشرة.', true); return; } if(L.length > 900) L = L.sort((a, b) => b.area - a.area).slice(0, 900); L.forEach(outward); L = join(dedupe(L)); surf = surf.filter(s => s.hand).concat(L.filter(r => !surf.some(s => s.hand && same(r, s, 260) && Math.abs(r.u0 - s.u0) < 200 && Math.abs(r.v0 - s.v0) < 200))); refill(); const msg = 'تلبّس ' + surf.length + ' سطح زجاج بـ ' + fc.cells.filter(c => c.t).length + ' وحدة.' + (steep ? ' في ' + steep + ' سطح زجاج مايل أو أفقي ما تلبّس.' : ''); say(msg); $('sheet').hidden = true; $('bSet').setAttribute('aria-expanded', false); home(700); syncUI(); info('خلص التلبيس', '', '', msg); }
+    if(!L.length){ say('لا توجد سطوح زجاج مناسبة. حدّد مادة الزجاج من القائمة، أو المس السطح مباشرة.', true); return; } if(L.length > 900) L = L.sort((a, b) => b.area - a.area).slice(0, 900); L.forEach(outward); L = join(dedupe(L)); surf = surf.filter(s => s.hand).concat(L.filter(r => !surf.some(s => s.hand && same(r, s, 260) && Math.abs(r.u0 - s.u0) < 200 && Math.abs(r.v0 - s.v0) < 200))); refill(); const msg = 'سطوح الزجاج الملبّسة: ' + surf.length + '، وعدد الوحدات: ' + fc.cells.filter(c => c.t).length + '.' + (steep ? ' سطوح زجاج مائلة أو أفقية لم تُلبَّس: ' + steep + '.' : ''); say(msg); $('sheet').hidden = true; $('bSet').setAttribute('aria-expanded', false); home(700); syncUI(); info('اكتمل التلبيس', '', '', msg); }
   const inside = (r, a, b) => r.tri2.some(q => { const s = (x0, y0, x1, y1) => (x1 - x0) * (b - y0) - (y1 - y0) * (a - x0), p = s(q[0], q[1], q[2], q[3]), t = s(q[2], q[3], q[4], q[5]), w = s(q[4], q[5], q[0], q[1]); return (p >= 0 && t >= 0 && w >= 0) || (p <= 0 && t <= 0 && w <= 0); });
   function grid(a, b, cuts, max){ const E = [a, ...cuts.filter(c => c > a + 200 && c < b - 200), b], out = []; for(let i = 0; i < E.length - 1; i++){ const s = E[i + 1] - E[i], n = Math.max(1, Math.ceil(s / max - 0.08)); for(let k = 0; k < n; k++) out.push(s / n); } return out; }
   function refill(quiet){ if(!holder) return; const C = CFG.client; drop(); const ps = []; surf.forEach((r, ri) => { const m = 30, a = r.u0 + m, b = r.u1 - m, c = r.v0 + m, d = r.v1 - m; if(b - a < 250 || d - c < 250) return; const cols = grid(a, b, r.cu, C.bay), rows = grid(c, d, r.cv, C.pane), xs = [a], ys = [c]; cols.forEach(w => xs.push(xs[xs.length - 1] + w)); rows.forEach(w => ys.push(ys[ys.length - 1] + w)); const part = r.fill < 0.93 && r.tri2.length < 4000; r.ov = r.ov || {};
@@ -956,7 +956,7 @@ const Client = (() => {
       if(W) for(let t = 0; t < W.n; t++){ let out = hand.has(t); if(!out && e.state === 'glass'){ c.set((W.P[t * 9] + W.P[t * 9 + 3] + W.P[t * 9 + 6]) / 3, (W.P[t * 9 + 1] + W.P[t * 9 + 4] + W.P[t * 9 + 7]) / 3, (W.P[t * 9 + 2] + W.P[t * 9 + 5] + W.P[t * 9 + 8]) / 3); out = surf.some(s => { const q = c.dot(s.n) - s.d; if(q > 60 || q < -260) return false; const a = c.dot(s.u), b = c.dot(s.v); return a > s.u0 - 60 && a < s.u1 + 60 && b > s.v0 - 60 && b < s.v1 + 60; }); } if(out) cut = true; else idx.push(t * 3, t * 3 + 1, t * 3 + 2); }
       e.mesh.geometry.setIndex(cut ? idx : null); e.map = cut ? idx : null; }); }
   function pick(s){ sel = s; if(hl){ scene.remove(hl); hl.geometry.dispose(); hl = null; } $('csel').hidden = !s; if(!s) { wake(3); return; } const W = weld(mtl[s.mi]), a = []; s.list.forEach(t => { for(let k = 0; k < 9; k++) a.push(W.P[t * 9 + k]); }); const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(a, 3)); hl = new T.Mesh(g, new T.MeshBasicMaterial({ color: 0x0f88cd, transparent: true, opacity: 0.45, side: T.DoubleSide, depthTest: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); hl.renderOrder = 9; scene.add(hl); $('cselt').textContent = 'سطح ' + ((s.u1 - s.u0) / 1000).toFixed(2) + ' × ' + ((s.v1 - s.v0) / 1000).toFixed(2) + ' م · المادة: ' + mtl[s.mi].name; wake(4); }
-  function tapped(h){ if(mode !== 'client' || !holder) return false; if(unit && unit.st < unit.steps.length) return false; if(!h || !h.solid){ pick(null); return false; } const mi = h.solid.object.userData.mi, e = mtl[mi]; if(!e) return true; let t = Math.floor(h.solid.faceIndex); if(e.map) t = Math.floor(e.map[t * 3] / 3); const r = region(e, mi, flood(e, t, new Uint8Array(e.n))); hidePart(); if(r.steep){ pick(null); info('سطح مايل أو أفقي', '', '', 'التلبيس حالياً للسطوح الواقفة بس'); return true; } const d = ray.ray.direction; if(r.n.dot(d) > 0) flipR(r); pick(r); return true; }
+  function tapped(h){ if(mode !== 'client' || !holder) return false; if(unit && unit.st < unit.steps.length) return false; if(!h || !h.solid){ pick(null); return false; } const mi = h.solid.object.userData.mi, e = mtl[mi]; if(!e) return true; let t = Math.floor(h.solid.faceIndex); if(e.map) t = Math.floor(e.map[t * 3] / 3); const r = region(e, mi, flood(e, t, new Uint8Array(e.n))); hidePart(); if(r.steep){ pick(null); info('سطح مائل أو أفقي', '', '', 'التلبيس متاح حالياً للسطوح الرأسية فقط'); return true; } const d = ray.ray.direction; if(r.n.dot(d) > 0) flipR(r); pick(r); return true; }
   function mats(){ const box = $('mats'); box.innerHTML = ''; mtl.map((e, i) => [e, i]).sort((a, b) => (b[0].state === 'glass') - (a[0].state === 'glass')).slice(0, 60).forEach(([e]) => { const d = document.createElement('div'), i = document.createElement('i'), s = document.createElement('span'), q = document.createElement('select'); i.style.background = '#' + e.color.getHexString(); s.textContent = e.name; s.title = e.name; [['show', 'عادي'], ['glass', 'زجاج'], ['hide', 'مخفي']].forEach(([v, t]) => { const o = document.createElement('option'); o.value = v; o.textContent = t; q.append(o); }); q.value = e.state; q.setAttribute('aria-label', 'حالة المادة ' + e.name); q.onchange = () => { e.state = q.value; hideOld(); wake(4); }; d.append(i, s, q); box.append(d); }); }
   function sample(){ // مبنى بسيط لتجربة الأداة
     const g = new T.Group(), M0 = (n, c, o) => new T.MeshStandardMaterial(Object.assign({ name: n, color: c, roughness: 0.9 }, o || {})), wall = M0('Wall_Plaster', 0xe6e1d6), stone = M0('Stone_Cladding', 0xb9a98f), roof = M0('Roof_Slab', 0x9a9a97), gls = M0('Glass_Window', 0x88b4c8, { transparent: true, opacity: 0.4 }), slab = M0('Floor_Slab', 0xc4c1ba), gr = M0('Ground_Paving', 0xbfc3bd);
@@ -964,9 +964,9 @@ const Client = (() => {
     f = new T.Group(); side(15, 7.4, [[0.8, 0.15, 4.6, 2.9], [10, 0.15, 4.2, 2.9], [0.8, 4.2, 2.2, 1.9], [3.6, 4.2, 1.8, 1.9], [10, 4.2, 4.2, 2.3], [6.3, 0.15, 2.8, 6.6]], wall, -7.5, 4.75, 0); f = new T.Group(); side(9.5, 7.4, [[1, 0.9, 2.4, 2], [5.2, 0.15, 3.2, 2.9], [1, 4.2, 7.4, 2]], stone, 7.25, 4.75 + 0.25, Math.PI / 2); f = new T.Group(); side(15, 7.4, [[2, 1, 2, 1.6], [9, 1, 3, 1.6], [2, 4.4, 2, 1.6], [9, 4.4, 3, 1.6]], wall, 7.5, -4.5, Math.PI); f = new T.Group(); side(9.5, 7.4, [[3, 4.2, 3, 2]], stone, -7.25, -4.5, -Math.PI / 2);
     const bx = (w, h, d, x, y, z, m) => { const q = new T.Mesh(new T.BoxGeometry(w, h, d), m); q.position.set(x, y, z); g.add(q); }; bx(15.8, 0.35, 10.3, 0, 7.57, 0.25, roof); bx(14.4, 0.3, 9, 0, 3.65, 0.1, slab); bx(14.4, 0.1, 9, 0, 0.06, 0.1, slab); bx(4, 7, 0.2, 0, 3.6, -1.5, wall); bx(40, 0.12, 32, 0, -0.06, 0, gr); isSample = true; take(g, 'مبنى تجريبي', 1000, false, false); }
   $('cfile').onchange = (e) => { if(e.target.files.length) open(e.target.files); e.target.value = ''; }; $('csample').onclick = () => sample(); $('cdress').onclick = dressAll;
-  $('cundo').onclick = () => { surf = []; refill(); say('رجع المبنى متل ما كان.'); syncUI(); }; $('ch').onchange = (e) => { const v = +e.target.value * 1000; if(!holder || !(v > 1000)) return; surf = []; place(holder.scale.x * v / H0); refill(); home(); syncUI(); };
+  $('cundo').onclick = () => { surf = []; refill(); say('عاد المبنى إلى حالته الأصلية.'); syncUI(); }; $('ch').onchange = (e) => { const v = +e.target.value * 1000; if(!holder || !(v > 1000)) return; surf = []; place(holder.scale.x * v / H0); refill(); home(); syncUI(); };
   $('czup').onclick = () => { if(!holder) return; surf = []; holder.rotation.x = holder.rotation.x ? 0 : -Math.PI / 2; place(holder.scale.x); refill(); home(); syncUI(); };
-  $('cgo').onclick = () => { if(!sel) return; sel.hand = true; surf.push(sel); const n = sel; pick(null); if(n.u1 - n.u0 < 380 || n.v1 - n.v0 < 380){ surf.pop(); say('السطح أصغر من أقل وحدة ممكنة (38 سم).', true); return; } refill(); say('تلبّس السطح.'); syncUI(); };
+  $('cgo').onclick = () => { if(!sel) return; sel.hand = true; surf.push(sel); const n = sel; pick(null); if(n.u1 - n.u0 < 380 || n.v1 - n.v0 < 380){ surf.pop(); say('السطح أصغر من أقل وحدة ممكنة (38 سم).', true); return; } refill(); say('تم تلبيس السطح.'); syncUI(); };
   $('cgm').onclick = () => { if(!sel) return; mtl[sel.mi].state = 'glass'; pick(null); mats(); dressAll(); }; $('chm').onclick = () => { if(!sel) return; mtl[sel.mi].state = 'hide'; pick(null); mats(); hideOld(); wake(4); }; $('cno').onclick = () => pick(null);
   document.querySelectorAll('[data-ty]').forEach(b => b.onclick = () => { if(!unit || !unit.c.p.r) return; const c = unit.c, r = c.p.r, pi = c.pi, i = c.i, j = c.j; r.ov[i + ',' + j] = b.dataset.ty; refill(); const n = fc.cell(fc.panels[pi], i, j); if(n) inspect(n); syncUI(); }); $('cflip').onclick = () => { if(!unit || !unit.c.p.r) return; flipR(unit.c.p.r); refill(); syncUI(); }; $('cdel').onclick = () => { if(!unit || !unit.c.p.r) return; surf = surf.filter(s => s !== unit.c.p.r); refill(); syncUI(); };
   // حدود المبنى بلا الأرض: حتى ياخد المبنى كل الشاشة

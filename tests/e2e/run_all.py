@@ -1423,7 +1423,7 @@ async def t_techcat(p, b, port):
         await pg.click('#' + code + ' .b3d'); await pg.wait_for_timeout(1200)
         v = await pg.evaluate("[window.__v3, !!document.querySelector('#v3c canvas'), getComputedStyle(document.getElementById('v3')).display, TC.SECMAP['%s'].parts.length]" % code)
         check(v[1] and v[2] == 'flex' and v[0]['parts'] == v[3], code + ': المجسّم 3D من نفس أشكال الرسمة (' + str(v[3]) + ' قطعة)')
-        await pg.click('#v3 button >> text=➕'); await pg.click('#v3 button >> text=↺ رجّع'); await pg.click('#v3 button >> text=✕'); await pg.wait_for_timeout(150)
+        await pg.click('#v3 button >> text=➕'); await pg.click('#v3 button >> text=↺ إعادة الضبط'); await pg.click('#v3 button >> text=✕'); await pg.wait_for_timeout(150)
     # 🆕 مقاطع متتبّعة من رسومات الكتالوج الأصلية + فكّ/تجميع + سيليكون + حركة الدرفة (حمدي 2026-11-22)
     cats = await pg.evaluate("Object.keys(TC.SECMAP).filter(function(k){ return TC.SECMAP[k].cat; })")
     check(len(cats) >= 9, 'مقاطع من رسومات الكتالوج الأصلية (' + str(len(cats)) + ')')
@@ -1440,7 +1440,7 @@ async def t_techcat(p, b, port):
     check(await pg.is_visible('#v3x') and not await pg.is_visible('#v3m'), 'SSG: زر فكّ القطع ظاهر (وبلا زر فتح لأنه ثابت)')
     st0 = await pg.evaluate('window.__v3.state()'); check(st0['sil'] and all(st0['sil']), 'SSG: السيليكون موجود وهو مجمّع')
     await pg.click('#v3x'); st = await wait_t(1)
-    check(st['t'] == 1 and not any(st['sil']) and (await pg.inner_text('#v3x')).strip().endswith('جمّع'), 'فكّ: السيليكون انشال والقطع انفكّت')
+    check(st['t'] == 1 and not any(st['sil']) and (await pg.inner_text('#v3x')).strip().endswith('تجميع'), 'فكّ: السيليكون انشال والقطع انفكّت')
     await pg.click('#v3x'); st = await wait_t(0)
     check(st['t'] == 0 and all(st['sil']), 'تجميع: القطع رجعت والسيليكون انحط من جديد')
     await pg.click('#v3 button >> text=✕'); await pg.wait_for_timeout(200)
@@ -1471,13 +1471,13 @@ async def t_techcat(p, b, port):
     check(await p3.locator('section.sys').count() == 1 and await p3.locator('#MZ-SL-04 figure').count() >= 2 and 'Montana' in t3 and 'كل الكتالوج' not in t3 and await p3.locator('a[href="techcat.html"]').count() == 0 and 'Montana' in await p3.title(), 'رابط نظام واحد: النظام بمقاطعه + اللوغو + التواصل، وبلا رابط لباقي الكتالوج')
     check('+963939919670' in t3 and '+971508471158' in t3 and 'Info@Merzona.ae' in t3 and 'Merzona.com' not in t3, 'التواصل: الرقم الإماراتي + السوري + Info@Merzona.ae')
     await p3.goto(f'http://127.0.0.1:{port}/techcat.html?s=MZ-HG-02'); await p3.wait_for_timeout(1200)
-    check(await p3.locator('section.sys').count() == 0 and 'مش متوفر' in await p3.inner_text('#doc'), 'النظام المطفي ما بينفتح برابطه')
+    check(await p3.locator('section.sys').count() == 0 and 'غير متوفر' in await p3.inner_text('#doc'), 'النظام المطفي ما بينفتح برابطه')
     await p3.goto(f'http://127.0.0.1:{port}/techcat.html'); await p3.wait_for_timeout(1200)
     await p3.evaluate("navigator.share = function(o){ window.__sh = o; return Promise.resolve(); }")
     await p3.click('#MZ-SL-04 .tc-share'); sh = await p3.evaluate("window.__sh")
     check(sh and sh['url'] == 'https://merzona.ae/techcat/?s=MZ-SL-04' and 'Montana' in sh['title'], 'زر «ابعت هالنظام» بيبعت رابط النظام ' + str(sh))
     # 📤 اختيار كذا نظام وبعتهن برابط واحد
-    await p3.evaluate("window.__sh = null"); await p3.click('.bar button >> text=شارك'); await p3.wait_for_timeout(200)
+    await p3.evaluate("window.__sh = null"); await p3.click('.bar button >> text=مشاركة'); await p3.wait_for_timeout(200)
     check(await p3.is_visible('#tcPick') and await p3.locator('#tcPick input[data-code="MZ-HG-02"]').count() == 0, 'زر شارك بيفتح قائمة اختيار الأنظمة (بلا المطفي)')
     await p3.check('#tcPick input[data-code="MZ-SL-04"]'); await p3.check('#tcPick input[data-code="MZ-SL-07"]')
     check('(2)' in await p3.inner_text('#pkGo'), 'عدّاد المختار')
@@ -1487,7 +1487,7 @@ async def t_techcat(p, b, port):
     codes = await p3.evaluate("[...document.querySelectorAll('section.sys')].map(s => s.id)")
     check(sorted(codes) == ['MZ-SL-04', 'MZ-SL-07'] and await p3.locator('a[href="techcat.html"]').count() == 0 and 'المحتويات' not in await p3.inner_text('#doc'), 'الزبون بيشوف بس النظامين المختارين ' + str(codes))
     await p3.evaluate("navigator.share = function(o){ window.__sh = o; return Promise.resolve(); }")
-    await p3.click('.bar button >> text=شارك'); sh = await p3.evaluate("window.__sh")
+    await p3.click('.bar button >> text=مشاركة'); sh = await p3.evaluate("window.__sh")
     check(not await p3.is_visible('#tcPick') and sh and sh['url'].endswith('?s=MZ-SL-04,MZ-SL-07'), 'الزبون إذا شارك بيشارك نفس يلي عندو بس (ما بيشوف قائمة كل الأنظمة)')
     await ctx.close()
     ctx = await new_ctx(p, b); pd = await ctx.new_page()
@@ -2684,7 +2684,7 @@ async def t_catalog_manage(p, b, port):
     await pc.goto(f'http://127.0.0.1:{port}/catalog.html?c=c1'); await pc.wait_for_timeout(1500)
     check(await pc.evaluate("document.querySelectorAll('.tile').length") == 2, 'الزبون: الصورة المطفية مش ظاهرة')
     await pc.goto(f'http://127.0.0.1:{port}/catalog.html?c=c2'); await pc.wait_for_timeout(1500)
-    check('ما لقينا' in await pc.inner_text('#content'), 'رابط القسم المطفي ما بيفتح للزبون')
+    check('لم نعثر' in await pc.inner_text('#content'), 'رابط القسم المطفي ما بيفتح للزبون')
     # رجّع التشغيل
     await pg.click('[data-open="1"] .mz-sw'); await pg.wait_for_timeout(500)
     await pg.click('.mz-secsw'); await pg.wait_for_timeout(500)
@@ -2995,7 +2995,7 @@ async def t_share_pick(p, b, port):
     # بس السكتش + بلا رابط ← الرسالة بلا رابط، والإرسال (كمبيوتر) بينزّل ملف السكتش بس وبيفتح المحادثة
     await pg.evaluate("document.getElementById('mzShQ').click(); document.getElementById('mzShL').click();"); await pg.wait_for_timeout(300)
     txt = await pg.inner_text('#mzShareModal')
-    check('sign.html' not in txt and '/sign/' not in txt and 'تفضل عرض السعر' in txt, 'بلا رابط: الرسالة بلا رابط التوقيع')
+    check('sign.html' not in txt and '/sign/' not in txt and 'إليكم عرض السعر' in txt, 'بلا رابط: الرسالة بلا رابط التوقيع')
     async with pg.expect_download() as dl:
         await pg.evaluate("window.__op = null; window.open = (u) => { window.__op = u; return null; }; [...document.querySelectorAll('#mzShareModal button')].find(b => /نزّل الملفات|أرسل المختار/.test(b.textContent)).click()")
     d = await dl.value
@@ -3012,11 +3012,11 @@ async def t_share_pick(p, b, port):
         if '✅ جاهز' in await pg.inner_text('#mzShareModal'): break
     await pg.evaluate("[...document.querySelectorAll('#mzShareModal button')].find(b => /أرسل المختار/.test(b.textContent)).click()"); await pg.wait_for_timeout(500)
     r2 = await pg.evaluate("[window.__sh.slice(), window.__clip, document.getElementById('mzShareModal') ? document.getElementById('mzShareModal').innerText : '']")
-    check(r2[0] and r2[0][-1]['n'] == 2 and r2[0][-1]['text'] == '' and r2[1] and 'تفضل عرض السعر' in r2[1] and 'منسوخين' in r2[2], 'ملفين: بينبعتو لحالهن (واتساب أندرويد كان يرمي الملفات مع النص) والرسالة منسوخة ' + str(r2[:2]))
+    check(r2[0] and r2[0][-1]['n'] == 2 and r2[0][-1]['text'] == '' and r2[1] and 'إليكم عرض السعر' in r2[1] and 'منسوخين' in r2[2], 'ملفين: بينبعتو لحالهن (واتساب أندرويد كان يرمي الملفات مع النص) والرسالة منسوخة ' + str(r2[:2]))
     await pg.evaluate("document.getElementById('mzShS').click()"); await pg.wait_for_timeout(300)
     await pg.evaluate("[...document.querySelectorAll('#mzShareModal button')].find(b => /أرسل المختار/.test(b.textContent)).click()"); await pg.wait_for_timeout(500)
     r3 = await pg.evaluate("[window.__sh.slice(-1)[0], !!document.getElementById('mzShareModal')]")
-    check(r3[0]['n'] == 1 and 'تفضل عرض السعر' in r3[0]['text'] and not r3[1], 'ملف واحد: الملف + الرسالة متل الأول ' + str(r3))
+    check(r3[0]['n'] == 1 and 'إليكم عرض السعر' in r3[0]['text'] and not r3[1], 'ملف واحد: الملف + الرسالة متل الأول ' + str(r3))
     await pg.evaluate("shareQuotationToClient()")
     for _ in range(40):
         await pg.wait_for_timeout(500)
@@ -5234,7 +5234,7 @@ async def t_kitchen(p, b, port):
     o0 = await pg.evaluate("MZK3D.isOpen('A:base:1')"); await pg.click('#bOne'); await pg.wait_for_timeout(200)
     o1 = await pg.evaluate("MZK3D.isOpen('A:base:1')"); t1 = await pg.inner_text('#bOne')
     await pg.click('#bOne'); await pg.wait_for_timeout(200)
-    check(o1 != o0 and await pg.evaluate("MZK3D.isOpen('A:base:1')") == o0 and t1 == ('سكّر المختار' if o1 else 'افتح المختار') and await pg.evaluate("MZK3D.ids().filter(i=>MZK3D.isOpen(i)).length") > 1, 'زر المختار بيفتح ويسكّر القطعة لحالها بس ' + str((o0, o1, t1)))
+    check(o1 != o0 and await pg.evaluate("MZK3D.isOpen('A:base:1')") == o0 and t1 == ('إغلاق المحدّد' if o1 else 'فتح المحدّد') and await pg.evaluate("MZK3D.ids().filter(i=>MZK3D.isOpen(i)).length") > 1, 'زر المختار بيفتح ويسكّر القطعة لحالها بس ' + str((o0, o1, t1)))
     await pg.fill('#sWc', '92'); await pg.dispatch_event('#sWc', 'change'); await pg.wait_for_timeout(300)
     w = await pg.evaluate("JSON.parse(decodeURIComponent(escape(atob(localStorage.getItem('mz-kitchen-design'))))).d.base.A[1].w")
     check(w == 92 and await pg.input_value('#sWc') == '92', 'عرض خاص للقطعة (92) بينكتب وبينحفظ ' + str(w))
@@ -5374,7 +5374,7 @@ async def t_kitchen_smart(p, b, port):
     # 🧠 المصمم المجاني: بلا ولا طلب للسيرفر، 3 خيارات مع السبب
     await pg.click('#bDesign'); await pg.wait_for_function("document.querySelector('#why ul')")
     d = await pg.evaluate(st)
-    check(not sent and d['base']['A'] and d['smart'] and d['src'] == '' and 'ليش هيك' in await pg.inner_text('#why'), 'المصمم المجاني صمّم بلا أي طلب للسيرفر')
+    check(not sent and d['base']['A'] and d['smart'] and d['src'] == '' and 'سبب هذا التوزيع' in await pg.inner_text('#why'), 'المصمم المجاني صمّم بلا أي طلب للسيرفر')
     n = await pg.locator('#opts [data-opt]').count()
     check(n == 3, 'تلات خيارات ' + str(n))
     await pg.click('#opts [data-opt="1"]'); d2 = await pg.evaluate(st)
@@ -5387,7 +5387,7 @@ async def t_kitchen_smart(p, b, port):
     check('dish' not in ids and 'tower' in ids and 'hob' in ids, 'الأزرار بتغيّر التصميم (بلا جلاية، فرن بعمود) ' + str(ids))
     await pg.click('#prefs [data-p="dish"]'); await pg.click('#prefs [data-p="tower"]')
     # 🤖 زر Claude للتصاميم الصعبة
-    await pg.click('#bClaude'); await pg.wait_for_function("document.querySelector('#why').innerText.indexOf('ليش Claude')>=0")
+    await pg.click('#bClaude'); await pg.wait_for_function("document.querySelector('#why').innerText.indexOf('سبب اختيار Claude')>=0")
     d = await pg.evaluate(st)
     check(len(sent) == 2 and sent[1]['fix'] and sent[0]['wish'].startswith('بدنا جلاية |') and sent[0]['open'][0]['t'] == 'water', 'الرد الغلط انرفض وانطلب تصحيحه ' + str((len(sent), sent[-1].get('fix', [])[:2])))
     check('price' not in _j.dumps(sent[0]) and len(sent[0]['catalog']) > 40, 'ما في أسعار بالطلب')
@@ -5410,27 +5410,27 @@ async def t_kitchen_smart(p, b, port):
     await pg.click('#bDesign'); await pg.wait_for_function("document.querySelector('#why ul')")
     d = await pg.evaluate(st)
     check(d['D'] == {'at': 22, 'len': 155, 'v': 271} and [m['w'] for m in d['base']['D']] == [90, 60, 5] and d['base']['D'][2]['a'] == 'filler' and len(d['up']['D']) == 3 and d['base']['A'], 'الحيط المقابل انعبى كباين تحت وفوق، والـ5 سم الباقية لزق الحيط فيلر ' + str((d.get('D'), d['base'].get('D'), d['up'].get('D'))))
-    check(await pg.locator('#plan [data-mod^="D:base:"]').count() == 3 and 'الحيط المقابل' in await pg.inner_text('#runs'), 'الصف المقابل بالمسقط وبالقائمة')
+    check(await pg.locator('#plan [data-mod^="D:base:"]').count() == 3 and 'الجدار المقابل' in await pg.inner_text('#runs'), 'الصف المقابل بالمسقط وبالقائمة')
     lay = []
     for i in (1, 2, 0):
         await pg.click('#opts [data-opt="%d"]' % i); x = await pg.evaluate(st)
         lay.append(([m['a'] for m in x['base']['D']], [m['a'] for m in x['up']['D']]))
     mic = await pg.evaluate("(()=>{ const d=%s; return ['A','B','C','D'].reduce((n,r)=>n+((d.up[r]||[]).filter(m=>m.a==='micro').length),0); })()" % st)
-    check(len(set(_j.dumps(l) for l in lay)) == 3 and mic <= 1 and 'الحيط المقابل' in await pg.inner_text('#why'), 'كل خيار إلو ترتيب مختلف عالحيط المقابل، وما في ميكرويفين ' + str(lay))
+    check(len(set(_j.dumps(l) for l in lay)) == 3 and mic <= 1 and 'الجدار المقابل' in await pg.inner_text('#why'), 'كل خيار إلو ترتيب مختلف عالحيط المقابل، وما في ميكرويفين ' + str(lay))
     rc = await pg.eval_on_selector('#plan [data-mod="D:base:0"]', 'e=>[+e.getAttribute("x"),+e.getAttribute("y"),+e.getAttribute("width"),+e.getAttribute("height")]')
     check(rc == [22, 213, 90, 58], 'أول كبينة مقابلة بمكانها بالمسقط ' + str(rc))
     check(await pg.evaluate("MZK3D.ids().filter(i=>i.indexOf('D:')===0).length") == 6, 'الصف المقابل بالثري دي (تحت وفوق)')
     sv = await pg.evaluate("MZK.sheetSVG(%s)" % _j.dumps(d))
-    check('واجهة الحيط المقابل - 155 سم' in sv, 'رسمة عرض السعر فيها واجهة الحيط المقابل')
+    check('واجهة الجدار المقابل - 155 سم' in sv, 'رسمة عرض السعر فيها واجهة الحيط المقابل')
     await pg.click('#runs [data-id="D:base:1"]'); await pg.fill('#sWc', '65'); await pg.dispatch_event('#sWc', 'change')
     d = await pg.evaluate(st)
-    check(d['base']['D'][1]['w'] == 65 and 'الحيط المقابل' in await pg.inner_text('#sel'), 'تعديل كبينة عالحيط المقابل ' + str(d['base']['D']))
+    check(d['base']['D'][1]['w'] == 65 and 'الجدار المقابل' in await pg.inner_text('#sel'), 'تعديل كبينة عالحيط المقابل ' + str(d['base']['D']))
     await pg.click('#styles button >> nth=2'); d = await pg.evaluate(st)
     check(d['D']['len'] == 155 and d['base']['D'], 'تغيير المستوى ما بيضيّع الحيط المقابل')
     await pg.reload(); await pg.wait_for_function("window.MZK && document.querySelector('#runs button')")
     d2 = await pg.evaluate(st)
     check(d2['D'] == d['D'] and d2['base']['D'] == d['base']['D'] and await pg.locator('#plan [data-mod^="D:base:"]').count() == len(d['base']['D']), 'الحيط المقابل بيضل بعد ما تفتح التصميم من جديد')
-    tight = await pg.evaluate("(()=>{ const x=JSON.parse(JSON.stringify(%s)); x.D.v=200; return MZK.check(x).filter(c=>c.msg.indexOf('الممر بين الكباين والحيط المقابل')>=0).map(c=>c.sev); })()" % _j.dumps(d))
+    tight = await pg.evaluate("(()=>{ const x=JSON.parse(JSON.stringify(%s)); x.D.v=200; return MZK.check(x).filter(c=>c.msg.indexOf('الممر بين الخزائن والجدار المقابل')>=0).map(c=>c.sev); })()" % _j.dumps(d))
     check(tight == ['bad'], 'ممر ضيق بين الصفين بيطلع غلط ' + str(tight))
     # الشباك والباب: النوع والطول والارتفاع بيضلّوا بعد إعادة الفتح
     await pg.evaluate("(()=>{ const o=JSON.parse(decodeURIComponent(escape(atob(localStorage.getItem('mz-kitchen-design'))))); o.d.room.open.push({t:'window',wall:'A',at:300,w:120,k:'tilt',h:140,y:95.5}); localStorage.setItem('mz-kitchen-design', btoa(unescape(encodeURIComponent(JSON.stringify(o))))); })()")
@@ -5454,7 +5454,7 @@ async def t_kitchen_smart(p, b, port):
     check(d['shape'] == 'L' and d['base']['B'] and dc.get('ng') == 1 and dc['w'] == 90, 'كباين تحت الشباك والصف المقابل بيبلّش بزاوية عمياء ' + str((d['base']['B'], d['base']['D'])))
     k2 = await pg.evaluate("(()=>{ const d=%s; return [MZK.check(d).filter(c=>c.sev==='bad').length, MZK.footprint(d.base.D[0]), d.up.D.reduce((s,m)=>s+MZK.footprint(m),0)>=150, (d.up.B||[]).every(m=>m.a==='gap'||m.a==='filler')]; })()" % _j.dumps(d))
     check(k2 == [0, 90, True, True], 'بلا غلطات، الزاوية العمياء بلا فراغ 15، وما في علوي قدام الشباك ' + str(k2))
-    k3 = await pg.evaluate("(()=>{ const d=%s; const m=x=>MZK.check(x).filter(c=>c.sev==='bad').map(c=>c.msg).join('|'); const a=JSON.parse(JSON.stringify(d)); a.base.B.pop(); a.base.B.push(MZK.M('door',5)); const b=JSON.parse(JSON.stringify(d)); b.base.B.push(MZK.M('door',40)); const c=JSON.parse(JSON.stringify(d)); c.base.D[0]=MZK.M('drawers',90); return [m(a).indexOf('لزق الصف المقابل')>=0, m(b).indexOf('داخل بالصف المقابل')>=0, m(c).indexOf('ورا كباين الضلع')>=0]; })()" % _j.dumps(d))
+    k3 = await pg.evaluate("(()=>{ const d=%s; const m=x=>MZK.check(x).filter(c=>c.sev==='bad').map(c=>c.msg).join('|'); const a=JSON.parse(JSON.stringify(d)); a.base.B.pop(); a.base.B.push(MZK.M('door',5)); const b=JSON.parse(JSON.stringify(d)); b.base.B.push(MZK.M('door',40)); const c=JSON.parse(JSON.stringify(d)); c.base.D[0]=MZK.M('drawers',90); return [m(a).indexOf('ملاصقة للصف المقابل')>=0, m(b).indexOf('متداخل مع الصف المقابل')>=0, m(c).indexOf('خلف خزائن الضلع')>=0]; })()" % _j.dumps(d))
     check(k3 == [True, True, True], 'فحص الزاوية الجوّا: كبينة لزق الصف المقابل، أو داخلة فيه، أو كبينة عادية ورا الضلع ' + str(k3))
     # 2026-12-21 (حمدي): بين آخر الضلع (33) والزاوية العمياء ما في فراغ: فيلر زاوية لوش الصف المقابل، وآخر الصف المقابل فيلر لزق الحيط، والكسرة ورا الفيلر بالرخامة
     lb, ld = d['base']['B'][-1], d['base']['D'][-1]
@@ -5465,10 +5465,10 @@ async def t_kitchen_smart(p, b, port):
     nk = await pg.eval_on_selector('#plan [data-nook]', 'e=>[+e.getAttribute("x"),+e.getAttribute("y"),+e.getAttribute("width"),+e.getAttribute("height")]')
     check(nk == [0, 211, 22, 11], 'الكسرة ورا فيلر الزاوية مغطاية رخامة بالمسقط ' + str(nk))
     # 2026-12-21 (حمدي): كل حركة منطقية: باب الزاوية ما بيبلش ورا كباين الضلع، والدرفة جنب الشباك ما بتفتح عليه، والفاصولية بتطلع لبرا
-    mv = await pg.evaluate("""(()=>{ const d=%s; const bad=x=>MZK.check(x).filter(c=>/باب الزاوية بيبلش ورا/.test(c.msg)).length;
+    mv = await pg.evaluate("""(()=>{ const d=%s; const bad=x=>MZK.check(x).filter(c=>/باب الزاوية يبدأ خلف/.test(c.msg)).length;
         const a=JSON.parse(JSON.stringify(d)); const i=a.base.A.findIndex(m=>MZK.BY[m.a].where==='corner'); a.base.A[i]=MZK.M('101148',80);
         const u=JSON.parse(JSON.stringify(d)); u.up.A[0]=MZK.M('udoor',45); const hs=MZK.hingeSide(u,'up','A',0); const w=JSON.parse(JSON.stringify(u)); w.up.A[0].h='S';
-        const warn=MZK.check(w).some(c=>/مفصلتها بالجهة الغلط/.test(c.msg)&&c.id==='A:up:0'), ok=MZK.check(u).some(c=>/مفصلتها بالجهة الغلط/.test(c.msg));
+        const warn=MZK.check(w).some(c=>/مفصلتها في الجهة الخاطئة/.test(c.msg)&&c.id==='A:up:0'), ok=MZK.check(u).some(c=>/مفصلتها في الجهة الخاطئة/.test(c.msg));
         const l=JSON.parse(JSON.stringify(d)); l.base.A[i]=MZK.M('lemans',90);
         return {corner80:bad(a), corner90:bad(d), hs:hs, warn:warn, ok:ok, lemans:MZK.check(l).filter(c=>c.sev==='bad').length, idx:i}; })()""" % _j.dumps(d))
     check(mv['corner80'] == 1 and mv['corner90'] == 0 and mv['hs'] == 'E' and mv['warn'] and not mv['ok'] and mv['lemans'] == 0, 'فحص الحركات: زاوية 80 بابها ورا الضلع بيطلع غلط، والدرفة جنب الشباك مفصلتها لبعيد عنه ' + str(mv))
@@ -5489,7 +5489,7 @@ async def t_kitchen_smart(p, b, port):
     check(rl['nA'] > 0 and not rl['win'] and rl['pcs'] > 0 and rl['hinges'] == rl['want'] and rl['sv'] == rl['nf'] and rl['y0'] < 220 and rl['y1'] >= 256 and rl['g'] and not rl['notBase'], 'الصف العلوي التاني: فوق الخزاين وما في فوق الشباك، مفصلاته بقائمة القطع، مرسوم بالواجهة وبالثري دي لـ 257 سم، والفيترين بس للدرفة الفوقانية ' + str(rl))
     # 2026-12-21 (حمدي: «الدرفة اللي على يمين المغسلة فوق واللي فوقها طريقة الفتح تبعها غريبة»): الدرفة الفوقانية لحالها عند الزاوية قلاب لفوق، والصف التاني بمفصلات عالجنب
     cu = await pg.evaluate("""(()=>{ const d=%s, u=JSON.parse(JSON.stringify(d)); u.top2=40; u.up.A[0]=MZK.M('udoor',45,{g:1});
-        const lone=MZK.loneCornerUp(u,'A',0), warn=MZK.check(u).some(x=>x.id==='A:up:0'&&/قلاب لفوق/.test(x.msg));
+        const lone=MZK.loneCornerUp(u,'A',0), warn=MZK.check(u).some(x=>x.id==='A:up:0'&&/قلّابة إلى الأعلى/.test(x.msg));
         const f=JSON.parse(JSON.stringify(u)); MZK.fixCornerUp(f); const fx=f.up.A[0], ok=!MZK.check(f).some(x=>x.id==='A:up:0');
         const b0=MZK.bom(d,{})['817111']||0, t=JSON.parse(JSON.stringify(d)); t.top2=40; const b1=MZK.bom(t,{})['817111']||0;
         const ts=MZK.tierHinge(f,'A',0); MZK3D.rebuild(f); const c0=MZK3D.boxOf('A:up:0'); MZK3D.setOpen('A:up:0',1); const c1=MZK3D.boxOf('A:up:0'); MZK3D.setOpen('A:up:0',0); MZK3D.rebuild(d);
@@ -5503,18 +5503,18 @@ async def t_kitchen_smart(p, b, port):
     fs = await pg.evaluate("(()=>{ const v=document.getElementById('view'), c=v.querySelector('canvas'); return [v.classList.contains('full'), Math.abs(c.clientWidth-innerWidth)<3, Math.abs(c.clientHeight-innerHeight)<3, document.getElementById('bFull').textContent]; })()")
     await pg.click('#bFull'); await pg.wait_for_timeout(300)
     fs.append(await pg.evaluate("document.getElementById('view').classList.contains('full')"))
-    check(fs[:3] == [True, True, True] and 'صغّر' in fs[3] and fs[4] is False, 'زر الشاشة الكاملة بيكبّر الثري دي لكل الشاشة وبيرجعها ' + str(fs))
+    check(fs[:3] == [True, True, True] and 'تصغير' in fs[3] and fs[4] is False, 'زر الشاشة الكاملة بيكبّر الثري دي لكل الشاشة وبيرجعها ' + str(fs))
     await pg.evaluate("MZK3D.window(1)"); await pg.wait_for_function("MZK3D.winOpen()>0.2", timeout=15000); await pg.evaluate("MZK3D.window(0)")
     check(True, 'الشباك بيفتح بالثري دي')
     tr = await pg.evaluate("""(async()=>{ const d=%s; const want=[]; ['A','B','D'].forEach(r=>['base','up'].forEach(l=>(d[l][r]||[]).forEach(m=>{ if(!/^(gap|filler|window)$/.test(m.a)) want.push(MZK.BY[m.a].name); })));
         const ids=MZK3D.ids(); let bl=0, hid=0; const r=await MZK3D.tour({speed:40, onStep:()=>{ bl=Math.max(bl,MZK3D.blockedNow()); hid=Math.max(hid,MZK3D.wallsHidden()); }}); const caps=r.steps.join('|');
-        return {miss:want.filter(n=>caps.indexOf(n)<0), plan:caps.indexOf('المسقط')>=0, win:caps.indexOf('الشباك: همر سحاب 120 × 120')>=0, all:caps.indexOf('من كل الجهات')>=0, size:r.blob?r.blob.size:0, canRec:MZK3D.canRecord(), touring:MZK3D.touring(), shut:ids.every(i=>!MZK3D.isOpen(i)), win0:MZK3D.winOpen(), bl:bl, hid:hid, after:MZK3D.wallsHidden(), nw:MZK3D.wallsCount()}; })()""" % _j.dumps(d))
+        return {miss:want.filter(n=>caps.indexOf(n)<0), plan:caps.indexOf('المسقط')>=0, win:caps.indexOf('الشباك: همر سحّاب 120 × 120')>=0, all:caps.indexOf('من كل الجهات')>=0, size:r.blob?r.blob.size:0, canRec:MZK3D.canRecord(), touring:MZK3D.touring(), shut:ids.every(i=>!MZK3D.isOpen(i)), win0:MZK3D.winOpen(), bl:bl, hid:hid, after:MZK3D.wallsHidden(), nw:MZK3D.wallsCount()}; })()""" % _j.dumps(d))
     check(tr['miss'] == [] and tr['plan'] and tr['win'] and tr['all'] and (tr['size'] > 1000 or not tr['canRec']) and tr['touring'] is False and tr['shut'] and tr['win0'] == 0, 'جولة التصوير: كل الجهات، المسقط، الشباك، وكل قطعة باسمها، وطلع فيديو، وبعدها كل شي مسكّر ' + str(tr))
     check(tr['bl'] == 0 and tr['hid'] > 0 and tr['after'] == 0 and tr['nw'] > 0, 'جولة التصوير: ولا حيط بيسكّر الشوفة (بينشال بالحركة وبفتح القطع) وبيرجعوا كلهم بعدها ' + str({k: tr[k] for k in ('bl', 'hid', 'after', 'nw')}))
     await pg.click('#bTour'); await pg.wait_for_selector('#tStop', timeout=15000); await pg.wait_for_timeout(1500); await pg.click('#tStop')
-    await pg.wait_for_function("/وقّفت/.test(document.getElementById('tourBox').textContent)", timeout=20000)
+    await pg.wait_for_function("/توقّف/.test(document.getElementById('tourBox').textContent)", timeout=20000)
     tb = await pg.evaluate("[document.getElementById('tourBox').textContent, !!document.querySelector('#tourBox a#tDl'), (document.querySelector('#tourBox a#tDl')||{}).download||'']")
-    check(('وقّفت' in tb[0]) and (tb[1] or 'ما بيسجّل' in tb[0]) and (not tb[1] or tb[2].startswith('مطبخ-ميرزونا.')), 'زر «صوّر المطبخ» وزر الوقف: بيطلع رابط تنزيل الفيديو ' + str(tb))
+    check(('توقّف' in tb[0]) and (tb[1] or 'لا يسجّل' in tb[0]) and (not tb[1] or tb[2].startswith('مطبخ-ميرزونا.')), 'زر «صوّر المطبخ» وزر الوقف: بيطلع رابط تنزيل الفيديو ' + str(tb))
     await pg.click('#tourBox .x'); check(await pg.evaluate("document.getElementById('tourBox').hidden"), 'صندوق التصوير بيتسكّر')
     rc = await pg.eval_on_selector('#plan [data-mod="D:base:0"]', 'e=>[+e.getAttribute("x"),+e.getAttribute("width")]')
     check(rc == [22, 90], 'الزاوية العمياء بمكانها بالمسقط ' + str(rc))
@@ -5552,7 +5552,7 @@ async def t_kitchen_smart(p, b, port):
     pg3 = await ctx.new_page(); pg3.on('pageerror', lambda e: errs.append(str(e)))
     await pg3.goto('http://127.0.0.1:%d/kitchen.html?c=1#d=%s' % (port, pk)); await pg3.wait_for_function('window.MZK3D && MZK3D.ids().length > 3')
     lv = await pg3.evaluate("""[document.getElementById('top2').value, document.getElementById('handle').value, document.getElementById('color2').value, document.getElementById('color').value, document.getElementById('list').innerText]""")
-    check(lv[:4] == ['40', 'gola', 'walnut', 'beige'] and 'صف علوي تاني (ارتفاع 40 سم' in lv[4] and 'فيترين' in lv[4], 'رابط الزبون بالشكل الجديد بينفتح متل ما هو ' + str(lv[:4]))
+    check(lv[:4] == ['40', 'gola', 'walnut', 'beige'] and 'صف علوي ثانٍ (ارتفاع 40 سم' in lv[4] and 'فيترين' in lv[4], 'رابط الزبون بالشكل الجديد بينفتح متل ما هو ' + str(lv[:4]))
     await pg3.click('#runs button[data-id="A:up:%d"]' % ia); await pg3.wait_for_selector('#sGlass')
     gl = await pg3.evaluate("[document.getElementById('sGlass').className, document.getElementById('sGlass').textContent]")
     await pg3.click('#sGlass'); await pg3.wait_for_timeout(200)
@@ -5582,7 +5582,7 @@ async def t_kitchen_quote(p, b, port):
     fr = pg.frame_locator('#kitchenOverlay iframe')
     await fr.locator('#bSave').wait_for(); await pg.wait_for_timeout(800)
     await fr.locator('#bSave').click(); await pg.wait_for_timeout(600)
-    r = await pg.evaluate("(function(){ var it=WD.__t.items().filter(i=>i.shapeType==='kitchen')[0]; return {w:it.width, k:!!(it.kitchen&&it.kitchen.d.base.A.length), svg:buildKitchenSVG(it).indexOf('واجهة الحيط')>0, open:!!document.getElementById('kitchenOverlay')}; })()")
+    r = await pg.evaluate("(function(){ var it=WD.__t.items().filter(i=>i.shapeType==='kitchen')[0]; return {w:it.width, k:!!(it.kitchen&&it.kitchen.d.base.A.length), svg:buildKitchenSVG(it).indexOf('واجهة الجدار')>0, open:!!document.getElementById('kitchenOverlay')}; })()")
     check(r['k'] and r['svg'] and not r['open'] and r['w'] == 3900, 'التصميم انحفظ بالبند وانرسم ' + str(r))
     # 2026-12-21 (حمدي): «📥 افتح من رابط» بيحط تصميم جاهز (مطبخ أبو محمد، الخيار 2) بالبند متل ما هو
     imp = '{"d":{"shape":"L","A":520,"B":211,"C":0,"depth":271,"rail":false,"style":"full","smart":true,"src":"","walls":[{"x":0,"y":0,"len":520,"dir":0,"kind":"wall","cab":true},{"x":0,"y":0,"len":222,"dir":-90,"kind":"wall","cab":true},{"x":0,"y":222,"len":22,"dir":0,"kind":"wall","cab":false},{"x":22,"y":222,"len":49,"dir":-90,"kind":"wall","cab":false},{"x":22,"y":271,"len":155,"dir":0,"kind":"wall","cab":true},{"x":177,"y":271,"len":59.6,"dir":90,"kind":"wall","cab":false},{"x":177,"y":211.4,"len":128.5,"dir":0,"kind":"wall","cab":false},{"x":520,"y":0,"len":24,"dir":-90,"kind":"wall","cab":false},{"x":520,"y":24,"len":25,"dir":0,"kind":"wall","cab":false},{"x":545,"y":24,"len":90.5,"dir":-90,"kind":"wall","cab":false},{"x":545,"y":114.5,"len":90,"dir":-90,"kind":"door","cab":false},{"x":545,"y":204.5,"len":150,"dir":180,"kind":"wall","cab":false}],"why":[],"room":{"open":[{"t":"door","wall":"C","at":114.5,"w":90},{"t":"window","wall":"B","at":60,"w":108.4,"k":"hummer","h":90,"y":120},{"t":"water","wall":"B","at":123,"w":10},{"t":"water","wall":"A","at":120,"w":10}]},"base":{"A":[{"a":"101148","w":80,"x":[]},{"a":"washer","w":60,"x":[]},{"a":"door","w":19,"x":[]},{"a":"hob","w":90,"x":[]},{"a":"420-20H","w":40,"x":[]},{"a":"drawers","w":57,"x":[]},{"a":"tower","w":62,"x":[]},{"a":"filler","w":5,"x":[]},{"a":"fridge2","w":92,"x":[]}],"B":[{"a":"filler","w":5,"x":[]},{"a":"door","w":18,"x":[]},{"a":"sink","w":90,"x":[]},{"a":"drawers","w":33,"x":[]},{"a":"filler","w":5,"x":[]}],"C":[],"D":[{"a":"101082","w":90,"x":[],"ng":1},{"a":"301004","w":60,"x":[]},{"a":"filler","w":5,"x":[]}]},"up":{"A":[{"a":"udoor","w":45,"x":[]},{"a":"udoor","w":49,"x":[]},{"a":"flap","w":80,"x":[]},{"a":"hood","w":90,"x":[]},{"a":"flap","w":60,"x":[]},{"a":"udoor","w":37,"x":[]},{"a":"gap","w":62,"x":[]},{"a":"filler","w":5,"x":[]},{"a":"gap","w":92,"x":[]}],"B":[{"a":"gap","w":5,"x":[]},{"a":"gap","w":18,"x":[]},{"a":"gap","w":90,"x":[]},{"a":"gap","w":33,"x":[]},{"a":"gap","w":5,"x":[]}],"C":[],"D":[{"a":"bifold","w":90,"x":[]},{"a":"bifold","w":60,"x":[]},{"a":"filler","w":5,"x":[]}]},"D":{"at":22,"len":155,"v":271},"dWay":1,"dCorner":"101082"},"l":{"door":"alg","color":"anthracite","top":"marble","splash":"white","appl":"steel","hob":"gas","sink":"double","led":"1"}}'
@@ -5591,7 +5591,7 @@ async def t_kitchen_quote(p, b, port):
     await pg.click('#kitchenOpenBtn'); fr = pg.frame_locator('#kitchenOverlay iframe'); await fr.locator('#bSave').wait_for(); await pg.wait_for_timeout(800)
     pg.once('dialog', lambda dlg: asyncio.ensure_future(dlg.accept('بالغلط')))
     await fr.locator('#bImport').click(); await pg.wait_for_timeout(300)
-    check('مو رابط' in await fr.locator('#why').inner_text(), 'رابط غلط: رسالة وما بيتغيّر شي')
+    check('ليس رابط' in await fr.locator('#why').inner_text(), 'رابط غلط: رسالة وما بيتغيّر شي')
     pg.once('dialog', lambda dlg: asyncio.ensure_future(dlg.accept(link)))
     await fr.locator('#bImport').click(); await pg.wait_for_timeout(500)
     await fr.locator('#bSave').click(); await pg.wait_for_timeout(600)
@@ -5612,7 +5612,7 @@ async def t_kitchen_quote(p, b, port):
     await pg.click('#kitchenOpenBtn')
     fr = pg.frame_locator('#kitchenOverlay iframe')
     await fr.locator('#bSave').wait_for(timeout=10000)
-    check('الثري دي ما اشتغل' in await fr.locator('#view').inner_text(), 'بلا ثري دي: رسالة واضحة مكان المجسم')
+    check('لم يعمل العرض ثلاثي الأبعاد' in await fr.locator('#view').inner_text(), 'بلا ثري دي: رسالة واضحة مكان المجسم')
     await fr.locator('#bDraw').click()
     for k, d in [('520', 0), ('24', -90), ('25', 0)]:
         for c in k: await fr.locator('#kdKeys [data-k="%s"]' % c).click()

@@ -1,7 +1,7 @@
 /* ميرزونا - مسقط المطبخ: رسم الغرفة بمقاساتها وسحب الباب والشباك والمي والغاز عليها (بالسنتي) */
 (function(){
 'use strict';
-var K=window.MZK, NS={door:'باب',window:'شباك',water:'مي',gas:'غاز'}, COL={door:'#8a5a34',window:'#3b9fd6',water:'#2f7bd0',gas:'#d9822b'}, DW={door:90,window:120,water:15,gas:15};
+var K=window.MZK, NS={door:'باب',window:'شباك',water:'مياه',gas:'غاز'}, COL={door:'#8a5a34',window:'#3b9fd6',water:'#2f7bd0',gas:'#d9822b'}, DW={door:90,window:120,water:15,gas:15};
 var host, api, sel=-1, drag=null;
 function depth(d){ return d.depth||Math.max(d.shape==='I'?300:d.B+90, d.shape==='U'?d.C+90:300); }
 /* عرض الغرفة: إذا الحيطان مرسومة بكسرات، الحيط اليمين على طرفها الحقيقي (مو عند آخر الحيط الأساسي) */
@@ -23,7 +23,7 @@ function svg(d, selected, selMod){
     var rc=r==='A'?[p,0,w,dp]:r==='B'?[0,p,dp,w]:r==='D'?[p,K.dWall(d)-dp,w,dp]:[W-dp,p,dp,w];
     var fill=id===selMod?'#ff8c1a':m.a==='sink'?'#cfe8f7':/^(oven|hob|range)$/.test(m.a)?'#f6d5c2':t?'#d8cbb4':m.a==='filler'?'#bbb':'#ecdfc6';
     s+=R(rc,fill,'stroke="#6b5d45" stroke-width="1.5" data-mod="'+id+'" style="cursor:pointer"');
-    if(w>=20) s+=T(rc[0]+rc[2]/2, rc[1]+rc[3]/2, Math.round(w)+(m.a==='sink'?' مغسلة':/^(oven|hob|range)$/.test(m.a)?' غاز':/^fridge|^freezer/.test(m.a)?' براد':''), fs*.85, r==='A'||r==='D'?0:-90);
+    if(w>=20) s+=T(rc[0]+rc[2]/2, rc[1]+rc[3]/2, Math.round(w)+(m.a==='sink'?' مغسلة':/^(oven|hob|range)$/.test(m.a)?' موقد':/^fridge|^freezer/.test(m.a)?' براد':''), fs*.85, r==='A'||r==='D'?0:-90);
     p+=w; }); });
   var nk=ol&&K.nook?K.nook(d,ol.segs):null; if(nk) s+=R([nk[0],nk[1],nk[2]-nk[0],nk[3]-nk[1]],'#e4ddd0','stroke="#6b5d45" stroke-width="1" data-nook="1"');
   ((d.room&&d.room.open)||[]).forEach(function(o,i){
@@ -51,9 +51,9 @@ function move(d,o,by){ o.at=clamp(o.at+by,0,Math.max(0,len(d,o.wall)-o.w)); api.
 function panel(o){
   var side=o.wall==='B'||o.wall==='C', n=NS[o.t];
   function B(attr,val,label,on){ return '<button '+attr+'="'+val+'"'+(on?' class="on"':'')+'>'+label+'</button>'; }
-  var h='<div id="opBox" style="border:2px solid #0a84ff;border-radius:10px;padding:8px;margin-top:6px"><b>وين الـ'+n+'؟</b> <span class="muted">كبوس عالحيط بالرسمة، أو من هون:</span>';
-  h+='<div class="row chips" style="margin-top:6px">'+[['A','حيط فوق'],['C','حيط اليمين'],['B','حيط الشمال'],['D','حيط تحت']].map(function(w){ return B('data-wall',w[0],w[1],o.wall===w[0]); }).join('')+'</div>';
-  h+='<div class="row chips" dir="ltr" style="margin-top:6px;justify-content:center">'+B('data-mv','-10',(side?'⬆':'⬅')+' 10')+B('data-mv','-5',(side?'⬆':'⬅')+' 5')+B('data-mid','1','بالنص')+B('data-mv','5','5 '+(side?'⬇':'➡'))+B('data-mv','10','10 '+(side?'⬇':'➡'))+'</div>';
+  var h='<div id="opBox" style="border:2px solid #0a84ff;border-radius:10px;padding:8px;margin-top:6px"><b>أين الـ'+n+'؟</b> <span class="muted">اضغط على الجدار في الرسم، أو اختر من هنا:</span>';
+  h+='<div class="row chips" style="margin-top:6px">'+[['A','الجدار العلوي'],['C','الجدار الأيمن'],['B','الجدار الأيسر'],['D','الجدار السفلي']].map(function(w){ return B('data-wall',w[0],w[1],o.wall===w[0]); }).join('')+'</div>';
+  h+='<div class="row chips" dir="ltr" style="margin-top:6px;justify-content:center">'+B('data-mv','-10',(side?'⬆':'⬅')+' 10')+B('data-mv','-5',(side?'⬆':'⬅')+' 5')+B('data-mid','1','في الوسط')+B('data-mv','5','5 '+(side?'⬇':'➡'))+B('data-mv','10','10 '+(side?'⬇':'➡'))+'</div>';
   if(o.t==='window'||o.t==='door'){ h+='<div class="row chips" style="margin-top:6px"><span class="muted">العرض:</span>'+(o.t==='window'?[60,90,120,150,180]:[70,80,90,100]).map(function(w){ return B('data-ww',w,w,o.w===w); }).join('')+'</div>';
     h+='<div class="row chips" style="margin-top:6px"><span class="muted">النوع:</span>'+K.OPK[o.t].map(function(k){ return B('data-ok',k[0],k[1],K.opK(o)===k[0]); }).join('')+'</div>'; }
   return h+'</div>';
@@ -69,11 +69,11 @@ function draw(){
   var o=op[sel], tools=Object.keys(NS).map(function(k){ return '<button data-add="'+k+'">＋ '+NS[k]+'</button>'; }).join('');
   host.innerHTML='<div class="row" style="margin-bottom:6px">'+tools+'</div>'+svg(d,sel,api.selected())
    +(o?panel(o)+'<div class="g" style="margin-top:6px"><label>عرض الـ'+NS[o.t]+'<input type="number" id="opW" inputmode="decimal" step="0.5" value="'+o.w+'"></label>'
-      +(o.t==='window'||o.t==='door'?'<label>طول الـ'+NS[o.t]+'<input type="number" id="opH" inputmode="decimal" step="0.5" value="'+K.opH(o)+'"></label>':'')
+      +(o.t==='window'||o.t==='door'?'<label>ارتفاع الـ'+NS[o.t]+'<input type="number" id="opH" inputmode="decimal" step="0.5" value="'+K.opH(o)+'"></label>':'')
       +(o.t==='window'?'<label>ارتفاعه عن الأرض<input type="number" id="opY" inputmode="decimal" step="0.5" value="'+K.opY(o)+'"></label>':'')
-      +'<label>بعده عن الزاوية<input type="number" id="opAt" value="'+o.at+'"></label><label>&nbsp;<button id="opDel">شيل</button></label></div>':'')
+      +'<label>بعده عن الزاوية<input type="number" id="opAt" value="'+o.at+'"></label><label>&nbsp;<button id="opDel">حذف</button></label></div>':'')
    +'<div class="g" style="margin-top:6px"><label>عمق الغرفة<input type="number" id="rD" value="'+depth(d)+'"></label></div>'
-   +'<div class="muted">كبوس عالباب أو الشباك لتختاره، وبعدين كبوس عالحيط يلي بدك ياه. كبوس عأي كبينة لتعدّلها.</div>';
+   +'<div class="muted">اضغط على الباب أو الشباك لاختياره، ثم اضغط على الجدار المطلوب. اضغط على أي خزانة لتعديلها.</div>';
   Array.prototype.forEach.call(host.querySelectorAll('[data-add]'),function(b){ b.onclick=function(){ var t=b.getAttribute('data-add');
     var o={t:t,wall:t==='door'?'D':'A',w:DW[t],at:snap(d.A*({door:.5,window:.5,water:.3,gas:.75})[t]-DW[t]/2)}; op.push(o); sel=op.length-1; api.commit(true); }; });
   if(o){ var each=function(a,f){ Array.prototype.forEach.call(host.querySelectorAll('['+a+']'),function(b){ b.onclick=function(){ f(b.getAttribute(a)); }; }); };
