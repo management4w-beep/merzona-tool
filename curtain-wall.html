@@ -1,0 +1,983 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>كرتن وول 50 — من الشباك للمبنى</title>
+<meta name="claude:search" content="مجسّم ثري دي تفاعلي لنظام كرتن وول 50 ملم: وحدة شباك، طابق، مبنى، ومبنى الزبون، مع فتح وفك وتركيب القطع بأرقامها.">
+<style>
+:root{color-scheme:light;--ink:#16232d;--muted:#56656f;--line:#d5dde3;--accent:#0b6ea8;--soft:#eef2f5;--paper:#fff;--gold:#8a5f2f}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#e9eef2;color:var(--ink);font-family:Tajawal,Cairo,"Segoe UI",Tahoma,Arial,sans-serif;font-size:15px;line-height:1.55}
+body{display:flex;flex-direction:column;height:100dvh}
+button,select,input{font:inherit;color:inherit}
+input,select{font-size:16px}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible,label:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+[hidden]{display:none!important}
+header{background:var(--ink);color:#fff;display:flex;align-items:center;gap:8px 18px;padding:9px 14px;flex-wrap:wrap}
+header h1{font-size:16px;margin:0;font-weight:700}
+#back{color:#fff;border:1px solid rgba(255,255,255,.35);border-radius:8px;padding:6px 12px;min-height:36px;text-decoration:none;white-space:nowrap;order:9;margin-inline-start:auto}
+#back:focus-visible{outline:2px solid #fff;outline-offset:2px}
+#modes{display:flex;gap:2px;background:rgba(255,255,255,.1);border-radius:8px;padding:3px}
+#modes button{border:0;background:none;color:#d8e1e7;padding:6px 13px;border-radius:6px;white-space:nowrap;min-height:36px}
+#modes button[aria-pressed=true]{background:#fff;color:var(--ink);font-weight:700}
+#stage{position:relative;flex:1;min-height:0;touch-action:none}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#stage canvas:active{cursor:grabbing}
+.float{position:absolute;z-index:2}
+#hint{top:10px;right:12px;left:12px;text-align:center;color:#33434d;font-size:13px;pointer-events:none;text-shadow:0 0 6px #fff,0 0 3px #fff}
+#zoom{left:12px;top:44px;display:flex;flex-direction:column;gap:6px}
+#zoom button{width:44px;height:44px;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:20px;line-height:1}
+#zoom #bHome{font-size:12px}
+#scale{left:14px;bottom:12px;pointer-events:none;font-size:12px;direction:ltr;text-align:left;text-shadow:0 0 5px #fff,0 0 2px #fff}
+#sb{height:6px;border:1.5px solid var(--ink);border-top:0;margin-top:1px}
+#part{right:12px;bottom:12px;max-width:min(430px,calc(100% - 130px));background:#fff;border:1px solid var(--line);border-radius:10px;padding:9px 12px 9px 40px;box-shadow:0 3px 14px rgba(16,35,45,.14)}
+#pn{font-weight:700}
+#pc{font-family:ui-monospace,Consolas,monospace;font-size:13px;background:var(--ink);color:#fff;border-radius:5px;padding:1px 7px;margin-inline-start:8px;direction:ltr;display:inline-block}
+#ps{color:var(--muted);font-size:13px}
+.x{position:absolute;left:6px;top:6px;width:32px;height:32px;border:0;background:none;font-size:18px;color:var(--muted)}
+footer{background:#fff;border-top:1px solid var(--line);padding:9px 14px calc(9px + env(safe-area-inset-bottom));display:grid;gap:8px}
+#acts{display:flex;gap:7px;flex-wrap:wrap}
+#acts button,.b{border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 14px;min-height:42px}
+#acts button:hover,.b:hover{background:var(--soft)}
+#acts .p,.b.p{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+#acts .p:hover,.b.p:hover{background:#095c8d}
+#acts button[aria-pressed=true],#acts button[aria-expanded=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+button:disabled{opacity:.42;cursor:default}
+#steps{display:grid;grid-template-columns:auto 1fr auto auto;gap:4px 8px;align-items:center}
+#cap{grid-column:1/-1;font-weight:700}
+#rng{width:100%;accent-color:var(--accent);min-height:30px;direction:ltr}
+#sheet{position:absolute;z-index:4;top:0;bottom:0;left:0;width:min(340px,88%);background:#fff;border-right:1px solid var(--line);overflow:auto;padding:14px 16px 20px;box-shadow:0 0 24px rgba(16,35,45,.12)}
+#sheet h2{font-size:15px;margin:0 0 10px;padding-left:36px}
+#sheet h3{font-size:13px;margin:16px 0 6px;color:var(--gold);font-weight:700}
+.f{display:grid;grid-template-columns:1fr 112px;gap:8px;align-items:center;margin:7px 0}
+.f input[type=number]{width:100%;border:1px solid var(--line);border-radius:7px;padding:6px 8px;min-height:38px;direction:ltr;text-align:center}
+.f input[type=checkbox]{width:22px;height:22px;justify-self:start;accent-color:var(--accent)}
+.sws{display:flex;flex-wrap:wrap;gap:6px}
+.sw{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:#fff;border-radius:8px;padding:5px 11px;min-height:38px}
+.sw i{width:18px;height:18px;border-radius:4px;border:1px solid rgba(0,0,0,.25)}
+.sw[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink);font-weight:700}
+.note{color:var(--muted);font-size:13px;margin:6px 0}
+#cmsg{min-height:0;font-size:14px;margin:10px 0}
+#cmsg:empty{display:none}
+#cmsg.bad{color:#9b2c1c}
+.file{display:block;text-align:center;cursor:pointer;border-radius:8px;padding:10px 14px;background:var(--accent);color:#fff;font-weight:700}
+.file input{position:absolute;opacity:0;width:1px;height:1px}
+.row{display:flex;gap:7px;flex-wrap:wrap;margin:8px 0}
+#mats div{display:grid;grid-template-columns:18px 1fr 92px;gap:8px;align-items:center;padding:5px 0;border-bottom:1px solid var(--soft)}
+#mats i{width:18px;height:18px;border-radius:4px;border:1px solid rgba(0,0,0,.2)}
+#mats span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:ltr;text-align:right;font-size:14px}
+#mats select{border:1px solid var(--line);border-radius:6px;padding:4px;min-height:34px;background:#fff}
+#csel{right:12px;bottom:12px;left:12px;max-width:560px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px;box-shadow:0 3px 14px rgba(16,35,45,.14)}
+#shot{position:fixed;inset:0;z-index:20;background:rgba(12,20,26,.93);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px}
+#shot img{max-width:100%;max-height:78vh;border-radius:6px}
+#fail{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px}
+@media (max-width:640px){header{padding:8px 10px}header h1{flex:1;font-size:15px}#back{order:0;padding:3px 10px;min-height:32px;line-height:24px;font-size:14px}#modes{width:100%}#modes button{flex:1;padding:6px 4px;font-size:14px}footer{padding:8px 10px calc(8px + env(safe-area-inset-bottom))}#acts button{flex:1 1 30%;padding:6px 6px;font-size:14px}#part{max-width:calc(100% - 118px)}#sheet{top:auto;width:100%;max-height:72%;border-right:0;border-top:1px solid var(--line);border-radius:14px 14px 0 0}}
+@media (prefers-reduced-motion:no-preference){#part,#csel{animation:in .18s ease-out}@keyframes in{from{opacity:0;transform:translateY(6px)}}}
+</style>
+</head>
+<body>
+<header>
+  <a id="back" hidden>رجوع للكتالوج</a>
+  <h1>كرتن وول 50 ملم</h1>
+  <div id="modes" role="group" aria-label="حجم النموذج">
+    <button type="button" data-m="unit" aria-pressed="true">وحدة شباك</button><button type="button" data-m="floor" aria-pressed="false">طابق</button><button type="button" data-m="tower" aria-pressed="false">مبنى</button><button type="button" data-m="client" aria-pressed="false">مبنى الزبون</button>
+  </div>
+</header>
+<main id="stage">
+  <div id="fail" role="status">عم يتحمّل المجسّم...</div>
+  <div id="hint" class="float"></div>
+  <div id="zoom" class="float"><button type="button" id="zi" aria-label="قرّب">+</button><button type="button" id="zo" aria-label="بعّد">−</button><button type="button" id="bHome">الكل</button></div>
+  <div id="scale" class="float" aria-hidden="true"><span id="sbt"></span><div id="sb"></div></div>
+  <div id="part" class="float" hidden><button type="button" class="x" id="px" aria-label="سكّر">×</button><span id="pn"></span><span id="pc"></span><div id="ps"></div></div>
+  <div id="csel" class="float" hidden><div id="cselt"></div><div class="row"><button type="button" class="b p" id="cgo">لبّس هالسطح</button><button type="button" class="b" id="cgm">كل سطوح هالمادة</button><button type="button" class="b" id="chm">اخفي المادة</button><button type="button" class="b" id="cno">إلغاء</button></div></div>
+  <aside id="sheet" hidden aria-label="إعدادات">
+    <button type="button" class="x" id="sx" aria-label="سكّر الإعدادات">×</button>
+    <div id="set-client" hidden>
+      <h2>مبنى الزبون</h2>
+      <label class="file">افتح ملف المبنى<input type="file" id="cfile" multiple accept=".fbx,.glb,.gltf,.bin,.obj,.mtl,.3ds,.dae,.stl,.max,.jpg,.jpeg,.png,.tga"></label>
+      <p class="note">FBX أو GLB أو OBJ أو 3DS. الملف بينفتح على جهازك وما بينرفع لأي مكان. ملف ‎.max لازم يتصدّر FBX من 3ds Max.</p>
+      <div class="row"><button type="button" class="b" id="csample">جرّب على مبنى تجريبي</button></div>
+      <p id="cmsg" role="status"></p>
+      <div class="row"><button type="button" class="b p" id="cdress">لبّس كل الزجاج</button><button type="button" class="b" id="cundo">رجّع الأصل</button></div>
+      <h3>التقسيم</h3>
+      <div class="f"><label for="k1">أقصى عرض للوحدة (ملم)</label><input id="k1" type="number" inputmode="numeric" min="500" max="2500" data-cfg="client.bay"></div>
+      <div class="f"><label for="k2">أقصى ارتفاع للوحدة (ملم)</label><input id="k2" type="number" inputmode="numeric" min="500" max="3500" data-cfg="client.pane"></div>
+      <div class="f"><label for="k3">فتحة كل كم وحدة (0 = بلا)</label><input id="k3" type="number" inputmode="numeric" min="0" max="12" data-cfg="client.vents"></div>
+      <h3>مقياس الملف</h3>
+      <div class="f"><label for="ch">ارتفاع المبنى الحقيقي (م)</label><input id="ch" type="number" inputmode="decimal" step="0.01" min="1"></div>
+      <div class="row"><button type="button" class="b" id="czup">المبنى نايم؟ وقّفه</button></div>
+      <h3>مواد الملف</h3><div id="mats"></div>
+    </div>
+    <div id="set-unit" hidden>
+      <h2>وحدة الشباك</h2>
+      <div class="f"><label for="u1">عرض كل قسم (ملم)</label><input id="u1" type="number" inputmode="numeric" min="500" max="2500" data-cfg="unit.w"></div>
+      <div class="f"><label for="u2">ارتفاع القسم التحتاني (ملم)</label><input id="u2" type="number" inputmode="numeric" min="400" max="3000" data-cfg="unit.h1"></div>
+      <div class="f"><label for="u3">ارتفاع قسم الفتحة (ملم)</label><input id="u3" type="number" inputmode="numeric" min="450" max="2200" data-cfg="unit.h2"></div>
+      <div class="f"><label for="u4">بيّن الجدار حواليه</label><input id="u4" type="checkbox" data-cfg="unit.wall"></div>
+    </div>
+    <div id="set-tower" hidden>
+      <h2>الواجهة</h2>
+      <div class="f"><label for="t1">عرض الوحدة (ملم)</label><input id="t1" type="number" inputmode="numeric" min="700" max="2200" data-cfg="tower.bay"></div>
+      <div class="f"><label for="t2">عدد الطوابق</label><input id="t2" type="number" inputmode="numeric" min="1" max="25" data-cfg="tower.floors"></div>
+      <div class="f"><label for="t3">وحدات الواجهة الأمامية</label><input id="t3" type="number" inputmode="numeric" min="2" max="24" data-cfg="tower.nx"></div>
+      <div class="f"><label for="t4">وحدات الواجهة الجانبية</label><input id="t4" type="number" inputmode="numeric" min="2" max="24" data-cfg="tower.nz"></div>
+      <div class="f"><label for="t5">ارتفاع السبندرل (ملم)</label><input id="t5" type="number" inputmode="numeric" min="700" max="1500" data-cfg="tower.sp"></div>
+      <div class="f"><label for="t6">ارتفاع الثابت (ملم)</label><input id="t6" type="number" inputmode="numeric" min="600" max="3000" data-cfg="tower.fx"></div>
+      <div class="f"><label for="t7">ارتفاع الفتحة (ملم)</label><input id="t7" type="number" inputmode="numeric" min="500" max="2200" data-cfg="tower.vt"></div>
+      <p class="note">المقاسات والبيتون والزوايا للعرض، وبتتغيّر حسب المشروع. ترتيب الصفوف متل واجهة كتالوج المصنّع (ص 90).</p>
+    </div>
+    <h3>لون الألمنيوم</h3><div id="fin" class="sws"></div>
+    <h3>الزجاج</h3><div id="gls" class="sws"></div>
+    <p class="note">المقاطع مرسومة من كتالوج Gulf Extrusions لنظام 50 ملم التقليدي. طول الستاي آرم وشكل المسكة وتباعد البراغي توضيحيين.</p>
+  </aside>
+</main>
+<footer>
+  <div id="steps" hidden><div id="cap" role="status"></div><button type="button" class="b" id="prev">فكّ خطوة</button><input type="range" id="rng" min="0" max="8" step="0.01" aria-label="مراحل التركيب"><button type="button" class="b" id="next">ركّب خطوة</button><button type="button" class="b" id="done">خلص</button>
+    <div id="cty" class="row" style="grid-column:1/-1;margin:0" hidden><button type="button" class="b" data-ty="f">ثابت</button><button type="button" class="b" data-ty="v">فتحة</button><button type="button" class="b" data-ty="s">سبندرل</button><button type="button" class="b" id="cflip">اقلب الوجه</button><button type="button" class="b" id="cdel">شيل هالواجهة</button></div></div>
+  <div id="acts"><button type="button" class="p" id="bOpen">افتح الفتحات</button><button type="button" class="p" id="bEx">فكّ القطع</button><button type="button" id="bCut" aria-pressed="false">مقطع</button><button type="button" id="bIn">جوّا / برّا</button><button type="button" id="bShot">صورة</button><button type="button" id="bSet" aria-expanded="false">إعدادات</button></div>
+</footer>
+<div id="shot" hidden><img id="shotimg" alt="صورة المجسّم"><div>كبسة طويلة على الصورة (أو كليك يمين) لتحفظها</div><button type="button" class="b" id="shotx" style="color:var(--ink)">رجوع</button></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// إذا المتصفح ما بيدعم الثري دي أو المكتبة ما وصلت: رسالة واضحة بدل شاشة فاضية
+if(!window.THREE) document.getElementById('fail').textContent = 'ما قدر يحمّل مكتبة الثري دي. تأكد من النت وافتح الصفحة من جديد.';
+{ const r = document.referrer.split('#')[0], b = document.getElementById('back'); if(/\/techcat\.html(\?|$)/.test(r) && r.startsWith(location.origin + '/')){ b.href = r + '#MZ-CW-01'; b.hidden = false; } }
+window.addEventListener('error', () => { const f = document.getElementById('fail'); if(f && window.THREE) f.textContent = 'المجسّم ما اشتغل على هالجهاز. جرّب من متصفح Chrome أو Safari محدّث.'; });
+</script>
+<script>
+/* 🔦 إضاءة وظل وزوايا لكل نماذج الثري دي بالكتالوج (three r128).
+   السبب يلي كان مخلّي كل شي لون واحد وقت الزوم: المعدن بلا بيئة تنعكس عليه، ما في خرايط ظل، وخطوط الزوايا شفافة برفع بكسل واحد.
+   الحل هون بمكان واحد، والمجسّم نفسه ما بيتغيّر فيه ولا قطعة:
+     1) بيئة استوديو بتنعكس على الألمنيوم والزجاج.
+     2) ظل حقيقي بيلحق الزوم: كل ما قرّبت، دقّة الظل كلها بتتركّز على المكان يلي عم تطلّع عليه.
+     3) تظليل الزوايا والفجوات (AO) + خط فاتح عالحافة البارزة وغامق عالزاوية الداخلة، بسماكة ثابتة عالشاشة مهما كان الزوم.
+   الاستعمال: const look = MZLook.attach({ THREE, renderer, scene, camera, controls }); وبعدها renderer.render(scene, camera) متل ما هو. */
+(function(){
+  'use strict';
+  const LAYER = 9;                      // طبقة القطع يلي بتدخل بحساب الزوايا (المصمتة بس)
+  let envCache = new WeakMap();
+
+  // استوديو بسيط: غرفة رمادية وألواح ضو — بلا أي صورة من برّا
+  function studio(T){
+    const s = new T.Scene(), g = new T.BoxGeometry(1, 1, 1);
+    const wall = (c, side) => new T.MeshBasicMaterial({ color: new T.Color(c, c, c), side: side || T.FrontSide });
+    const grad = new T.ShaderMaterial({ side: T.BackSide, depthWrite: false,
+      vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'varying vec3 d; void main(){ float y = normalize(d).y; vec3 lo = vec3(.16,.17,.18), mid = vec3(.46,.49,.52), hi = vec3(.86,.9,.95); vec3 c = y < 0. ? mix(mid, lo, smoothstep(0., .55, -y)) : mix(mid, hi, smoothstep(0., .8, y)); gl_FragColor = vec4(c, 1.);\n#include <encodings_fragment>\n}' });
+    const room = new T.Mesh(new T.SphereGeometry(40, 32, 16), grad); s.add(room);
+    const panel = (x, y, z, w, h, d, v) => { const m = new T.Mesh(g, wall(v)); m.position.set(x, y, z); m.scale.set(w, h, d); m.lookAt(0, 0, 0); s.add(m); };
+    panel(-16, 12, 14, 11, 15, 0.4, 3.4);   // الضو الأساسي
+    panel(20, 7, 5, 3, 20, 0.4, 2.6);       // شريط جانبي: بيعمل اللمعة الطويلة على البروفايل
+    panel(2, 24, -3, 18, 9, 0.4, 2.2);      // سقف
+    panel(-14, 3, -18, 4, 18, 0.4, 2.0);    // خلفي
+    panel(15, 5, -19, 7, 9, 0.4, 1.3);
+    panel(6, -3, 21, 4, 14, 0.4, 0.05);     // حواجز سودا: بتعطي تباين بين الوجوه
+    panel(-22, -2, -2, 4, 12, 0.4, 0.05);
+    panel(23, -5, -8, 5, 9, 0.4, 0.05);
+    return s;
+  }
+  function envOf(T, renderer, make){
+    if(!make && envCache.has(renderer)) return envCache.get(renderer);
+    const tm = renderer.toneMapping, enc = renderer.outputEncoding; renderer.toneMapping = T.NoToneMapping;
+    const p = new T.PMREMGenerator(renderer), t = p.fromScene((make || studio)(T), 0.018, 0.1, 100); p.dispose();
+    renderer.toneMapping = tm; renderer.outputEncoding = enc;
+    if(!make) envCache.set(renderer, t); return t;
+  }
+
+  const VS = `
+    #include <common>
+    #include <logdepthbuf_pars_vertex>
+    #include <clipping_planes_pars_vertex>
+    varying vec3 vN; varying float vZ;
+    attribute vec3 aDir, iLen;
+    void main(){
+      vec3 transformed = (position + aDir * vec3(iLen.xy, 0.0) * 0.5) * (1.0 - iLen.z); vec3 objectNormal = normal;
+      vec4 mvPosition = vec4(transformed, 1.0); vec3 n = objectNormal;
+      #ifdef USE_INSTANCING
+        mvPosition = instanceMatrix * mvPosition; n = mat3(instanceMatrix) * n;
+      #endif
+      vN = normalMatrix * n; mvPosition = modelViewMatrix * mvPosition; vZ = -mvPosition.z;
+      gl_Position = projectionMatrix * mvPosition;
+      #include <logdepthbuf_vertex>
+      #include <clipping_planes_vertex>
+    }`;
+  // العمق مقسوم على رقمين (خشن + ناعم) حتى يضل دقيق على كل الأجهزة بنص دقّة
+  const FS = `
+    #include <common>
+    #include <logdepthbuf_pars_fragment>
+    #include <clipping_planes_pars_fragment>
+    uniform float zMax; varying vec3 vN; varying float vZ;
+    void main(){
+      #include <clipping_planes_fragment>
+      #include <logdepthbuf_fragment>
+      vec3 n = normalize(vN); if(n.z < 0.0) n = -n;
+      float z = clamp(vZ / zMax, 0.0, 1.0) * 1024.0, hi = floor(z);
+      gl_FragColor = vec4(n.xy, hi + 1.0, z - hi);
+    }`;
+  const COMMON = `
+    precision highp float;
+    uniform sampler2D tG; uniform vec2 texel, tanF; uniform float zMax;
+    varying vec2 vUv;
+    float zAt(vec2 uv){ vec4 g = texture2D(tG, uv); return g.z < 0.5 ? zMax * 4.0 : (g.z - 1.0 + g.w) / 1024.0 * zMax; }
+    vec3 pAt(vec2 uv, float z){ return vec3((uv * 2.0 - 1.0) * tanF * z, -z); }
+    vec3 nOf(vec4 g){ return vec3(g.xy, sqrt(max(0.0, 1.0 - dot(g.xy, g.xy)))); }
+  `;
+  const QVS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+  // تظليل الفجوات: نصف القطر ثابت بالبكسل، يعني الزاوية الصغيرة بتبيّن لما تقرّب متل ما الكبيرة بتبيّن من بعيد
+  const AOFS = COMMON + `
+    uniform float rPx, rMax, frame;
+    float hash(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+    void main(){
+      vec4 g = texture2D(tG, vUv); if(g.z < 0.5){ gl_FragColor = vec4(1.0, 1.0, 0.0, 1.0); return; }
+      float z = zAt(vUv); if(z > zMax * 0.998){ gl_FragColor = vec4(1.0); return; } vec3 P = pAt(vUv, z), N = nOf(g);
+      float wpp = 2.0 * tanF.y * z * texel.y;              // ملم لكل بكسل
+      float R = min(rPx * wpp, rMax), Rp = R / wpp; if(Rp < 1.5){ gl_FragColor = vec4(1.0); return; }
+      float a0 = hash(gl_FragCoord.xy) * 6.2831853, sum = 0.0, R2 = R * R;
+      for(int i = 0; i < NS; i++){
+        float f = (float(i) + 0.5) / float(NS), r = f * Rp, a = a0 + f * 6.2831853 * 5.0;
+        vec2 uv = vUv + vec2(cos(a), sin(a)) * r * texel; if(uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) continue;
+        vec3 v = pAt(uv, zAt(uv)) - P; float vv = dot(v, v), vn = dot(v, N) - 0.02 * R - 0.4 * wpp;
+        float w = max(0.0, 1.0 - vv / R2); sum += w * w * max(0.0, vn / sqrt(vv + 1e-4));
+      }
+      float ao = clamp(1.0 - 2.1 * sum / float(NS), 0.0, 1.0);
+      gl_FragColor = vec4(ao, 0.0, 0.0, 1.0);
+    }`;
+  const BLURFS = COMMON + `
+    uniform sampler2D tA; uniform vec2 dir;
+    void main(){
+      float z = zAt(vUv), wpp = 2.0 * tanF.y * z * texel.y, s = 0.0, k = 0.0;
+      vec4 g = texture2D(tG, vUv); vec3 N = nOf(g), P = pAt(vUv, z);
+      for(int i = -3; i <= 3; i++){
+        vec2 uv = vUv + dir * float(i); float zz = zAt(uv);
+        float d = abs(dot(pAt(uv, zz) - P, N)); float w = exp(-float(i * i) / 6.0) * step(d, wpp * 2.5);
+        s += texture2D(tA, uv).r * w; k += w;
+      }
+      gl_FragColor = vec4(k > 0.0 ? s / k : texture2D(tA, vUv).r, 0.0, 0.0, 1.0);
+    }`;
+  // الطبقة الأخيرة بتنضرب فوق الصورة (0.5 = بلا تغيير، فوقها بيفتّح، تحتها بيغمّق)
+  const TOPFS = COMMON + `
+    uniform sampler2D tA; uniform float px, kAO, kEdge, kRidge; uniform vec3 bgLo, bgHi;
+    float curv(vec4 gc, float zc, vec3 P, vec3 N, float wpp, vec2 o, out float jump){
+      vec2 a = vUv + o, b = vUv - o; vec4 ga = texture2D(tG, a), gb = texture2D(tG, b);
+      float za = zAt(a), zb = zAt(b); vec3 A = pAt(a, za) - P, B = pAt(b, zb) - P;
+      float da = dot(A, N), db = dot(B, N), lim = wpp * px * 1.6 + zc * 2e-5;
+      float slope = 1.0 / max(0.18, N.z);                    // الوجه المايل كتير بيفرق عمقه طبيعي
+      jump = max(smoothstep(lim, lim * 2.2, -da / 1.0 / slope * 0.9), smoothstep(lim, lim * 2.2, -db / slope * 0.9));
+      if(ga.z < 0.5 || gb.z < 0.5){ jump = 1.0; return 0.0; }
+      float flat_ = step(max(abs(da), abs(db)), lim * 3.0);
+      vec2 u = normalize(o); return (dot(nOf(ga).xy - nOf(gb).xy, u)) * flat_;
+    }
+    void main(){
+      vec4 g = texture2D(tG, vUv);
+      if(g.z < 0.5){ gl_FragColor = vec4(mix(bgLo, bgHi, smoothstep(0.0, 1.0, vUv.y)) * 0.5, 1.0); return; }
+      float z = zAt(vUv); if(z > zMax * 0.998){ gl_FragColor = vec4(vec3(0.5), 1.0); return; } vec3 P = pAt(vUv, z), N = nOf(g); float wpp = 2.0 * tanF.y * z * texel.y;
+      vec2 e = texel * px; float j1, j2, j3, j4;
+      float c = curv(g, z, P, N, wpp, vec2(e.x, 0.0), j1) + curv(g, z, P, N, wpp, vec2(0.0, e.y), j2);
+      float c2 = curv(g, z, P, N, wpp, e * 0.7, j3) + curv(g, z, P, N, wpp, vec2(e.x, -e.y) * 0.7, j4);
+      c = (c + c2) * 0.5; float out_ = max(max(j1, j2), max(j3, j4) );
+      float ridge = clamp(c, 0.0, 1.0), valley = clamp(-c, 0.0, 1.0);
+      float ao = mix(1.0, texture2D(tA, vUv).r, kAO);
+      float m = ao * (1.0 + kRidge * ridge) * (1.0 - kEdge * valley) * (1.0 - kEdge * 0.72 * out_);
+      gl_FragColor = vec4(vec3(clamp(m, 0.0, 2.0) * 0.5), 1.0);
+    }`;
+
+  function attach(o){
+    const T = o.THREE, r = o.renderer, scene = o.scene, cam = o.camera, ctl = o.controls;
+    const opt = Object.assign({ ground: true, keyFollow: true, env: 1, ao: 0.9, edge: 0.62, ridge: 0.42, shadow: 0.55, tune: true, sun: null }, o.options || {});
+    const raw = r.render.bind(r), gl = r.getContext(), v2 = r.capabilities.isWebGL2;
+    const phone = Math.min(screen.width, screen.height) < 700;
+    r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap;
+    const env = envOf(T, r, opt.envScene); scene.environment = env.texture;
+
+    // أضواء العارض القديمة كانت بتفتّح كل الوجوه نفس الشي: منخفّفها لأن البيئة صارت عم تضوّي
+    const key = new T.DirectionalLight(0xfff6ea, opt.sun ? opt.sun.power : 1.0); key.castShadow = true;
+    key.shadow.mapSize.set(phone ? 2048 : 4096, phone ? 2048 : 4096); key.shadow.bias = -0.0004; key.shadow.radius = 2;
+    if(opt.tune){ scene.traverse(l => { if(l.isHemisphereLight) l.intensity *= 0.18; else if(l.isDirectionalLight) l.intensity *= 0.16; }); }
+    scene.add(key); scene.add(key.target);
+
+    const seen = new WeakSet(), box = new T.Box3(), sph = new T.Sphere(), tb = new T.Box3(); let ground = null;
+    // تجهيز القطع: ظل، طبقة الزوايا، وتمييز وجه القصّ عن وجه السحب
+    function prep(m){
+      if(seen.has(m)) return; seen.add(m);
+      const mat = Array.isArray(m.material) ? m.material[0] : m.material; if(!mat || m === ground) return;
+      const see = mat.transparent && mat.opacity < 0.95;
+      if(see){ m.castShadow = false; m.receiveShadow = false; if(opt.tune) glass(m); }
+      else { m.castShadow = m.userData.noShadow ? false : true; m.receiveShadow = true; m.layers.enable(LAYER); if(opt.tune) solid(m, mat); }
+    }
+    function solid(m, mat){
+      if(!mat.isMeshStandardMaterial) return;
+      const metal = mat.metalness > 0.2; mat.envMapIntensity = (metal ? 1.0 : 0.42) * opt.env;
+      if(metal){ mat.metalness = Math.max(mat.metalness, 0.62); mat.roughness = Math.min(0.46, Math.max(0.3, mat.roughness)); mat.color.offsetHSL(0, 0, 0.09); }
+      const g = m.geometry; // وجه القصّ (المقطع) أفتح من وجه السحب، متل القطعة المنشورة بالورشة
+      if(g.type === 'ExtrudeGeometry' && g.groups.length >= 2 && !g.attributes.color){
+        const n = g.attributes.position.count, c = new Float32Array(n * 3).fill(metal ? 0.84 : 0.92);
+        g.groups.forEach(q => { if(q.materialIndex === 0) for(let i = q.start; i < q.start + q.count && i < n; i++) c[i * 3] = c[i * 3 + 1] = c[i * 3 + 2] = metal ? 0.96 : 1.12; });
+        g.setAttribute('color', new T.BufferAttribute(c, 3)); mat.vertexColors = true; mat.needsUpdate = true;
+      }
+    }
+    function glass(m){
+      const mat = m.material; if(!mat.isMeshStandardMaterial || mat.userData.mzGlass) return; mat.userData.mzGlass = true;
+      const g = m.geometry; if(!g.boundingBox) g.computeBoundingBox(); const s = g.boundingBox.getSize(new T.Vector3());
+      const ax = s.x <= s.y && s.x <= s.z ? 0 : s.y <= s.z ? 1 : 2; const nA = g.attributes.normal, n = nA.count, c = new Float32Array(n * 3);
+      for(let i = 0; i < n; i++){ const face = Math.abs([nA.getX(i), nA.getY(i), nA.getZ(i)][ax]) > 0.7; c[i * 3] = face ? 1 : 0.36; c[i * 3 + 1] = face ? 1 : 0.62; c[i * 3 + 2] = face ? 1 : 0.5; }
+      if(!g.attributes.color) g.setAttribute('color', new T.BufferAttribute(c, 3));
+      mat.vertexColors = true; mat.color.set(0x9fc4cc); mat.metalness = 0; mat.roughness = 0.04; mat.envMapIntensity = 1.25 * opt.env; mat.opacity = Math.min(mat.opacity, 0.22);
+      glassShader(mat);
+    }
+    // اللمعة عالزجاج بتضل قوية حتى لو الزجاج شفاف، وحافة الزجاج خضرا غامقة متل الحقيقة
+    function glassShader(mat){
+      mat.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );',
+        'vec3 mzS = reflectedLight.directSpecular + reflectedLight.indirectSpecular; float mzR = clamp(max(mzS.r, max(mzS.g, mzS.b)), 0.0, 0.92); float mzE = 0.0;\n#ifdef USE_COLOR\n mzE = vColor.r < 0.6 ? 0.55 : 0.0;\n#endif\n float mzA = clamp(max(diffuseColor.a + mzE, mzR), 0.0, 1.0); vec3 mzD = outgoingLight - mzS; gl_FragColor = vec4( (mzD * min(1.0, (diffuseColor.a + mzE) / mzA) + mzS / max(mzA, 0.001) * min(1.0, mzA)), mzA );'); };
+      mat.needsUpdate = true;
+    }
+    function refresh(){
+      box.makeEmpty();
+      scene.traverse(m => { if(!m.isMesh || m === ground) return; prep(m); if(!m.visible || m.userData.noBounds) return; if(m.isInstancedMesh) return;
+        if(!m.geometry.boundingBox) m.geometry.computeBoundingBox(); tb.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld); if(isFinite(tb.min.x)) box.union(tb); });
+      if(opt.bounds) box.copy(opt.bounds);
+      if(!box.isEmpty()) box.getBoundingSphere(sph);
+      if(ground && !box.isEmpty()){ ground.position.set(sph.center.x, box.min.y - sph.radius * 0.012, sph.center.z); ground.scale.setScalar(sph.radius * 9); }
+    }
+    if(opt.ground){
+      const gm = new T.ShadowMaterial({ opacity: 0.2, transparent: true, depthWrite: false });
+      ground = new T.Mesh(new T.PlaneGeometry(1, 1), gm); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; ground.renderOrder = -5; ground.raycast = () => {}; scene.add(ground);
+    }
+
+    // ---- طبقة الزوايا ----
+    const okRT = v2 && (r.extensions.has('EXT_color_buffer_float') || r.extensions.has('EXT_color_buffer_half_float'));
+    let on = okRT && opt.overlay !== false, tG, tA, tB, qs, qc, quad, mG, mAO, mBl, mTop, sw = 0, sh = 0, level = 0;
+    const size = new T.Vector2();
+    if(on){
+      const rt = (w, h, t) => new T.WebGLRenderTarget(w, h, { minFilter: t ? T.NearestFilter : T.LinearFilter, magFilter: t ? T.NearestFilter : T.LinearFilter, format: T.RGBAFormat, type: t || T.UnsignedByteType, depthBuffer: !!t, stencilBuffer: !!t /* مع stencil بيصير العمق 24 بت بدل 16، وإلا بتطلع نقط على الوجوه الرفيعة */, generateMipmaps: false });
+      tG = rt(4, 4, T.HalfFloatType); tA = rt(4, 4); tB = rt(4, 4);
+      const U = () => ({ tG: { value: tG.texture }, tA: { value: null }, texel: { value: new T.Vector2() }, tanF: { value: new T.Vector2() }, zMax: { value: 1 } });
+      const q = (fs, u, extra) => new T.ShaderMaterial(Object.assign({ vertexShader: QVS, fragmentShader: fs, uniforms: Object.assign(U(), u), depthTest: false, depthWrite: false, toneMapped: false }, extra));
+      mG = new T.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, uniforms: { zMax: { value: 1 } }, side: T.DoubleSide, clipping: true, toneMapped: false, blending: T.NoBlending });
+      mAO = q(AOFS, { rPx: { value: 30 }, rMax: { value: 1e6 }, frame: { value: 0 } }, { defines: { NS: phone ? 12 : 18 } });
+      mBl = q(BLURFS, { dir: { value: new T.Vector2() } });
+      mTop = q(TOPFS, { px: { value: 1 }, kAO: { value: opt.ao }, kEdge: { value: opt.edge }, kRidge: { value: opt.ridge }, bgLo: { value: new T.Vector3(...(opt.bgLo || [0.86, 0.88, 0.9])) }, bgHi: { value: new T.Vector3(...(opt.bgHi || [1, 1, 1])) } },
+        { transparent: true, blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.DstColorFactor, blendDst: T.SrcColorFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.OneFactor });
+      quad = new T.Mesh(new T.PlaneGeometry(2, 2), mAO); quad.frustumCulled = false; qs = new T.Scene(); qs.add(quad); qc = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    }
+    const pass = (mat, target) => { quad.material = mat; r.setRenderTarget(target); raw(qs, qc); };
+
+    // ---- الظل بيلحق الزوم ----
+    const ld = new T.Vector3(), up = new T.Vector3(0, 1, 0), tgt = new T.Vector3(), az = new T.Vector3();
+    function light(camera){
+      const t = ctl ? ctl.target : sph.center, dist = camera.position.distanceTo(t), vis = dist * Math.tan((camera.fov || 35) * Math.PI / 360) * Math.max(1, camera.aspect || 1);
+      const R = Math.max(1e-3, Math.min(sph.radius * 1.02 || 1, vis * 1.7)); tgt.copy(R >= sph.radius ? sph.center : t);
+      if(opt.sun) ld.set(...opt.sun.dir).normalize();
+      else { az.copy(camera.position).sub(t); const a = Math.atan2(az.x, az.z) - 0.78; ld.set(Math.sin(a) * 0.78, 0.82, Math.cos(a) * 0.78).normalize(); }
+      const far = sph.radius * 2 + tgt.distanceTo(sph.center) + 1;
+      key.position.copy(tgt).addScaledVector(ld, far); key.target.position.copy(tgt); key.target.updateMatrixWorld();
+      const c = key.shadow.camera; c.left = c.bottom = -R; c.right = c.top = R; c.near = Math.max(0.01, far - sph.radius * 2.2 - tgt.distanceTo(sph.center)); c.far = far * 2 + sph.radius; c.updateProjectionMatrix();
+      key.shadow.normalBias = 2 * R / key.shadow.mapSize.x * 1.3;
+    }
+
+    const shadowSize = (v) => { const sm = key.shadow; if(sm.mapSize.x <= v) return; sm.mapSize.set(v, v); if(sm.map){ sm.map.dispose(); sm.map = null; } };
+    let n = 0, tAvg = 0, last = 0, ctx = { active: true };
+    function frame(s, camera){
+      if(s !== scene || r.getRenderTarget() || !ctx.active) return raw(s, camera);
+      if(n++ % 20 === 0 && !opt.manual) refresh(); light(camera);
+      if(ground) ground.visible = camera.position.y > ground.position.y;
+      raw(scene, camera);
+      const now = performance.now(), dt = now - last; last = now; if(dt < 1500){ tAvg = tAvg ? tAvg * 0.94 + dt * 0.06 : dt; }
+      // جهاز ضعيف: منخفّف دقّة طبقة الزوايا بدل ما تقطّع الحركة
+      if(n > 5 && n % 5 === 0 && tAvg > 170 && !opt.fixed && opt.canOff !== false && level < 4){ if(level < 3){ level = 3; on = false; shadowSize(1024); } else { level = 4; key.castShadow = false; } tAvg = 0; }   // بلا كرت شاشة: منرجع فوراً للرسم الخفيف
+      if(n > 40 && n % 30 === 0 && !opt.fixed){ if(tAvg > 55 && level < 2){ level++; tAvg = 0; sw = 0; if(level === 1) shadowSize(2048); } else if(tAvg > 90 && level === 2 && on && opt.canOff !== false){ level = 3; on = false; shadowSize(1024); } }
+      if(on) overlay(camera);
+    }
+    function overlay(camera){
+      r.getDrawingBufferSize(size); const pr = r.getPixelRatio(), k = Math.min(1, (level === 0 ? 2 : level === 1 ? 1.25 : 0.9) / pr), w = Math.max(2, Math.round(size.x * k)), h = Math.max(2, Math.round(size.y * k));
+      if(w !== sw || h !== sh){ sw = w; sh = h; tG.setSize(w, h); const hw = Math.ceil(w / (level ? 2 : 1.5)), hh = Math.ceil(h / (level ? 2 : 1.5)); tA.setSize(hw, hh); tB.setSize(hw, hh); }
+      const tn = Math.tan(camera.fov * Math.PI / 360) / (camera.zoom || 1), zMax = camera.position.distanceTo(sph.center) + sph.radius * (opt.reach || 1.4) + 1, css = pr * k;
+      [mAO, mBl, mTop].forEach(m => { m.uniforms.texel.value.set(1 / w, 1 / h); m.uniforms.tanF.value.set(tn * camera.aspect, tn); m.uniforms.zMax.value = zMax; }); mG.uniforms.zMax.value = zMax;
+      mAO.uniforms.rPx.value = 34 * css; mAO.uniforms.rMax.value = opt.aoMax || sph.radius * 0.5; mTop.uniforms.px.value = Math.max(1, 0.75 * css);
+      const au = r.shadowMap.autoUpdate, ac = r.autoClear, bg = scene.background, ov = scene.overrideMaterial, mask = camera.layers.mask, cc = r.getClearColor(new T.Color()), ca = r.getClearAlpha(), en = scene.environment;
+      r.shadowMap.autoUpdate = false; r.autoClear = true; scene.background = null; scene.overrideMaterial = mG; camera.layers.set(LAYER); r.setClearColor(0x000000, 0);
+      const gv = ground && ground.visible; if(ground) ground.visible = false;
+      try{
+        r.setRenderTarget(tG); raw(scene, camera);
+        scene.overrideMaterial = ov; const cp = r.clippingPlanes; r.clippingPlanes = [];
+        pass(mAO, tA); mBl.uniforms.tA.value = tA.texture; mBl.uniforms.dir.value.set(1.5 / w, 0); pass(mBl, tB); mBl.uniforms.tA.value = tB.texture; mBl.uniforms.dir.value.set(0, 1.5 / h); pass(mBl, tA);
+        r.autoClear = false; mTop.uniforms.tA.value = tA.texture; pass(mTop, null); r.clippingPlanes = cp;
+      } catch(e){ on = false; console.warn('[look]', e); }
+      r.setRenderTarget(null); scene.overrideMaterial = ov; scene.background = bg; scene.environment = en; camera.layers.mask = mask; r.setClearColor(cc, ca); r.shadowMap.autoUpdate = au; r.autoClear = ac; if(ground) ground.visible = gv;
+    }
+    r.render = frame; refresh();
+    const api = { key, env, refresh, glassShader, state: () => ({ overlay: on, level, ms: Math.round(tAvg), shadowR: key.shadow.camera.right, radius: sph.radius }), set: (k, v) => { opt[k] = v; if(mTop){ mTop.uniforms.kAO.value = opt.ao; mTop.uniforms.kEdge.value = opt.edge; mTop.uniforms.kRidge.value = opt.ridge; if(opt.bgLo) mTop.uniforms.bgLo.value.set(...opt.bgLo); if(opt.bgHi) mTop.uniforms.bgHi.value.set(...opt.bgHi); } }, opt, makeEnv: (f) => envOf(T, r, f), active: (v) => { ctx.active = v; },
+      dispose(){ r.render = raw; if(on) [tG, tA, tB].forEach(x => x.dispose()); } };
+    scene.userData.look = api; return api;
+  }
+  window.MZLook = { attach, VERSION: 1 };
+})();
+</script>
+<script>
+const SEC = {"13794":{"o":[[-23.52,-4.0],[-23.52,-1.5],[-22.0,-1.5],[-22.0,-0.78],[-22.08,-0.48],[-22.23,-0.25],[-22.46,-0.06],[-22.76,-0.02],[-25.0,-0.02],[-25.0,-80.0],[25.0,-80.0],[25.0,-0.02],[22.72,-0.02],[22.46,-0.06],[22.19,-0.25],[22.04,-0.48],[21.97,-0.78],[21.97,-1.5],[23.48,-1.5],[23.48,-4.0],[13.47,-4.0],[13.47,-1.5],[14.99,-1.5],[14.99,-0.78],[14.91,-0.48],[14.76,-0.25],[14.54,-0.06],[14.23,-0.02],[11.09,-0.02],[10.75,-0.36],[10.37,-0.02],[5.97,-0.02],[5.97,1.99],[5.48,1.99],[5.48,9.0],[5.97,9.0],[5.97,11.69],[5.89,11.92],[5.7,12.0],[2.97,12.0],[2.29,11.5],[2.97,10.97],[2.29,10.48],[2.97,9.99],[2.29,9.49],[2.97,9.0],[2.29,8.47],[2.97,7.98],[2.29,7.48],[2.97,6.99],[2.29,6.5],[2.97,6.01],[2.29,5.48],[2.97,4.98],[2.29,4.49],[2.97,4.0],[2.29,3.5],[2.97,2.97],[2.29,2.48],[2.97,1.99],[2.29,1.5],[2.97,1.0],[2.97,-0.02],[-3.01,-0.02],[-3.01,0.47],[-2.33,1.0],[-3.01,1.5],[-2.33,1.99],[-3.01,2.48],[-2.33,2.97],[-3.01,3.5],[-2.33,4.0],[-3.01,4.49],[-2.33,4.98],[-3.01,5.48],[-2.33,6.01],[-3.01,6.5],[-2.33,6.99],[-3.01,7.48],[-2.33,7.98],[-3.01,8.47],[-2.33,9.0],[-3.01,9.49],[-2.33,9.99],[-3.01,10.48],[-2.33,10.97],[-3.01,11.5],[-3.01,11.69],[-3.09,11.92],[-3.32,12.0],[-5.71,12.0],[-5.93,11.92],[-6.01,11.69],[-6.01,9.0],[-5.52,9.0],[-5.52,1.99],[-6.01,1.99],[-6.01,-0.02],[-10.41,-0.02],[-10.75,-0.36],[-11.13,-0.02],[-14.27,-0.02],[-14.54,-0.06],[-14.8,-0.25],[-14.95,-0.48],[-15.03,-0.78],[-15.03,-1.5],[-13.51,-1.5],[-13.51,-4.0]],"h":[[[-12.76,-6.27],[-12.3,-6.2],[-11.88,-5.97],[-11.54,-5.63],[-11.35,-5.21],[-11.28,-4.76],[-11.28,-2.52],[11.24,-2.52],[11.27,-5.07],[11.49,-5.6],[11.88,-6.01],[12.13,-6.15],[12.72,-6.27],[22.5,-6.27],[22.5,-77.01],[-22.5,-77.01],[-22.5,-6.27]]]},"13212":{"o":[[43.0,27.99],[43.0,30.0],[30.99,30.0],[30.99,-3.01],[48.99,-3.01],[48.99,-12.98],[51.99,-12.98],[51.99,-38.0],[48.01,-38.0],[48.01,-58.01],[75.98,-58.01],[75.98,-3.01],[70.98,-3.01],[70.98,1.0],[68.25,1.0],[67.98,0.93],[67.79,0.74],[67.75,0.51],[67.79,0.25],[67.98,0.06],[68.25,0.02],[69.5,0.02],[69.5,-1.5],[61.5,-1.5],[61.5,0.02],[62.75,0.02],[62.98,0.06],[63.17,0.25],[63.24,0.51],[63.17,0.74],[62.98,0.93],[62.75,1.0],[59.98,1.0],[59.98,-1.01],[33.0,-1.01],[33.0,27.99]],"h":[[[68.97,-38.0],[68.59,-38.08],[68.26,-38.32],[68.06,-38.61],[67.99,-38.92],[68.02,-39.24],[68.14,-39.53],[68.35,-39.77],[68.63,-39.94],[68.97,-40.01],[73.97,-40.01],[73.97,-56.01],[49.98,-56.01],[49.98,-40.01],[54.0,-40.01],[54.0,-11.01],[51.0,-11.01],[51.0,-3.01],[59.98,-3.01],[59.98,-4.99],[61.99,-4.99],[61.99,-3.51],[68.97,-3.51],[68.97,-4.99],[73.97,-4.99],[73.97,-11.01],[68.97,-11.01],[68.54,-11.11],[68.23,-11.34],[68.05,-11.65],[67.98,-12.0],[68.05,-12.35],[68.23,-12.66],[68.54,-12.89],[68.97,-12.98],[73.97,-12.98],[73.97,-38.0]]]},"10744":{"o":[[25.0,-0.02],[25.0,-11.01],[27.99,-11.01],[27.99,-39.02],[25.0,-39.02],[25.0,-41.0],[33.0,-41.0],[33.0,-54.0],[25.0,-54.0],[25.0,-65.03],[54.98,-65.03],[54.98,-61.5],[54.9,-61.27],[54.71,-61.09],[54.49,-61.01],[52.21,-61.01],[51.99,-61.09],[51.8,-61.27],[51.72,-61.5],[51.8,-61.77],[51.99,-61.96],[52.21,-62.03],[53.46,-62.03],[53.46,-63.51],[45.47,-63.51],[45.47,-62.03],[46.72,-62.03],[46.98,-61.96],[47.17,-61.77],[47.25,-61.5],[47.17,-61.27],[46.98,-61.09],[46.72,-61.01],[44.48,-61.01],[44.22,-61.09],[44.06,-61.27],[43.99,-61.5],[43.99,-63.02],[26.97,-63.02],[26.97,-56.01],[34.97,-56.01],[34.97,-39.02],[30.0,-39.02],[30.0,-11.01],[35.99,-11.01],[36.22,-10.94],[36.41,-10.75],[36.48,-10.52],[36.48,-6.99],[36.41,-6.77],[36.22,-6.58],[35.99,-6.5],[33.72,-6.5],[33.49,-6.58],[33.3,-6.77],[33.22,-6.99],[33.3,-7.26],[33.49,-7.45],[33.72,-7.53],[34.97,-7.53],[34.97,-9.0],[26.97,-9.0],[26.97,-7.53],[28.22,-7.53],[28.49,-7.45],[28.67,-7.26],[28.75,-6.99],[28.67,-6.77],[28.49,-6.58],[28.22,-6.5],[26.97,-6.5],[26.97,1.99],[11.5,1.99],[11.5,-0.02]],"h":[]},"11388":{"o":[[-0.02,32.2],[-0.32,32.5],[-10.18,32.5],[-10.18,35.0],[-10.25,35.38],[-10.48,35.69],[-10.78,35.91],[-11.16,35.99],[-20.49,35.99],[-20.49,40.2],[-20.64,40.2],[-21.06,40.12],[-21.4,39.86],[-21.59,39.51],[-23.26,34.55],[-22.65,33.98],[-24.43,30.0],[-21.02,30.0],[-20.75,30.04],[-20.49,30.23],[-20.34,30.46],[-20.26,30.76],[-20.26,31.48],[-21.59,31.48],[-20.45,33.98],[-12.19,33.98],[-12.19,31.48],[-13.48,31.48],[-13.44,30.46],[-13.02,30.04],[-12.72,30.0],[-8.66,30.0],[-8.62,29.24],[-8.43,29.05],[-8.17,28.98],[-7.94,29.05],[-7.75,29.24],[-7.68,29.51],[-7.68,30.0],[-2.22,30.0],[-2.22,28.98],[2.18,28.98],[2.18,30.0],[7.64,30.0],[7.64,29.51],[7.71,29.24],[7.9,29.05],[8.17,28.98],[8.4,29.05],[8.58,29.24],[8.66,29.51],[8.66,30.0],[12.72,30.0],[12.98,30.04],[13.25,30.23],[13.4,30.46],[13.44,31.48],[12.15,31.48],[12.15,33.98],[20.45,33.98],[21.55,31.48],[20.26,31.48],[20.3,30.46],[20.49,30.23],[20.71,30.04],[20.98,30.0],[24.39,30.0],[22.61,33.98],[23.22,34.55],[21.59,39.51],[21.36,39.86],[21.02,40.12],[20.64,40.2],[20.49,40.2],[20.49,35.99],[11.16,35.99],[10.78,35.91],[10.44,35.69],[10.21,35.38],[10.14,35.0],[10.14,32.5],[0.28,32.5]],"h":[]},"11069":{"o":[[-23.82,40.5],[23.78,40.5],[23.78,34.97],[22.69,33.98],[24.47,30.0],[25.0,30.0],[25.0,41.98],[-25.0,41.98],[-25.0,30.0],[-24.51,30.0],[-22.73,33.98],[-23.82,34.97]],"h":[]},"03040":{"o":[[9.99,25.94],[23.6,25.94],[23.6,3.96],[9.99,3.96],[9.99,2.56],[25.0,2.56],[25.0,27.35],[9.99,27.35]],"h":[]},"11472":{"o":[[7.54,29.43],[7.47,29.69],[7.32,29.88],[7.05,29.92],[4.25,29.92],[3.98,29.88],[3.83,29.69],[3.75,29.43],[3.75,28.44],[3.83,28.18],[3.98,27.99],[5.08,27.95],[5.08,23.44],[0.38,23.44],[0.0,23.02],[-0.42,23.44],[-5.12,23.44],[-5.12,27.95],[-4.25,27.95],[-4.02,27.99],[-3.83,28.18],[-3.75,28.44],[-3.75,29.43],[-3.83,29.69],[-4.02,29.88],[-4.25,29.92],[-7.05,29.92],[-7.32,29.88],[-7.47,29.69],[-7.54,29.43],[-7.54,23.02],[-7.49,22.66],[-7.29,22.05],[-6.93,21.58],[-6.69,21.4],[-6.07,21.09],[-5.5,21.05],[-5.5,13.92],[-6.25,13.89],[-6.85,13.61],[-7.31,13.2],[-7.48,12.95],[-7.7,12.36],[-7.73,12.03],[-7.7,11.54],[-7.54,11.04],[-7.28,10.63],[-6.9,10.28],[-6.44,10.06],[-6.22,10.09],[-6.1,10.28],[-6.1,11.95],[-3.71,11.95],[-3.45,11.99],[-3.22,12.14],[-3.07,12.37],[-2.99,12.63],[-2.99,20.52],[2.99,20.52],[2.99,12.63],[3.03,12.37],[3.41,11.99],[3.71,11.95],[6.1,11.95],[6.1,10.28],[6.22,10.09],[6.44,10.06],[6.9,10.28],[7.28,10.63],[7.54,11.04],[7.7,11.54],[7.73,12.03],[7.66,12.52],[7.43,12.98],[7.13,13.39],[6.71,13.7],[6.25,13.89],[5.5,13.92],[5.5,21.05],[6.07,21.09],[6.56,21.32],[6.97,21.62],[7.28,22.04],[7.47,22.53],[7.54,23.02]],"h":[]},"G033":{"o":[[28.1,27.67],[27.97,27.99],[27.08,28.2],[26.08,28.83],[25.58,29.45],[25.47,29.9],[21.18,29.9],[20.21,29.73],[20.01,30.04],[20.02,31.21],[20.29,31.45],[21.07,31.48],[21.12,31.74],[19.65,33.28],[19.13,33.51],[17.9,32.92],[15.51,32.92],[14.46,33.48],[13.8,33.31],[12.28,31.74],[12.37,31.45],[13.1,31.45],[13.35,31.28],[13.34,29.89],[13.15,29.72],[12.22,29.9],[10.5,29.84],[10.5,28.35],[10.9,27.59],[11.12,27.43],[12.28,27.96],[13.48,27.43],[14.38,27.96],[14.61,27.96],[15.67,27.43],[16.55,27.96],[16.8,27.96],[17.84,27.43],[18.76,27.96],[19.0,27.96],[20.06,27.43],[20.88,27.93],[21.18,27.96],[22.25,27.43],[23.22,28.25],[24.09,28.57],[24.48,28.5],[25.26,27.87],[26.65,27.4],[27.8,27.4],[28.05,27.53]],"h":[[[14.84,30.0],[14.84,31.73],[18.94,31.73],[18.94,30.0]]]},"G021":{"o":[[-12.15,0.04],[-12.09,2.5],[-12.36,2.98],[-12.91,2.52],[-13.4,2.98],[-13.81,2.55],[-14.08,2.56],[-14.48,2.98],[-14.75,2.62],[-15.13,2.55],[-15.53,2.98],[-15.86,2.56],[-16.14,2.55],[-16.55,2.98],[-16.88,2.56],[-17.16,2.55],[-17.48,2.98],[-17.61,3.0],[-17.78,2.68],[-18.09,2.52],[-18.58,3.0],[-18.74,2.93],[-18.99,2.55],[-19.35,2.62],[-19.51,2.93],[-19.63,2.99],[-19.98,2.56],[-20.27,2.55],[-20.58,2.98],[-20.68,3.0],[-21.0,2.56],[-21.27,2.55],[-21.6,2.98],[-21.71,3.0],[-22.05,2.56],[-22.23,2.52],[-22.7,2.99],[-22.86,2.93],[-23.14,2.55],[-23.4,2.56],[-23.63,2.93],[-23.78,2.99],[-24.04,2.62],[-24.41,2.55],[-24.65,2.93],[-24.81,2.99],[-25.15,2.56],[-25.33,2.52],[-25.81,2.98],[-26.23,2.55],[-26.5,2.56],[-26.88,2.97],[-27.14,2.47],[-27.14,0.45],[-26.86,-0.01],[-26.62,-0.09],[-22.33,-0.12],[-22.15,-0.34],[-22.15,-1.35],[-22.8,-1.82],[-22.9,-2.18],[-22.8,-2.44],[-20.96,-3.55],[-19.89,-3.76],[-18.06,-3.82],[-16.21,-3.51],[-14.58,-2.56],[-14.38,-2.26],[-14.47,-1.82],[-15.31,-1.29],[-15.31,-0.34],[-15.15,-0.13],[-12.39,-0.09]],"h":[[[-19.96,-2.2],[-19.96,-0.16],[-17.28,-0.16],[-17.28,-2.2]]]},"G048":{"o":[[26.84,-8.29],[27.15,-8.51],[34.59,-8.48],[34.8,-8.18],[34.7,-7.7],[33.18,-7.55],[32.97,-7.24],[32.97,-6.69],[33.18,-6.38],[34.0,-6.33],[34.52,-6.11],[34.78,-5.72],[34.78,-5.17],[34.22,-4.53],[33.29,-3.76],[31.9,-3.19],[30.62,-3.07],[28.77,-3.55],[27.64,-4.29],[26.93,-4.98],[26.79,-5.28],[26.81,-5.74],[27.1,-6.13],[27.62,-6.33],[28.35,-6.34],[28.58,-6.51],[28.62,-7.33],[28.4,-7.58],[26.97,-7.64],[26.82,-7.88]],"h":[[[29.96,-7.56],[29.96,-5.91],[32.01,-5.91],[32.01,-7.56]]]},"G034":{"o":[[59.73,1.33],[60.13,0.93],[62.14,0.93],[62.78,1.36],[63.04,1.36],[63.24,1.16],[63.31,-0.07],[63.06,-0.25],[61.95,-0.28],[61.82,-1.03],[61.97,-1.2],[65.61,-1.38],[68.95,-1.2],[69.11,-1.0],[68.96,-0.28],[67.73,-0.22],[67.43,0.05],[67.43,0.92],[67.68,1.32],[68.45,1.39],[68.9,0.93],[70.56,0.9],[70.73,0.69],[70.8,0.07],[71.21,0.52],[71.34,1.36],[72.43,2.61],[74.27,2.85],[74.71,3.38],[74.28,3.78],[71.28,3.78],[69.96,2.98],[69.63,2.92],[69.13,3.61],[68.74,3.77],[68.44,3.61],[68.01,2.96],[67.65,2.88],[67.08,3.64],[66.76,3.77],[66.37,3.52],[66.03,2.96],[65.64,2.88],[65.06,3.64],[64.74,3.77],[64.38,3.55],[63.99,2.93],[63.68,2.88],[63.08,3.64],[62.76,3.77],[62.39,3.58],[62.03,2.96],[61.68,2.88],[61.1,3.64],[60.75,3.77],[60.38,3.58],[59.76,2.61]],"h":[[[64.29,-0.16],[64.29,1.26],[66.81,1.26],[66.81,-0.16]]]},"G047":{"o":[[43.77,-60.4],[43.94,-60.68],[44.25,-60.85],[47.06,-60.85],[47.31,-60.98],[47.44,-61.77],[47.27,-61.99],[45.76,-62.03],[45.48,-62.18],[45.46,-62.7],[45.72,-62.89],[47.45,-62.89],[47.87,-63.0],[48.26,-62.89],[52.84,-62.89],[53.11,-62.65],[53.05,-62.16],[52.82,-62.03],[51.26,-61.98],[51.1,-61.77],[51.1,-61.33],[51.25,-60.99],[51.51,-60.85],[54.32,-60.85],[54.71,-60.53],[54.76,-60.09],[54.57,-59.72],[53.5,-59.02],[52.15,-58.41],[50.87,-58.06],[48.75,-57.94],[46.87,-58.27],[45.16,-58.96],[43.89,-59.87]],"h":[[[48.46,-62.13],[48.46,-60.55],[50.43,-60.55],[50.43,-62.13]]]},"TAPE":{"o":[[36.0,27.25],[42.9,27.25],[42.9,28.0],[36.0,28.0]],"h":[]},"EDGE":{"o":[[33.05,4.25],[36.0,4.25],[36.0,26.4],[33.05,26.4]],"h":[]},"10529":{"o":[[22.01,16.52],[23.49,16.52],[23.49,14.02],[13.48,14.02],[13.48,16.52],[14.99,16.52],[14.96,17.55],[14.54,17.96],[14.24,18.0],[12.0,18.0],[12.0,-0.01],[13.21,-0.01],[13.21,0.52],[14.99,0.52],[14.99,-1.6],[14.5,-1.71],[15.49,-3.46],[15.68,-3.57],[15.9,-3.53],[15.98,-3.3],[15.98,0.94],[15.94,1.24],[15.79,1.47],[15.53,1.66],[15.26,1.7],[13.21,1.7],[13.21,12.16],[13.25,12.43],[13.44,12.58],[13.71,12.66],[23.3,12.66],[23.56,12.58],[23.71,12.43],[23.79,12.16],[23.79,1.7],[21.74,1.7],[21.48,1.66],[21.21,1.47],[21.06,1.24],[20.98,0.94],[20.98,-3.3],[21.1,-3.53],[21.32,-3.57],[21.51,-3.46],[22.5,-1.71],[22.01,-1.6],[22.01,0.52],[23.79,0.52],[23.79,-0.01],[25.0,-0.01],[25.0,18.0],[22.73,18.0],[22.46,17.96],[22.05,17.55]],"h":[]},"11359":{"o":[[39.97,19.05],[40.01,19.03],[40.01,21.74],[38.49,22.25],[35.99,22.25],[35.99,21.74],[24.01,21.74],[24.01,22.25],[16.01,22.25],[16.01,21.74],[4.24,21.74],[4.24,22.25],[0.5,22.25],[0.15,22.1],[0.0,21.75],[0.0,18.22],[0.51,18.22],[0.51,4.0],[0.0,4.0],[0.0,-4.0],[0.51,-4.0],[0.51,-18.27],[0.0,-18.27],[0.0,-21.76],[0.15,-22.1],[0.5,-22.25],[4.24,-22.25],[4.24,-21.78],[16.01,-21.78],[16.01,-22.25],[24.01,-22.25],[24.01,-21.78],[35.99,-21.78],[35.99,-22.25],[38.49,-22.25],[40.01,-21.78],[40.01,-19.03],[39.97,-19.05],[39.91,-18.75],[39.74,-18.5],[39.34,-18.28],[22.97,-18.27],[22.38,-18.15],[21.91,-17.83],[21.59,-17.35],[21.5,-17.07],[21.48,-16.14],[21.59,-15.75],[21.93,-15.25],[23.09,-14.46],[23.78,-13.74],[24.31,-12.89],[24.51,-12.43],[24.76,-11.44],[24.8,-10.44],[24.63,-9.46],[24.48,-8.98],[24.02,-8.07],[23.82,-7.83],[23.59,-7.64],[23.06,-7.42],[22.48,-7.41],[22.2,-7.49],[21.93,-7.64],[21.51,-8.06],[21.37,-8.31],[21.26,-8.87],[21.36,-9.45],[21.76,-10.35],[21.8,-10.68],[21.72,-11.32],[21.41,-11.89],[21.18,-12.14],[20.9,-12.34],[20.29,-12.57],[19.64,-12.57],[19.03,-12.34],[18.75,-12.14],[18.34,-11.62],[18.21,-11.32],[18.12,-10.68],[18.27,-10.04],[18.57,-9.45],[18.67,-8.87],[18.56,-8.31],[18.23,-7.83],[17.73,-7.49],[17.44,-7.41],[16.87,-7.42],[16.34,-7.64],[16.11,-7.83],[15.66,-8.52],[15.29,-9.46],[15.13,-10.44],[15.17,-11.44],[15.42,-12.43],[15.86,-13.33],[16.47,-14.12],[16.84,-14.46],[17.84,-15.13],[18.13,-15.41],[18.34,-15.75],[18.46,-16.38],[18.5,-16.36],[18.5,-16.79],[18.46,-16.76],[18.34,-17.35],[18.02,-17.83],[17.54,-18.15],[16.98,-18.27],[5.44,-18.24],[5.15,-18.15],[4.68,-17.83],[4.36,-17.35],[4.24,-16.78],[4.24,16.76],[4.36,17.35],[4.68,17.83],[5.16,18.15],[5.74,18.27],[5.73,18.22],[16.97,18.22],[16.96,18.27],[17.26,18.24],[17.8,18.01],[18.2,17.6],[18.43,17.07],[18.46,16.73],[18.5,16.74],[18.5,16.32],[18.46,16.34],[18.34,15.75],[18.0,15.25],[16.84,14.46],[16.14,13.74],[15.61,12.89],[15.27,11.94],[15.17,11.44],[15.13,10.44],[15.29,9.46],[15.66,8.52],[16.11,7.83],[16.34,7.64],[16.87,7.42],[17.44,7.41],[17.73,7.49],[18.23,7.83],[18.56,8.31],[18.67,8.87],[18.57,9.45],[18.27,10.04],[18.12,10.68],[18.21,11.32],[18.34,11.62],[18.75,12.14],[19.03,12.34],[19.64,12.57],[20.29,12.57],[20.9,12.34],[21.18,12.14],[21.41,11.89],[21.72,11.32],[21.8,10.68],[21.76,10.35],[21.28,9.16],[21.26,8.87],[21.37,8.31],[21.69,7.83],[21.93,7.64],[22.2,7.49],[22.77,7.39],[23.34,7.5],[23.59,7.64],[24.02,8.07],[24.48,8.98],[24.63,9.46],[24.8,10.44],[24.81,10.94],[24.66,11.94],[24.51,12.43],[24.07,13.33],[23.46,14.11],[22.69,14.76],[21.93,15.25],[21.59,15.75],[21.48,16.14],[21.5,17.07],[21.72,17.6],[22.13,18.01],[22.67,18.24],[22.97,18.27],[22.95,18.22],[39.2,18.22],[39.18,18.27],[39.49,18.33],[39.74,18.5],[39.91,18.75]],"h":[]},"11274":{"o":[[82.5,5.99],[32.51,5.99],[32.51,75.92],[26.49,75.92],[26.49,3.98],[-26.49,3.98],[-26.49,75.92],[-32.48,75.92],[-32.48,5.99],[-82.5,5.99],[-82.5,0.0],[82.5,0.0]],"h":[]},"10296":{"o":[[85.77,6.46],[85.76,5.86],[85.57,5.27],[85.19,4.7],[84.73,4.36],[86.17,1.86],[86.89,2.35],[87.5,3.0],[87.97,3.59],[88.3,4.25],[88.52,4.96],[88.69,6.45],[88.6,9.55],[88.13,10.98],[87.79,11.54],[86.9,12.52],[85.78,13.24],[85.17,13.47],[83.67,13.69],[15.09,13.69],[12.97,11.56],[11.56,13.0],[13.69,15.13],[13.69,83.71],[13.61,84.58],[13.49,85.1],[13.07,86.11],[12.44,87.01],[12.06,87.4],[11.18,88.03],[10.39,88.41],[9.55,88.64],[8.68,88.71],[6.18,88.71],[5.31,88.64],[4.47,88.41],[3.68,88.03],[2.96,87.54],[2.35,86.93],[1.86,86.21],[4.36,84.77],[4.7,85.19],[5.12,85.53],[5.59,85.74],[6.07,85.83],[6.54,85.8],[6.99,85.66],[7.4,85.42],[7.75,85.1],[8.03,84.7],[8.23,84.24],[8.23,83.18],[8.02,82.7],[7.74,82.31],[7.39,82.0],[6.99,81.78],[6.55,81.66],[6.08,81.63],[5.6,81.71],[5.12,81.89],[4.7,82.23],[4.36,82.65],[0.0,80.15],[0.0,77.0],[8.68,74.69],[8.68,58.35],[0.0,56.0],[0.0,50.01],[4.36,46.75],[4.7,47.2],[5.12,47.54],[5.61,47.72],[6.09,47.8],[6.55,47.77],[6.99,47.65],[7.38,47.44],[7.72,47.13],[8.01,46.74],[8.23,46.25],[8.26,45.72],[8.23,45.15],[8.03,44.69],[7.74,44.3],[7.38,43.99],[6.97,43.76],[6.52,43.63],[6.05,43.61],[5.58,43.69],[5.12,43.9],[4.7,44.21],[4.36,44.66],[1.82,43.18],[0.0,40.0],[0.0,37.0],[8.68,34.65],[8.68,32.34],[0.0,29.99],[0.0,27.3],[4.36,24.76],[4.7,25.17],[5.12,25.51],[5.59,25.73],[6.07,25.81],[6.54,25.78],[6.99,25.64],[7.4,25.41],[7.75,25.09],[8.03,24.69],[8.23,24.23],[8.26,23.7],[8.23,23.16],[8.02,22.69],[7.74,22.29],[7.39,21.98],[6.99,21.77],[6.55,21.64],[6.08,21.62],[5.6,21.7],[5.12,21.88],[4.7,22.22],[4.36,22.63],[0.0,20.13],[0.0,2.01],[0.12,1.24],[0.56,0.6],[1.21,0.16],[1.97,0.0],[20.09,0.0],[22.63,4.36],[22.22,4.7],[21.88,5.16],[21.66,5.61],[21.57,6.08],[21.6,6.54],[21.74,6.99],[22.29,7.75],[22.67,8.03],[23.13,8.23],[23.69,8.3],[24.23,8.23],[24.71,8.02],[25.11,7.74],[25.41,7.4],[25.63,7.0],[25.75,6.57],[25.77,6.11],[25.7,5.63],[25.51,5.16],[25.17,4.7],[24.72,4.36],[27.26,0.0],[29.99,0.0],[32.3,8.68],[34.65,8.68],[37.0,0.0],[40.0,0.0],[43.18,1.82],[44.62,4.36],[44.21,4.7],[43.86,5.16],[43.68,5.62],[43.6,6.1],[43.63,6.57],[43.75,7.01],[43.97,7.41],[44.28,7.76],[44.67,8.04],[45.15,8.23],[45.68,8.3],[46.34,8.19],[46.89,7.91],[47.33,7.5],[47.63,6.99],[47.78,6.42],[47.76,5.82],[47.56,5.24],[47.16,4.7],[46.75,4.36],[49.97,0.0],[56.0,0.0],[58.31,8.68],[74.65,8.68],[77.0,0.0],[80.11,0.0],[82.65,4.36],[82.19,4.7],[81.85,5.16],[81.59,6.11],[81.61,6.57],[81.74,7.0],[81.95,7.4],[82.26,7.74],[82.66,8.02],[83.14,8.23],[83.67,8.3],[84.34,8.19],[84.89,7.91],[85.33,7.51],[85.62,7.02]],"h":[]}};
+/* محرّك الكرتن وول: نفس مقاطع المصنّع من الشباك الصغير للمبنى الكامل.
+   الإحداثيات بالملم: u عالعرض، v عالارتفاع، n لبرّا. n = 0 هو وجه القائم يلي بيقعد عليه الغاسكيت (ظهر القائم عند −80، ووجه الغطاء عند +42). */
+const T = THREE;
+const PHONE = Math.min(screen.width, screen.height) < 700;
+const NEAR_MAX = PHONE ? 20 : 44;
+
+/* ---------- قوالب الهندسة: موضع ثابت + اتجاه تمدّد، فالقالب الواحد بيخدم أي مقاس بلا ما تنمطّ الزوايا ---------- */
+class TB {
+  constructor(){ this.p = []; this.n = []; this.d = []; this.c = []; }
+  tri(a, b, c, na, nb, nc, col){           // كل نقطة [x,y,z,dx,dy]
+    const w = (q) => [q[0] + q[3] * 500, q[1] + q[4] * 500, q[2]], A = w(a), B = w(b), C = w(c);
+    const e1 = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], e2 = [C[0] - A[0], C[1] - A[1], C[2] - A[2]];
+    const g = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+    const m = [na[0] + nb[0] + nc[0], na[1] + nb[1] + nc[1], na[2] + nb[2] + nc[2]];
+    const seq = g[0] * m[0] + g[1] * m[1] + g[2] * m[2] < 0 ? [[a, na], [c, nc], [b, nb]] : [[a, na], [b, nb], [c, nc]];
+    seq.forEach(([q, nn]) => { this.p.push(q[0], q[1], q[2]); this.d.push(q[3], q[4], 0); this.n.push(...nn); this.c.push(...col); });
+  }
+  quad(a, b, c, d, na, nb, nc, nd, col){ this.tri(a, b, c, na, nb, nc, col); this.tri(a, c, d, na, nc, nd, col); }
+  geo(){
+    const g = new T.BufferGeometry(), f = (a, n) => new T.BufferAttribute(new Float32Array(a), n);
+    g.setAttribute('position', f(this.p, 3)); g.setAttribute('normal', f(this.n, 3)); g.setAttribute('aDir', f(this.d, 3)); g.setAttribute('color', f(this.c, 3)); return g;
+  }
+}
+const R2 = Math.SQRT1_2, INSET = 25.35;   // خلوص العارضة عن القائم
+const MAPS = {
+  L: { P: (e, s, n) => [s, 0, n, -1, e], N: (a, b) => [a, 0, b], C: (e) => [0, e, 0] },
+  R: { P: (e, s, n) => [s, 0, n, 1, e], N: (a, b) => [a, 0, b], C: (e) => [0, e, 0] },
+  B: { P: (e, s, n) => [-INSET * e, s, n, e, -1], N: (a, b) => [0, a, b], C: (e) => [e, 0, 0] },
+  T: { P: (e, s, n) => [-INSET * e, s, n, e, 1], N: (a, b) => [0, a, b], C: (e) => [e, 0, 0] },
+  r0: { P: (e, s, n) => [-e * s, s, n, e, -1], N: (a, b) => [0, a, b], C: (e) => [e * R2, R2, 0] },
+  r1: { P: (e, s, n) => [-s, -e * s, n, 1, e], N: (a, b) => [-a, 0, b], C: (e) => [-R2, e * R2, 0] },
+  r2: { P: (e, s, n) => [-e * s, -s, n, e, 1], N: (a, b) => [0, -a, b], C: (e) => [e * R2, -R2, 0] },
+  r3: { P: (e, s, n) => [s, -e * s, n, -1, e], N: (a, b) => [a, 0, b], C: (e) => [R2, e * R2, 0] },
+};
+const RING = ['r0', 'r1', 'r2', 'r3'];
+// حلقات المقطع مع إزاحة أو قلب
+function loopsOf(name, o){
+  o = o || {}; const S = SEC[name], f = (L) => { const r = L.map(([s, n]) => [(o.flip ? -s : s) + (o.ds || 0), n + (o.dn || 0)]); return o.flip ? r.reverse() : r; };
+  return [f(S.o), ...S.h.map(f)];
+}
+const rectLoop = (s0, n0, s1, n1) => [[[s0, n0], [s1, n0], [s1, n1], [s0, n1]]];
+function addBar(tb, loops, kind, col, o){
+  o = o || {}; const M = MAPS[kind], side = col.map(x => x * (o.side || 1)), cap = col.map(x => Math.min(1.25, x * (o.cap || 1.12)));
+  loops.forEach(L => {
+    const k = L.length, en = L.map((a, i) => { const b = L[(i + 1) % k], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; return [dy / l, -dx / l]; });
+    const vn = (i, j) => { const a = en[i], b = en[j]; if(a[0] * b[0] + a[1] * b[1] < 0.8) return a; const x = a[0] + b[0], y = a[1] + b[1], l = Math.hypot(x, y); return [x / l, y / l]; };
+    for(let i = 0; i < k; i++){ const j = (i + 1) % k, a = L[i], b = L[j], na = vn(i, (i + k - 1) % k), nb = vn(i, j), NA = M.N(...na), NB = M.N(...nb);
+      tb.quad(M.P(-1, ...a), M.P(-1, ...b), M.P(1, ...b), M.P(1, ...a), NA, NB, NB, NA, side); }
+  });
+  if(o.nocap) return tb;
+  const v2 = loops.map(L => L.map(q => new T.Vector2(q[0], q[1]))), tri = T.ShapeUtils.triangulateShape(v2[0], v2.slice(1)), all = [].concat(...loops);
+  // وجه القص راجع شعرة لجوّا حتى ما يبيّن خط وهمي وين بتلتقي قطعتين على نفس الامتداد
+  [-1, 1].forEach(e => { const N = M.C(e), Q = (q) => { const r = M.P(e, ...q); return [r[0] - N[0] * 0.12, r[1] - N[1] * 0.12, r[2], r[3], r[4]]; }; tri.forEach(t => tb.tri(Q(all[t[0]]), Q(all[t[1]]), Q(all[t[2]]), N, N, N, cap)); });
+  return tb;
+}
+// وجه المقطع المقصوص (لزر «مقطع»): شريحة أفقية عند v = 0
+function addSlice(tb, loops, kind, col){
+  const M = MAPS[kind], v2 = loops.map(L => L.map(q => new T.Vector2(q[0], q[1]))), tri = T.ShapeUtils.triangulateShape(v2[0], v2.slice(1)), all = [].concat(...loops), N = [0, 1, 0];
+  const P = (q) => { const r = M.P(0, q[0], q[1]); return [r[0], 0, r[2], r[3], 0]; };
+  tri.forEach(t => tb.tri(P(all[t[0]]), P(all[t[1]]), P(all[t[2]]), N, N, N, col)); return tb;
+}
+function addBox(tb, x0, x1, y0, y1, z0, z1, col, edge){
+  const v = (x, y, z) => [x[1], y[1], z, x[0], y[0]], E = edge || col;
+  const f = (a, b, c, d, n, k) => tb.quad(a, b, c, d, n, n, n, n, k);
+  f(v(x0, y0, z1), v(x1, y0, z1), v(x1, y1, z1), v(x0, y1, z1), [0, 0, 1], col); f(v(x0, y0, z0), v(x1, y0, z0), v(x1, y1, z0), v(x0, y1, z0), [0, 0, -1], col);
+  f(v(x0, y0, z0), v(x0, y0, z1), v(x0, y1, z1), v(x0, y1, z0), [-1, 0, 0], E); f(v(x1, y0, z0), v(x1, y0, z1), v(x1, y1, z1), v(x1, y1, z0), [1, 0, 0], E);
+  f(v(x0, y0, z0), v(x1, y0, z0), v(x1, y0, z1), v(x0, y0, z1), [0, -1, 0], E); f(v(x0, y1, z0), v(x1, y1, z0), v(x1, y1, z1), v(x0, y1, z1), [0, 1, 0], E); return tb;
+}
+const inset = (s) => [[-1, s], [1, -s], [-1, s], [1, -s]];
+// هندسة جاهزة من three بنفس صيغة القوالب
+function plain(g, col, fn){ g = g.index ? g.toNonIndexed() : g; if(fn) fn(g); const n = g.attributes.position.count, c = new Float32Array(n * 3); for(let i = 0; i < n; i++){ c[i * 3] = col[0]; c[i * 3 + 1] = col[1]; c[i * 3 + 2] = col[2]; }
+  const r = new T.BufferGeometry(); r.setAttribute('position', g.attributes.position); r.setAttribute('normal', g.attributes.normal); r.setAttribute('color', new T.BufferAttribute(c, 3)); r.setAttribute('aDir', new T.BufferAttribute(new Float32Array(n * 3), 3)); return r; }
+function merge(list){ const r = new T.BufferGeometry(); ['position', 'normal', 'aDir', 'color'].forEach(k => { const n = list.reduce((s, g) => s + g.attributes[k].array.length, 0), a = new Float32Array(n); let i = 0; list.forEach(g => { a.set(g.attributes[k].array, i); i += g.attributes[k].array.length; }); r.setAttribute(k, new T.BufferAttribute(a, 3)); }); return r; }
+// تثبيت القالب على مقاس حقيقي (للوحدة يلي عم تنفحص)
+function bake(tpl, w, h){ const g = tpl.clone(), p = g.attributes.position, d = g.attributes.aDir; for(let i = 0; i < p.count; i++) p.setXY(i, p.getX(i) + d.getX(i) * w / 2, p.getY(i) + d.getY(i) * h / 2); g.deleteAttribute('aDir'); g.computeBoundingBox(); g.computeBoundingSphere(); return g; }
+
+/* ---------- ألوان ومواد ---------- */
+const W1 = [1, 1, 1], C_GK = [0.115, 0.125, 0.135], C_SI = [0.2, 0.215, 0.23], C_SP = [0.62, 0.65, 0.67], C_ST = [0.78, 0.8, 0.82], C_BLK = [0.16, 0.17, 0.18], C_EDGE = [0.36, 0.62, 0.5];
+const FINISH = { nat: { t: 'أنودايز طبيعي', c: 0x9ba1a5, m: 0.8, r: 0.38 }, grey: { t: 'رمادي أنتراسيت', c: 0x4a5157, m: 0.45, r: 0.44 }, black: { t: 'أسود مطفي', c: 0x26282a, m: 0.35, r: 0.5 }, bronze: { t: 'برونزي', c: 0x7a6148, m: 0.6, r: 0.4 }, white: { t: 'أبيض', c: 0xf1f2f0, m: 0.08, r: 0.45 } };
+const GLASS = { clear: { t: 'شفاف', c: 0xa9cfd2, o: 0.12, e: 1.25 }, grey: { t: 'رمادي', c: 0x4d5a60, o: 0.46, e: 1.25 }, blue: { t: 'أزرق عاكس', c: 0x2f5f7d, o: 0.5, e: 1.7 }, green: { t: 'أخضر', c: 0x4d8a78, o: 0.4, e: 1.3 } };
+const STRETCH = ['#include <common>', '#include <common>\nattribute vec3 aDir, iLen;'], STRETCH2 = ['#include <begin_vertex>', 'vec3 transformed = (position + aDir * vec3(iLen.xy, 0.0) * 0.5) * (1.0 - iLen.z);'];
+const stretch = (sh) => { sh.vertexShader = sh.vertexShader.replace(...STRETCH).replace(...STRETCH2); };
+const glassFrag = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );',
+  '// زجاج مزدوج: أربع وجوه عاكسة مو وجه واحد\nvec3 mzS = (reflectedLight.directSpecular + reflectedLight.indirectSpecular) * 2.6; float mzR = clamp(max(mzS.r, max(mzS.g, mzS.b)), 0.0, 0.9); float mzE = vColor.r < 0.6 ? 0.5 : 0.0; float mzA = clamp(max(diffuseColor.a + mzE, mzR), 0.02, 1.0); vec3 mzD = outgoingLight - mzS; gl_FragColor = vec4(mzD * min(1.0, (diffuseColor.a + mzE) / mzA) + mzS / mzA, mzA);'); };
+function mats(){
+  const std = (o) => { const m = new T.MeshStandardMaterial(Object.assign({ vertexColors: true, side: T.DoubleSide }, o)); return m; };
+  const make = () => ({
+    al: std({ color: FINISH.nat.c, metalness: 0.8, roughness: 0.38 }), gk: std({ metalness: 0, roughness: 0.82, envMapIntensity: 0.6 }), st: std({ metalness: 0.85, roughness: 0.32 }),
+    gl: std({ color: GLASS.clear.c, metalness: 0, roughness: 0.03, transparent: true, opacity: 0.12, depthWrite: false, envMapIntensity: 1.25 }),
+    sg: std({ color: 0x1c2a33, metalness: 0.1, roughness: 0.08, envMapIntensity: 1.3 }), wl: std({ color: 0x9c8238, metalness: 0, roughness: 1, envMapIntensity: 0.5 }), cn: std({ color: 0x7d7a72, metalness: 0, roughness: 0.95, envMapIntensity: 0.6 }) });
+  const solo = make(), inst = make();
+  Object.keys(inst).forEach(k => { inst[k].onBeforeCompile = k === 'gl' ? (sh) => { stretch(sh); glassFrag(sh); } : (sh) => { stretch(sh); }; });
+  solo.gl.onBeforeCompile = (sh) => { glassFrag(sh); };
+  return { solo, inst };
+}
+const M = mats();
+function depthMat(){ const m = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, side: T.DoubleSide }); m.onBeforeCompile = (sh) => { stretch(sh); }; return m; }
+const DM = depthMat();
+// الألوان بتتحوّل لخطّي حتى يطلع الرمادي والأسود غامقين متل الدهان الحقيقي
+function setFinish(k){ const f = FINISH[k]; [M.solo.al, M.inst.al].forEach(m => { m.color.setHex(f.c); if(k !== 'nat') m.color.convertSRGBToLinear(); m.metalness = f.m; m.roughness = f.r; }); }
+function setGlass(k){ const g = GLASS[k]; [M.solo.gl, M.inst.gl].forEach(m => { m.color.setHex(g.c).convertSRGBToLinear(); m.opacity = g.o; m.envMapIntensity = g.e; }); }
+
+/* ---------- القطع: الاسم والرقم والمصدر بصفحة كتالوج المصنّع (الترقيم المطبوع) ---------- */
+const PART = {
+  mul: ['قائم الكرتن وول 50×80', '13794', 'ص 13'], tra: ['عارضة الكرتن وول 50×80', '13794', 'ص 13'], con: ['وصلة العارضة بالقائم', '11359', 'ص 13'], adp: ['أدابتور بليت الضغط', '11472', 'ص 16'], pp: ['بليت الضغط', '11388', 'ص 14'], cap: ['الغطاء الخارجي', '11069', 'ص 14'],
+  g33: ['غاسكيت خارجي لبليت الضغط', 'GE-G-033', 'ص 92'], g21: ['غاسكيت داخلي للقائم والعارضة', 'GE-G-021', 'ص 92'], g48: ['غاسكيت الفريم', 'GE-G-048', 'ص 94'], g47: ['غاسكيت الفريم الداخلي', 'GE-G-047', 'ص 94'], g34: ['غاسكيت الدرفة', 'GE-G-034', 'ص 94'],
+  frm: ['فريم الفتحة', '10744', 'ص 18'], sas: ['درفة الفتحة', '13212', 'ص 18'], ch: ['قناة تعبئة الجيب', '03040', 'ص 94'], clt: ['زاوية تجميع الدرفة', '10296', 'ص 38'], clp: ['كلبس زجاج السبندرل', '10529', 'ص 16'], brk: ['براكيت التثبيت على البيتون', '11274', 'ص 38'],
+  igu: ['زجاج مزدوج 24 ملم (6 + 12 + 6)', '', 'ص 92'], spg: ['زجاج السبندرل المفرد 6 ملم', '', 'ص 95'], spc: ['فاصل الزجاج والسيليكون الثانوي', '', 'ص 92'], sty: ['ستاي آرم احتكاكي', 'GE-STAY ARM', 'ص 71'], hnd: ['مسكة القفل', 'GE-LOCKING SYSTEM', 'ص 71'], lck: ['جسم القفل', 'GE-LOCKING SYSTEM', 'ص 93'],
+  s1: ['براغي بليت الضغط', '', 'ص 92'], s2: ['براغي العارضة بالوصلة', '', 'ص 92'], s3: ['براغي الوصلة بالقائم', '', 'ص 92'], s4: ['براغي الفريم', '', 'ص 93'], anc: ['براغي التثبيت بالبيتون', '', 'ص 95'], blt: ['برغي البراكيت النافذ', '', 'ص 95'], wol: ['صوف صخري 50 ملم', '', 'ص 95'], sht: ['صاج ألمنيوم', '', 'ص 95'], edg: ['شريط حافة الزجاج', '', 'ص 94'], blk: ['قواعد الزجاج', '', 'ص 92'],
+};
+const ILLU = { sty: 'طول الستاي وزاويته توضيحيين', hnd: 'شكل المسكة من رسمة الكتالوج وطولها توضيحي', s1: 'تباعد البراغي توضيحي', brk: 'ارتفاع البراكيت توضيحي', anc: 'المقاس حسب الرسمة', wol: '', lck: 'طول جسم القفل توضيحي' };
+
+/* ---------- قوالب الدرجة القريبة (نفس مقاطع المصنّع) والبعيدة (نفس الشكل الخارجي بأقل مثلثات) ---------- */
+const FX = { x0: 3.2, x1: 9.2, y0: 21.2, y1: 27.2 };        // وجوه الزجاج المزدوج من رسمة التفصيل 4
+function iguInto(gl, st, gk, s){
+  const [a, b, c, d] = inset(s); addBox(gl, a, b, c, d, FX.x0, FX.x1, W1, C_EDGE); addBox(gl, a, b, c, d, FX.y0, FX.y1, W1, C_EDGE);
+  RING.forEach(k => { addBar(st, rectLoop(s + 3.7, 9.3, s + 7.9, 21.1), k, C_SP); addBar(gk, rectLoop(s + 0.8, 9.3, s + 3.7, 21.1), k, C_SI); });
+}
+const TPL = {}, SLICE = {};
+function buildTemplates(){
+  const t = () => new TB(), set = (n, o) => { TPL[n] = {}; Object.keys(o).forEach(k => { if(o[k].p.length) TPL[n][k] = o[k].geo(); }); }, sl = (n, o) => { SLICE[n] = {}; Object.keys(o).forEach(k => { if(o[k].p.length) SLICE[n][k] = o[k].geo(); }); };
+  [['mul', 'L'], ['tra', 'B']].forEach(([n, k]) => { const al = t(), gk = t(); ['13794', '11472', '11388', '11069'].forEach(p => addBar(al, loopsOf(p), k, W1)); [0, 1].forEach(f => addBar(gk, loopsOf('G033', { flip: !!f }), k, C_GK)); set(n, { al, gk }); });
+  { const gl = t(), st = t(), gk = t(); RING.forEach(k => addBar(gk, loopsOf('G021', { flip: true }), k, C_GK)); iguInto(gl, st, gk, 10); set('fix', { gk, st, gl }); }
+  { const al = t(), gk = t(); RING.forEach(k => { addBar(al, loopsOf('10744'), k, W1); addBar(al, loopsOf('03040'), k, W1); addBar(gk, loopsOf('G047'), k, C_GK); addBar(gk, loopsOf('G048'), k, C_GK); }); set('vF', { al, gk }); }
+  { const al = t(), gk = t(), gl = t(), st = t(); RING.forEach(k => { addBar(al, loopsOf('13212'), k, W1); addBar(gk, loopsOf('G034'), k, C_GK); addBar(gk, loopsOf('TAPE'), k, C_SI); }); iguInto(gl, st, gk, 36.1); set('vS', { al, gk, st, gl }); }
+  { const al = t(), gk = t(), sg = t(), wl = t(); RING.forEach(k => { addBar(al, loopsOf('10529'), k, W1); addBar(gk, loopsOf('G021', { flip: true, dn: 18 }), k, C_GK); }); const [a, b, c, d] = inset(10); addBox(sg, a, b, c, d, FX.y0, FX.y1, W1, [0.6, 0.75, 0.7]); const q = inset(25.5); addBox(al, ...q, -39, -37.5, [0.9, 0.9, 0.9]); addBox(wl, ...q, -89, -39.1, W1); set('sp', { al, gk, sg, wl }); }
+  // إغلاق الجيب عند أطراف الواجهة بنفس القناة 03040
+  [['cL', 'L', true], ['cB', 'B', true]].forEach(([n, k, f]) => { const al = t(); addBar(al, loopsOf('03040', { flip: f }), k, W1); set(n, { al }); });
+  [['cR', 'L', false], ['cT', 'B', false]].forEach(([n, k, f]) => { const al = t(); addBar(al, loopsOf('03040', { flip: f }), k, W1); set(n, { al }); });
+  // بعيد
+  [['FM', 'L'], ['FT', 'B']].forEach(([n, k]) => { const al = t(), gk = t(); addBar(al, rectLoop(-25, 30, 25, 42), k, W1); addBar(al, rectLoop(-25, -80, 25, 0), k, W1); addBar(gk, rectLoop(-24, 0, 24, 30), k, C_GK); set(n, { al, gk }); });
+  { const gl = t(); const [a, b, c, d] = inset(10); addBox(gl, a, b, c, d, 9, 21, W1, C_EDGE); set('FF', { gl }); }
+  { const al = t(); RING.forEach(k => { addBar(al, rectLoop(25, -65, 33, -8), k, W1); }); set('FV', { al }); }
+  { const al = t(), gl = t(); RING.forEach(k => { addBar(al, rectLoop(31, 28, 43, 30), k, W1); addBar(al, rectLoop(48, -58, 76, 0), k, W1); addBar(al, rectLoop(31, -2, 33, 30), k, W1); }); const [a, b, c, d] = inset(36); addBox(gl, a, b, c, d, 9, 21, W1, C_EDGE); set('FS', { al, gl }); }
+  { const sg = t(); const [a, b, c, d] = inset(10); addBox(sg, a, b, c, d, 18, 27, W1); set('FP', { sg }); }
+  // شرائح القصّ
+  { const al = t(), gk = t(); ['13794', '11472', '11388', '11069'].forEach(p => addSlice(al, loopsOf(p), 'L', W1)); [0, 1].forEach(f => addSlice(gk, loopsOf('G033', { flip: !!f }), 'L', C_GK)); sl('mul', { al, gk }); }
+  const iguS = (gl, st, gk, s) => ['r1', 'r3'].forEach(k => { addSlice(st, rectLoop(s + 3.7, 9.3, s + 7.9, 21.1), k, C_SP); addSlice(gk, rectLoop(s + 0.8, 9.3, s + 3.7, 21.1), k, C_SI); });
+  const paneS = (tb, s, z0, z1) => { const N = [0, 1, 0], q = (x, z) => [x[1], 0, z, x[0], 0], a = [-1, s], b = [1, -s]; tb.quad(q(a, z0), q(b, z0), q(b, z1), q(a, z1), N, N, N, N, [0.42, 0.7, 0.62]); };
+  { const gk = t(), st = t(), sg = t(); ['r1', 'r3'].forEach(k => addSlice(gk, loopsOf('G021', { flip: true }), k, C_GK)); iguS(null, st, gk, 10); paneS(gk, 10, FX.x0, FX.x1); paneS(gk, 10, FX.y0, FX.y1); sl('fix', { gk, st, sg }); }
+  { const al = t(), gk = t(), st = t(); ['r1', 'r3'].forEach(k => { ['10744', '03040', '13212'].forEach(p => addSlice(al, loopsOf(p), k, W1)); ['G047', 'G048', 'G034'].forEach(p => addSlice(gk, loopsOf(p), k, C_GK)); addSlice(gk, loopsOf('TAPE'), k, C_SI); }); iguS(null, st, gk, 36.1); paneS(gk, 36.1, FX.x0, FX.x1); paneS(gk, 36.1, FX.y0, FX.y1); sl('v', { al, gk, st }); }
+  { const al = t(), gk = t(), wl = t(); ['r1', 'r3'].forEach(k => { addSlice(al, loopsOf('10529'), k, W1); addSlice(gk, loopsOf('G021', { flip: true, dn: 18 }), k, C_GK); }); paneS(gk, 10, FX.y0, FX.y1); paneS(wl, 25.5, -89, -39); sl('sp', { al, gk, wl }); }
+  { const h = handleGeo(); TPL.hd = { st: h }; TPL.a1 = { st: bar(1, 5.2) }; TPL.a2 = { st: bar(1, 3.2) }; }
+}
+// شريحة ستاي: طول 1 (بيتمدّد بالـ iLen) بعرض 18 وسماكة t — محور الطول v
+function bar(_, t){ const tb = new TB(), k = 10, r = 9, P = (e, i) => { const a = Math.PI * i / k; return [0, e * Math.sin(a) * r, Math.cos(a) * r, 0, e]; };
+  for(const x of [-t / 2, t / 2]){ const N = [Math.sign(x), 0, 0], q = (p) => [x, p[1], p[2], p[3], p[4]]; [-1, 1].forEach(e => { for(let i = 0; i < k; i++) tb.tri(q([0, 0, 0, 0, e]), q(P(e, i)), q(P(e, i + 1)), N, N, N, C_ST); }); tb.quad(q([0, 0, r, 0, -1]), q([0, 0, r, 0, 1]), q([0, 0, -r, 0, 1]), q([0, 0, -r, 0, -1]), N, N, N, N, C_ST); }
+  const s = (p, x) => [x, p[1], p[2], p[3], p[4]]; [-1, 1].forEach(e => { for(let i = 0; i < k; i++){ const a = P(e, i), b = P(e, i + 1), na = [0, a[1] / r, a[2] / r], nb = [0, b[1] / r, b[2] / r]; tb.quad(s(a, -t / 2), s(b, -t / 2), s(b, t / 2), s(a, t / 2), na, nb, nb, na, C_ST); } });
+  [-1, 1].forEach(z => { const N = [0, 0, z]; tb.quad([-t / 2, 0, z * r, 0, -1], [t / 2, 0, z * r, 0, -1], [t / 2, 0, z * r, 0, 1], [-t / 2, 0, z * r, 0, 1], N, N, N, N, C_ST); });
+  return tb.geo(); }
+function rrect(w, h, r){ const s = new T.Shape(), x = -w / 2, y = -h / 2; s.moveTo(x + r, y); s.lineTo(x + w - r, y); s.quadraticCurveTo(x + w, y, x + w, y + r); s.lineTo(x + w, y + h - r); s.quadraticCurveTo(x + w, y + h, x + w - r, y + h); s.lineTo(x + r, y + h); s.quadraticCurveTo(x, y + h, x, y + h - r); s.lineTo(x, y + r); s.quadraticCurveTo(x, y, x + r, y); return s; }
+// المسكة: القاعدة 26 ملم والرقبة المخروطية من تفصيل 3، والذراع من رسمة الإكسسوار. الأصل عند سطح الدرفة
+function handleGeo(){
+  const ex = (s, d, b) => new T.ExtrudeGeometry(s, { depth: d, bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 2, curveSegments: 5, steps: 1 });
+  const base = plain(ex(rrect(50, 24, 7), 8, 1), C_BLK, g => { g.rotateX(-Math.PI / 2); g.translate(0, 1, 0); });
+  const neck = plain(new T.CylinderGeometry(10.4, 13, 24, 28), C_ST, g => g.translate(0, 22, 0)), ring = plain(new T.CylinderGeometry(9.2, 9.2, 2.2, 28), C_BLK, g => g.translate(0, 35, 0));
+  const sh = new T.Shape(); sh.moveTo(-11, 36); sh.lineTo(-10, 50); sh.quadraticCurveTo(-9, 54, -4, 54); sh.lineTo(96, 54); sh.quadraticCurveTo(100, 54, 103, 51); sh.lineTo(113, 41); sh.quadraticCurveTo(114, 38, 110, 37); sh.lineTo(99, 46); sh.lineTo(20, 43); sh.quadraticCurveTo(12, 42, 11, 36); sh.lineTo(-11, 36);
+  const lever = plain(ex(sh, 15, 1.2), C_ST, g => g.translate(0, 0, -7.5)); return merge([base, neck, ring, lever]);
+}
+
+/* ---------- حركة الدرفة: مفصلة من فوق على ستاي آرم رباعي حقيقي (رأس الدرفة بينزل بالمجرى وهي عم تفتح) ---------- */
+const OPEN_MAX = 30 * Math.PI / 180;
+function ventKin(h, k){
+  const kh = Math.min(1, k / 0.22), ks = Math.max(0, (k - 0.22) / 0.78), th = OPEN_MAX * ks, L = Math.min(150, Math.max(60, (h - 170) / 2.3)), vE = h / 2 - 78, nE = -25;
+  const drop = 2 * L * (1 - Math.cos(th));                       // طول الذراع = بعد المفصل عن رأس الدرفة
+  const m = new T.Matrix4().makeTranslation(0, vE - drop, nE).multiply(new T.Matrix4().makeRotationX(-th)).multiply(new T.Matrix4().makeTranslation(0, -vE, -nE));
+  const F = [vE - 2 * L, nE], Q = [vE - drop - L * Math.cos(th), nE + L * Math.sin(th)];
+  return { th, m, L, F, Q, E: [vE - drop, nE], vE, nE, turn: kh * Math.PI / 2 };
+}
+// مصفوفات قطع الستاي على جهة (sd = −1 يسار، 1 يمين) بإحداثيات الوحدة
+function stayParts(w, h, k, sd){
+  const K = ventKin(h, k), x = (o) => sd * (w / 2 - o), mk = (a, b, o) => { const cx = (a[0] + b[0]) / 2, cn = (a[1] + b[1]) / 2, ang = Math.atan2(b[1] - a[1], a[0] - b[0]); return { m: new T.Matrix4().makeTranslation(x(o), cx, cn).multiply(new T.Matrix4().makeRotationX(-ang)), len: Math.hypot(b[0] - a[0], b[1] - a[1]) }; };
+  const below = (E, l, th) => [E[0] - Math.cos(th) * l, E[1] + Math.sin(th) * l];
+  return { track: mk([K.vE + 12, K.nE], [K.vE - 2 * K.L - 40, K.nE], 33.6), long: mk(K.F, K.Q, 38.8), short: mk([K.E[0] + 16, K.nE], [K.E[0] - 16, K.nE], 43), sash: mk(K.E, below(K.E, K.L * 1.62, K.th), 48.2), K };
+}
+buildTemplates();
+/* الواجهة: مجموعة ألواح، كل لوح شبكة وحدات. البعيد بيترسم بأشكال بسيطة، والقريب من الكاميرا بيتبدّل لحاله لمقاطع المصنّع الحقيقية */
+const V3f = (x, y, z) => new T.Vector3(x, y, z);
+class Pool {
+  constructor(geo, mat, cap, solid){
+    const g = new T.BufferGeometry(); Object.keys(geo.attributes).forEach(k => g.setAttribute(k, geo.attributes[k]));
+    this.len = new T.InstancedBufferAttribute(new Float32Array(cap * 3), 3); this.len.setUsage(T.DynamicDrawUsage); g.setAttribute('iLen', this.len);
+    this.mesh = new T.InstancedMesh(g, mat, cap); this.mesh.instanceMatrix.setUsage(T.DynamicDrawUsage); this.mesh.frustumCulled = false; this.mesh.count = 0; this.cap = cap; this.mesh.raycast = () => {};
+    this.mesh.castShadow = solid; this.mesh.receiveShadow = solid; if(solid){ this.mesh.layers.enable(9); this.mesh.customDepthMaterial = DM; } this.mesh.userData.noBounds = true; if(!solid) this.mesh.renderOrder = 5;
+  }
+  reset(){ this.n = 0; }
+  add(m, w, h){ if(this.n >= this.cap) return -1; this.mesh.setMatrixAt(this.n, m); this.len.setXYZ(this.n, w, h, 0); return this.n++; }
+  done(){ this.mesh.count = this.n; this.mesh.visible = this.n > 0; this.mesh.instanceMatrix.needsUpdate = true; this.len.needsUpdate = true; }
+}
+class Kit { // قالب كامل (كل موادّه سوا)
+  constructor(name, cap, root, src){ this.p = Object.entries((src || TPL)[name]).map(([k, g]) => { const q = new Pool(g, M.inst[k], cap, k !== 'gl'); root.add(q.mesh); return q; }); }
+  reset(){ this.p.forEach(q => q.reset()); } add(m, w, h){ let i = -1; this.p.forEach(q => { i = q.add(m, w, h); }); return i; } done(){ this.p.forEach(q => q.done()); }
+  hide(i, v){ this.p.forEach(q => { if(q.len.getZ(i) !== v){ q.len.setZ(i, v); q.dirty = true; } }); } flush(){ this.p.forEach(q => { if(q.dirty){ q.len.needsUpdate = true; q.dirty = false; } }); }
+  move(i, m){ this.p.forEach(q => { q.mesh.setMatrixAt(i, m); q.mdirty = true; }); } mflush(){ this.p.forEach(q => { if(q.mdirty){ q.mesh.instanceMatrix.needsUpdate = true; q.mdirty = false; } }); }
+  dispose(){ this.p.forEach(q => { q.mesh.parent && q.mesh.parent.remove(q.mesh); q.mesh.geometry.dispose(); q.mesh.dispose(); }); }
+}
+class Facade {
+  constructor(root){ this.root = root; this.g = new T.Group(); root.add(this.g); this.panels = []; this.cells = []; this.open = 0; this.active = null; this.near = {}; this.nearIdx = [];
+    ['mul', 'tra', 'fix', 'vF', 'vS', 'sp', 'cL', 'cR', 'cB', 'cT', 'hd'].forEach(k => { this.near[k] = new Kit(k, k === 'hd' ? 90 : NEAR_MAX + 8, this.g); });
+    ['a1', 'a2'].forEach(k => { this.near[k] = new Kit(k, (NEAR_MAX + 8) * 4, this.g); });
+    this.sl = {}; this.slg = new T.Group(); this.g.add(this.slg); ['mul', 'fix', 'v', 'sp'].forEach(k => { this.sl[k] = new Kit(k, NEAR_MAX + 8, this.slg, SLICE); }); this.cut = null; this.far = {}; this.minPx = 330; this.hdIdx = [];
+  }
+  // panels: [{ o, u, v, n, cols:[], rows:[], type:(i,j)=>'f'|'v'|'s'|null }]
+  set(panels){
+    this.panels = panels; this.cells = []; const cs = this.cells;
+    panels.forEach((p, pi) => {
+      p.m = new T.Matrix4().makeBasis(p.u, p.v, p.n).setPosition(p.o); p.inv = p.m.clone().invert(); p.W = p.cols.reduce((a, b) => a + b, 0); p.H = p.rows.reduce((a, b) => a + b, 0);
+      p.xs = [0]; p.cols.forEach(c => p.xs.push(p.xs[p.xs.length - 1] + c)); p.ys = [0]; p.rows.forEach(c => p.ys.push(p.ys[p.ys.length - 1] + c));
+      const nc = p.cols.length, nr = p.rows.length, ty = (i, j) => (i >= 0 && j >= 0 && i < nc && j < nr) ? p.type(i, j) : null; p.ix = {};
+      for(let j = 0; j <= nr; j++) for(let i = 0; i <= nc; i++){
+        const t = ty(i, j), w = p.cols[i] || 0, h = p.rows[j] || 0, L = ty(i - 1, j), D = ty(i, j - 1), mul = !!(t || L) && h > 0, tra = !!(t || D) && w > 0; if(!t && !mul && !tra) continue;
+        const cx = p.xs[i] + w / 2, cy = p.ys[j] + h / 2, m = p.m.clone().multiply(new T.Matrix4().makeTranslation(cx, cy, 0)), c = V3f(cx, cy, 0).applyMatrix4(p.m);
+        p.ix[i + ',' + j] = cs.length; cs.push({ id: cs.length, p, pi, i, j, t, w, h, mul, tra, m, c, cl: { L: mul && !L && !!t, R: mul && !t && !!L, B: tra && !D && !!t, T: tra && !t && !!D }, r: Math.max(w, h, 300) * 0.6, far: {} });
+      }
+    });
+    // عند طرف الواجهة القائم بيكمّل 25 ملم لآخر العارضة، حتى تتسكّر الزاوية
+    cs.forEach(c => { const lo = c.mul && !(this.cell(c.p, c.i, c.j - 1) || {}).mul ? 25 : 0, hi = c.mul && !(this.cell(c.p, c.i, c.j + 1) || {}).mul ? 25 : 0; c.mh = c.h + lo + hi; c.my = (hi - lo) / 2; c.mm = lo || hi ? c.m.clone().multiply(new T.Matrix4().makeTranslation(0, c.my, 0)) : c.m; });
+    Object.values(this.far).forEach(k => k.dispose()); this.far = {}; const F = this.far;
+    const cnt = { FM: 0, FT: 0, FF: 0, FV: 0, FS: 0, FP: 0 }; cs.forEach(c => { if(c.mul) cnt.FM++; if(c.tra) cnt.FT++; if(c.t === 'f') cnt.FF++; if(c.t === 'v'){ cnt.FV++; cnt.FS++; } if(c.t === 's') cnt.FP++; });
+    Object.keys(cnt).forEach(k => { if(cnt[k]) { F[k] = new Kit(k, cnt[k], this.g); F[k].reset(); } });
+    cs.forEach(c => { if(c.mul) c.far.FM = F.FM.add(c.mm, c.w, c.mh); if(c.tra) c.far.FT = F.FT.add(c.m, c.w, c.h); if(c.t === 'f') c.far.FF = F.FF.add(c.m, c.w, c.h); if(c.t === 'v'){ c.far.FV = F.FV.add(c.m, c.w, c.h); c.far.FS = F.FS.add(c.m, c.w, c.h); } if(c.t === 's') c.far.FP = F.FP.add(c.m, c.w, c.h); });
+    Object.values(F).forEach(k => k.done()); this.active = null; this.last = null; this.nearIdx = []; this.setOpen(this.open);
+  }
+  box(){ const b = new T.Box3(); this.panels.forEach(p => { [[0, 0], [p.W, 0], [0, p.H], [p.W, p.H]].forEach(([a, c]) => { [-90, 45].forEach(n => b.expandByPoint(V3f(a, c, n).applyMatrix4(p.m))); }); }); return b; }
+  cell(p, i, j){ const k = p.ix[i + ',' + j]; return k == null ? null : this.cells[k]; }
+  setOpen(k){ this.open = k; const F = this.far.FS; if(F){ this.cells.forEach(c => { if(c.t === 'v') F.move(c.far.FS, c.m.clone().multiply(ventKin(c.h, k).m)); }); F.mflush(); } this.fillNear(); }
+  // اختيار أقرب الوحدات للكاميرا يلي حجمها عالشاشة بيستاهل التفاصيل
+  lod(cam, vh, force){
+    const cp = cam.position, e = cam.matrixWorld.elements, k = this.last;
+    if(!force && k && Math.hypot(cp.x - k[0], cp.y - k[1], cp.z - k[2]) < k[6] * 0.02 && Math.abs(e[8] - k[3]) + Math.abs(e[9] - k[4]) + Math.abs(e[10] - k[5]) < 0.02) return false;
+    const f = vh / (2 * Math.tan(cam.fov * Math.PI / 360)), fr = new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)), sp = new T.Sphere(), L = [], Hd = []; let dm = 1e9;
+    this.cells.forEach(c => { const d = Math.max(60, cp.distanceTo(c.c) - c.r * 0.8); if(d < dm) dm = d; const px = Math.max(c.w, c.h, 200) / d * f; if(px < (c.t === 'v' ? Math.min(90, this.minPx) : this.minPx)) return; sp.center.copy(c.c); sp.radius = c.r * 1.5; if(!fr.intersectsSphere(sp)) return; if(c.t === 'v') Hd.push([d, c]); if(px >= this.minPx) L.push([d, c]); });
+    this.hdIdx = Hd.sort((a, b) => a[0] - b[0]).slice(0, 80).map(x => x[1]);
+    L.sort((a, b) => a[0] - b[0]); const pick = L.slice(0, NEAR_MAX).map(x => x[1]);
+    if(this.active){ const a = this.active, nb = [a, this.cell(a.p, a.i + 1, a.j), this.cell(a.p, a.i, a.j + 1), this.cell(a.p, a.i - 1, a.j), this.cell(a.p, a.i, a.j - 1), this.cell(a.p, a.i + 1, a.j + 1)]; nb.forEach(c => { if(c && !pick.includes(c)) pick.push(c); }); }
+    this.last = [cp.x, cp.y, cp.z, e[8], e[9], e[10], dm]; this.nearIdx = pick; this.fillNear(); return true;
+  }
+  fillNear(){
+    const N = this.near, S = this.sl, a = this.active, near = new Set(this.nearIdx); Object.values(N).forEach(k => k.reset()); Object.values(S).forEach(k => k.reset());
+    this.cells.forEach(c => { const v = near.has(c) ? 1 : 0; Object.keys(c.far).forEach(k => this.far[k].hide(c.far[k], v)); }); Object.values(this.far).forEach(k => k.flush());
+    const aR = a && this.cell(a.p, a.i + 1, a.j), aT = a && this.cell(a.p, a.i, a.j + 1), k = this.open;
+    this.nearIdx.forEach(c => {
+      const own = c === a, m = c.m, w = c.w, h = c.h;
+      if(c.mul && !own && c !== aR){ N.mul.add(c.mm, w, c.mh); if(c.cl.L) N.cL.add(c.mm, w, c.mh); if(c.cl.R) N.cR.add(c.mm, w, c.mh); }
+      if(c.tra && !own && c !== aT){ N.tra.add(m, w, h); if(c.cl.B) N.cB.add(m, w, h); if(c.cl.T) N.cT.add(m, w, h); }
+      if(this.cut != null){ const lv = this.cut - (c.p.o.y + c.p.ys[c.j] + h / 2); if(Math.abs(lv) < h / 2 && Math.abs(c.p.v.y) > 0.99){ const q = m.clone().multiply(new T.Matrix4().makeTranslation(0, lv - 0.15, 0)); if(c.mul) S.mul.add(q, w, h); if(c.t === 'f') S.fix.add(q, w, h); if(c.t === 's') S.sp.add(q, w, h); if(c.t === 'v' && k === 0) S.v.add(q, w, h); } }
+      if(own || !c.t) return;
+      if(c.t === 'f') N.fix.add(m, w, h); else if(c.t === 's') N.sp.add(m, w, h);
+      else { N.vF.add(m, w, h); const K = ventKin(h, k), ms = m.clone().multiply(K.m); N.vS.add(ms, w, h);
+        [-1, 1].forEach(sd => { const s = stayParts(w, h, k, sd), A = (q, kit) => N[kit].add(m.clone().multiply(q.m), 0, q.len); A(s.track, 'a1'); A(s.long, 'a2'); A(s.short, 'a2'); A(s.sash, 'a1'); }); }
+    });
+    this.hdIdx.forEach(c => { if(c === a) return; const K = ventKin(c.h, k); N.hd.add(c.m.clone().multiply(K.m).multiply(handleAt(c.h, K.turn)), 0, 0); });
+    Object.values(N).forEach(q => q.done()); Object.values(S).forEach(q => q.done());
+  }
+  // وين لمس الشعاع أي واجهة
+  hit(ray){ let best = null; const o = V3f(), d = V3f(), q = V3f(); this.panels.forEach(p => { o.copy(ray.origin).applyMatrix4(p.inv); d.copy(ray.direction).transformDirection(p.inv); if(Math.abs(d.z) < 1e-5) return; const t = ((d.z < 0 ? 42 : -80) - o.z) / d.z; if(t <= 0) return; q.copy(d).multiplyScalar(t).add(o); if(q.x < -30 || q.y < -30 || q.x > p.W + 30 || q.y > p.H + 30) return; if(best && best.t <= t) return;
+      const fx = (xs, v) => { let i = 0; while(i < xs.length - 2 && v >= xs[i + 1]) i++; return i; }; const i = fx(p.xs, q.x), j = fx(p.ys, q.y); let c = this.cell(p, i, j); if(!c || !c.t){ const alt = [[i - 1, j], [i + 1, j], [i, j - 1], [i, j + 1]].map(([a, b]) => this.cell(p, a, b)).find(x => x && x.t && Math.abs(q.x - (x.p.xs[x.i] + x.w / 2)) < x.w / 2 + 30 && Math.abs(q.y - (x.p.ys[x.j] + x.h / 2)) < x.h / 2 + 30); if(!alt) return; c = alt; }
+      best = { t, p, c, pt: q.clone().applyMatrix4(p.m) }; }); return best; }
+  dispose(){ this.root.remove(this.g); }
+}
+const handleAt = (h, turn) => new T.Matrix4().makeTranslation(0, -h / 2 + 76, -10.6).multiply(new T.Matrix4().makeRotationY(turn));
+
+/* ---------- الوحدة يلي عم تنفحص: كل قطعة مجسّم لحالها، بتتفكّك وبتتركّب بمكانها ---------- */
+function screwGeo(d, len, tip, hd, hh, pitch){ // محور البرغي n: الراس لبرّا
+  const pos = [], nor = [], idx = [], seg = 10, rows = [], r0 = d / 2 * 0.7, r1 = d / 2, step = pitch / 3; let z = -len; const add = (z, r) => rows.push([z, r]);
+  for(let i = 0; z < -0.01; i++, z += step){ const k = Math.min(1, (z + len) / tip); add(z, (i % 3 === 1 ? r1 : r0) * Math.max(0.12, k)); } add(0, r0); add(0, hd / 2); add(hh * 0.45, hd / 2); add(hh * 0.8, hd / 2 * 0.72); add(hh, hd / 2 * 0.3); add(hh, 0);
+  rows.forEach(([z, r]) => { for(let s = 0; s <= seg; s++){ const a = s / seg * Math.PI * 2; pos.push(Math.cos(a) * r, Math.sin(a) * r, z); nor.push(Math.cos(a), Math.sin(a), 0); } });
+  for(let i = 0; i < rows.length - 1; i++) for(let s = 0; s < seg; s++){ const a = i * (seg + 1) + s, b = a + seg + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); g.setIndex(idx); const f = g.toNonIndexed(); f.computeVertexNormals(); return plain(f, W1); }
+const hexGeo = (af, h) => plain(new T.CylinderGeometry(af / 1.732, af / 1.732, h, 6), W1), cyl = (r, h) => plain(new T.CylinderGeometry(r, r, h, 20), W1);
+const put = (g, f) => { const q = g.clone(); f(q); return q; };
+const STEPS = { brk: 'البراكيت على البيتون', str: 'القوائم', tra: 'الوصلات والعوارض', gsk: 'الغاسكيت الداخلي', frm: 'فريم الفتحة وقناة التعبئة', clp: 'كلبس السبندرل والعزل', gls: 'الزجاج', sas: 'الدرفة وزجاجها', hw: 'الستاي آرم والقفل والمسكة', adp: 'الأدابتور', pp: 'بليت الضغط والغاسكيت والبراغي', cap: 'الغطاء الخارجي' };
+class Unit {
+  constructor(fc, cell, o){
+    this.fc = fc; this.c = cell; this.o = o; this.g = new T.Group(); this.k = o.spread || 1; this.g.matrixAutoUpdate = false; this.g.matrix.copy(cell.m); this.sash = new T.Group(); this.sash.matrixAutoUpdate = false; this.g.add(this.sash); this.parts = []; this.stays = [];
+    const t = cell.t, S = ['str', 'tra'].concat(t === 's' ? ['clp', 'gsk', 'gls'] : t === 'v' ? ['frm', 'sas', 'hw'] : ['gsk', 'gls']).concat(['adp', 'pp', 'cap']); if(o.bracket && t === 's') S.unshift('brk'); this.steps = S; this.st = S.length; this.build(); fc.root.add(this.g); this.apply(); this.g.updateMatrixWorld(true); }
+  part(key, geo, mat, step, ex, o){ o = o || {}; const m = new T.Mesh(geo, M.solo[mat].clone()); m.material.onBeforeCompile = M.solo[mat].onBeforeCompile; m.castShadow = m.receiveShadow = mat !== 'gl'; if(mat !== 'gl') m.layers.enable(9); else m.renderOrder = 6; m.userData = { key, noBounds: true }; m.matrixAutoUpdate = true; (o.sash ? this.sash : this.g).add(m); const base = m.position.clone(); this.parts.push({ m, key, step: this.steps.indexOf(step), ex: V3f(...ex), base, late: o.late || 0, sash: !!o.sash }); return m; }
+  build(){
+    const c = this.c, w = c.w, h = c.h, t = c.t, free = this.o.free, one = (f, H) => { const b = new TB(); f(b); return bake(b.geo(), w, H || h); }, bars = (name, opt, col) => (kind) => one(b => addBar(b, loopsOf(name, opt), kind, col || W1));
+    const SIDES = [['L', -1, 0], ['R', 1, 0], ['B', 0, -1], ['T', 0, 1]], P = this.part.bind(this);
+    const nR = this.fc.cell(c.p, c.i + 1, c.j), nT = this.fc.cell(c.p, c.i, c.j + 1), cl = { L: c.cl.L, B: c.cl.B, R: nR && nR.cl.R, T: nT && nT.cl.T };
+    SIDES.forEach(([k, x, y]) => { const v = y === 0, fly = free ? 190 : 0, mc = k === 'L' ? c : k === 'R' ? nR : null, bars = (name, opt, col) => (kd) => { const g = one(b => addBar(b, loopsOf(name, opt), kd, col || W1), mc && mc.mul ? mc.mh : h); if(mc && mc.mul && mc.my) g.translate(0, mc.my, 0); return g; };
+      P(v ? 'mul' : 'tra', bars('13794')(k), 'al', v ? 'str' : 'tra', v ? [x * fly, 0, 0] : [0, 0, -150]);
+      P('adp', bars('11472')(k), 'al', 'adp', [0, 0, 175]); P('pp', bars('11388')(k), 'al', 'pp', [0, 0, 330], { late: 0.25 }); P('cap', bars('11069')(k), 'al', 'cap', [0, 0, 560]);
+      [false, true].forEach(f => P('g33', bars('G033', { flip: f }, C_GK)(k), 'gk', 'pp', [0, 0, 265])); if(cl[k]) P('ch', bars('03040', { flip: k === 'L' || k === 'B' })(k), 'al', 'adp', [x * -0, 0, 120]);
+      // براغي بليت الضغط: من الرسمة قطر السن 6.1 وطولها 43، داخلة بمجرى القائم المسنّن
+      const L = v ? h : w - 50, n = Math.max(2, Math.round(L / 300)), sg = screwGeo(6.1, 43.2, 10, 13, 4, 2.1), list = []; for(let i = 0; i < n; i++){ const q = -L / 2 + L * (i + 0.5) / n; list.push(put(sg, g => g.translate(v ? x * w / 2 : q, v ? q : y * h / 2, 32.5))); } P('s1', bakeZ(merge(list)), 'st', 'pp', [0, 0, 445], { late: 0.5 });
+    });
+    // وصلة العارضة 11359: الوجه عالقائم، طولها بعمق القائم 65 ملم، وبراغيها متل تفصيل 2
+    [-1, 1].forEach(e => [-1, 1].forEach(y => { const S0 = SEC['11359'], sh = new T.Shape(S0.o.map(q => new T.Vector2(e < 0 ? q[0] : -q[0], q[1]))); const g = plain(new T.ExtrudeGeometry(sh, { depth: 64.7, bevelEnabled: false }), W1, q => q.translate(e * (w / 2 - 25), y * h / 2, -71.1)); P('con', bakeZ(g), 'al', 'tra', free ? [-e * 0, 0, 0] : [0, 0, 0], { late: 0 });
+      const a = screwGeo(6.1, 25, 7, 8.4, 2.6, 2), b = screwGeo(5.3, 15, 4, 8.2, 2.8, 2); const l2 = [-10.75, 10.75].map(q => put(a, g => g.translate(e * (w / 2 - 45), y * h / 2 + q, -0.6))), l3 = [-61.7, -15.8].map(q => put(b, g => { g.rotateY(-e * Math.PI / 2); g.translate(e * (w / 2 - 28.8), y * h / 2, q); }));
+      P('s2', bakeZ(merge(l2)), 'st', 'tra', [0, 0, 75], { late: 0.45 }); P('s3', bakeZ(merge(l3)), 'st', 'tra', [-e * 70, 0, 0], { late: 0.2 }); }));
+    const ring4 = (name, opt, col, key, mat, step, n, spread, o2) => RING.forEach((k, q) => { const d = [[0, -1], [1, 0], [0, 1], [-1, 0]][q]; P(key, bars(name, opt, col)(k), mat, step, [d[0] * spread, d[1] * spread, n], o2); });
+    const igu = (s, step, n, o2) => { const gl = new TB(), st = new TB(), gk = new TB(), [a, b, d, e] = inset(s); addBox(gl, a, b, d, e, FX.x0, FX.x1, W1, C_EDGE); addBox(gl, a, b, d, e, FX.y0, FX.y1, W1, C_EDGE); RING.forEach(k => { addBar(st, rectLoop(s + 3.7, 9.3, s + 7.9, 21.1), k, C_SP); addBar(gk, rectLoop(s + 0.8, 9.3, s + 3.7, 21.1), k, C_SI); });
+      P('igu', bake(gl.geo(), w, h), 'gl', step, [0, 0, n], o2); P('spc', bake(st.geo(), w, h), 'st', step, [0, 0, n], o2); P('spc', bake(gk.geo(), w, h), 'gk', step, [0, 0, n], o2);
+      const bl = new TB(); [-0.25, 0.25].forEach(q => addBox(bl, [q * 2, -50], [q * 2, 50], [-1, s === 10 ? 7.2 : 33.1], [-1, s - 0.1], 3.6, 26.8, C_BLK)); P('blk', bake(bl.geo(), w, h), 'gk', step, [0, 0, n * 0.55], o2); };
+    if(t === 'f'){ ring4('G021', { flip: true }, C_GK, 'g21', 'gk', 'gsk', 45, 0); igu(10, 'gls', 110); }
+    if(t === 's'){ ring4('10529', null, W1, 'clp', 'al', 'clp', 45, 0); ring4('G021', { flip: true, dn: 18 }, C_GK, 'g21', 'gk', 'gsk', 75, 0); const sg = new TB(), [a, b, d, e] = inset(10); addBox(sg, a, b, d, e, FX.y0, FX.y1, W1, [0.6, 0.75, 0.7]); P('spg', bake(sg.geo(), w, h), 'sg', 'gls', [0, 0, 120]); const q = inset(25.5); P('sht', one(b2 => addBox(b2, ...q, -39, -37.5, [0.9, 0.9, 0.9])), 'al', 'clp', [0, 0, -190]); P('wol', one(b2 => addBox(b2, ...q, -89, -39.1, W1)), 'wl', 'clp', [0, 0, -260]); }
+    if(t === 'v'){
+      ring4('03040', null, W1, 'ch', 'al', 'frm', 95, 0); ring4('10744', null, W1, 'frm', 'al', 'frm', 60, 0); ring4('G048', null, C_GK, 'g48', 'gk', 'frm', 110, 0); ring4('G047', null, C_GK, 'g47', 'gk', 'frm', 90, 0); const z = { sash: true };
+      ring4('13212', null, W1, 'sas', 'al', 'sas', 250, 85, z); ring4('G034', null, C_GK, 'g34', 'gk', 'sas', 320, 0, z); ring4('TAPE', null, C_SI, 'edg', 'gk', 'sas', 395, 0, z); igu(36.1, 'sas', 375, z);
+      // زاوية التجميع 10296 داخل تجويف الدرفة: 50 ملم بعمق البروفايل (تفصيل 3)
+      [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([x, y]) => { const sh = new T.Shape(SEC['10296'].o.map(q => new T.Vector2(-x * q[0], -y * q[1]))); P('clt', bakeZ(plain(new T.ExtrudeGeometry(sh, { depth: 50, bevelEnabled: false }), W1, g => g.translate(x * (w / 2 - 54.3), y * (h / 2 - 54.3), -55))), 'st', 'sas', [x * 30, y * 30, 250], z); });
+      this.hd = P('hnd', bakeZ(handleGeo()), 'st', 'hw', [0, 70, -170], z); this.hd.userData.hd = true;
+      // جسم القفل من هاشور تفصيل 3 (الأبعاد بالمقطع من الرسمة، الطول توضيحي)
+      const Y = (py) => (1369 - py) * 0.0774, Nn = (px) => (px - 90) * 0.0774 - 80, poly = (a) => new T.Shape(a.map(([x, y]) => new T.Vector2(Nn(x), Y(y)))), ext = (a, l, u) => bakeZ(plain(new T.ExtrudeGeometry(poly(a), { depth: l, bevelEnabled: false }), C_ST, g => { g.translate(0, 0, -l / 2); g.rotateY(-Math.PI / 2); g.scale(1, 1, 1); const p = g.attributes.position; for(let i = 0; i < p.count; i++) p.setXYZ(i, p.getX(i) + u, p.getY(i) - h / 2, p.getZ(i)); g.computeVertexNormals(); }));
+      P('lck', ext([[642, 707], [728, 707], [728, 754], [863, 754], [863, 707], [949, 707], [949, 749], [901, 749], [901, 805], [850, 805], [850, 896], [741, 896], [741, 805], [690, 805], [690, 749], [642, 749]], 34, 0), 'st', 'hw', [0, -8, 0], z);
+      P('lck', ext([[639, 971], [639, 937], [662, 937], [662, 910], [690, 910], [690, 805], [738, 805], [738, 910], [770, 910], [770, 951], [874, 951], [874, 910], [908, 910], [923, 971]], 46, 0), 'st', 'hw', [0, 46, 0]);
+      const fs = screwGeo(4.3, 19, 5, 8, 3, 1.7); P('s4', bakeZ(merge([-0.36, 0, 0.36].map(q => put(fs, g => { g.rotateX(-Math.PI / 2); g.translate(q * w, -h / 2 + 32.5, -23); })))), 'st', 'frm', [0, 60, 60], { late: 0.4 });
+      [-1, 1].forEach(sd => ['track', 'long', 'short', 'sash'].forEach(k => { const g = (k === 'track' || k === 'sash' ? TPL.a1 : TPL.a2).st, s = stayParts(w, h, 0, sd)[k]; const m = P('sty', bake(g, 0, s.len), 'st', 'hw', [sd * -40, 0, k === 'sash' ? 130 : 95]); m.matrixAutoUpdate = false; this.stays.push({ m, k, sd }); }));
+    }
+    if(this.steps[0] === 'brk'){ const y0 = this.o.brkY(c); [-1, 1].forEach(x => { const sh = new T.Shape(SEC['11274'].o.map(q => new T.Vector2(q[0], q[1]))), g = plain(new T.ExtrudeGeometry(sh, { depth: 120, bevelEnabled: false }), W1, q => { q.rotateX(-Math.PI / 2); const p = q.attributes.position; for(let i = 0; i < p.count; i++) p.setZ(i, -p.getZ(i)); q.computeVertexNormals(); q.translate(x * w / 2, y0 - 60, -89.4); }); P('brk', bakeZ(g), 'st', 'brk', [0, 0, 0]);
+        const anc = [-57, 57].map(q => merge([put(cyl(3, 52), g => { g.rotateX(Math.PI / 2); g.translate(x * w / 2 + q, y0, -109); }), put(cyl(8, 1.6), g => { g.rotateX(Math.PI / 2); g.translate(x * w / 2 + q, y0, -82.2); }), put(hexGeo(10.4, 6), g => { g.rotateX(Math.PI / 2); g.translate(x * w / 2 + q, y0, -78.4); })])); P('anc', bakeZ(merge(anc)), 'st', 'brk', [0, 0, 120], { late: 0.2 });
+        const bz = -80 + 49.4; P('blt', bakeZ(merge([put(cyl(2.7, 86), g => { g.rotateZ(Math.PI / 2); g.translate(x * w / 2 + 4, y0, bz); }), put(hexGeo(10.2, 6.5), g => { g.rotateZ(Math.PI / 2); g.translate(x * w / 2 - 36, y0, bz); }), put(hexGeo(10.2, 6), g => { g.rotateZ(Math.PI / 2); g.translate(x * w / 2 + 36.5, y0, bz); }), put(cyl(7.5, 1.5), g => { g.rotateZ(Math.PI / 2); g.translate(x * w / 2 - 32, y0, bz); }), put(cyl(7.5, 1.5), g => { g.rotateZ(Math.PI / 2); g.translate(x * w / 2 + 32.7, y0, bz); })])), 'st', 'brk', [-x * 110, 0, 0], { late: 0.4 }); }); }
+  }
+  // st: كم خطوة تركيب خالصة (0 = كلّه مفكوك، steps.length = مركّب)
+  apply(){
+    const e = (x) => x < 0.5 ? 2 * x * x : 1 - Math.pow(-2 * x + 2, 2) / 2, k = this.fc.open, K = ventKin(this.c.h, k); this.sash.matrix.copy(K.m); this.sash.matrixWorldNeedsUpdate = true;
+    this.parts.forEach(p => { let d = Math.max(0, Math.min(1, this.st - p.step)); d = p.late ? Math.max(0, Math.min(1, (d - p.late) / (1 - p.late))) : Math.min(1, d / 0.8); const out = 1 - e(d); p.out = out; p.m.position.copy(p.base).addScaledVector(p.ex, out * this.k); if(p.m.userData.hd){ p.m.rotation.y = K.turn; p.m.position.y += -this.c.h / 2 + 76; p.m.position.z += -10.6; } });
+    if(this.c.t === 'v') this.stays.forEach(s => { const q = stayParts(this.c.w, this.c.h, k, s.sd)[s.k], p = this.parts.find(x => x.m === s.m); s.m.matrix.copy(new T.Matrix4().makeTranslation(p.ex.x * p.out * this.k, p.ex.y * p.out * this.k, p.ex.z * p.out * this.k).multiply(q.m)); s.m.matrixWorldNeedsUpdate = true; });
+  }
+  light(p){ this.parts.forEach(q => q.m.material.emissive.setHex(p && q.key === p.key && (q.m === p.m || p.all) ? 0x1c5a80 : 0)); }
+  dispose(){ this.fc.root.remove(this.g); this.parts.forEach(p => { p.m.geometry.dispose(); p.m.material.dispose(); }); }
+}
+const bakeZ = (g) => { g = g.clone(); if(g.attributes.aDir) g.deleteAttribute('aDir'); g.computeBoundingBox(); g.computeBoundingSphere(); return g; };
+</script>
+<script>
+/* الصفحة: الكاميرا، الأوضاع الأربعة، الفك والتركيب، والأزرار */
+const $ = (id) => document.getElementById(id), stage = $('stage');
+const R = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+const PR = Math.min(window.devicePixelRatio || 1, PHONE ? 2 : 2); R.setPixelRatio(PR); R.outputEncoding = T.sRGBEncoding; R.setClearColor(0xe9eef2); R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1.0; stage.appendChild(R.domElement);
+const scene = new T.Scene(), cam = new T.PerspectiveCamera(35, 1, 1, 1e6); scene.add(new T.HemisphereLight(0xffffff, 0x97a1a8, 0.16));
+
+/* ---------- الكاميرا: الزوم على نقطة إصبعك أو الماوس، مو على نص الشاشة ---------- */
+const nav = { target: V3f(0, 0, 0), min: 18, max: 1e5, polar: [0.06, 3.08], v: { a: 0, p: 0 }, anim: null, moved: 0 };
+const ray = new T.Raycaster(); let dirty = 3, moving = 0;
+const wake = (n) => { dirty = Math.max(dirty, n || 2); };
+function ndc(x, y){ const r = R.domElement.getBoundingClientRect(); return new T.Vector2((x - r.left) / r.width * 2 - 1, -(y - r.top) / r.height * 2 + 1); }
+function pickPoint(x, y){ // النقطة الحقيقية تحت المؤشر
+  ray.setFromCamera(ndc(x, y), cam); let best = null; const h = fc.hit(ray.ray); if(h) best = h;
+  const s = solids.length ? ray.intersectObjects(solids, true).filter(q => q.object.visible && !q.object.userData.skip)[0] : null; if(s && (!best || s.distance < best.t - 30)) best = { t: s.distance, pt: s.point, solid: s }; return best; }
+function pivot(x, y){ const h = pickPoint(x, y); if(h) return h.pt.clone(); const d = cam.getWorldDirection(V3f()), t = d.dot(nav.target.clone().sub(cam.position)); ray.setFromCamera(ndc(x, y), cam); return ray.ray.origin.clone().addScaledVector(ray.ray.direction, t / Math.max(0.2, ray.ray.direction.dot(d))); }
+function zoomAt(p, f){ // f < 1 تقريب
+  nav.anim = null; const d = cam.getWorldDirection(V3f()), depth = Math.max(5, p.clone().sub(cam.position).dot(d)), want = Math.max(nav.min, Math.min(nav.max, depth * f)); f = want / depth;
+  cam.position.sub(p).multiplyScalar(f).add(p); nav.target.copy(cam.position).addScaledVector(d, want); aim(); }
+function aim(){ cam.lookAt(nav.target); cam.updateMatrixWorld(); wake(3); moving = performance.now(); }
+function orbit(dx, dy){ nav.anim = null; const o = cam.position.clone().sub(nav.target), s = new T.Spherical().setFromVector3(o); s.theta -= dx * 0.0055; s.phi = Math.max(nav.polar[0], Math.min(nav.polar[1], s.phi - dy * 0.0055)); cam.position.setFromSpherical(s).add(nav.target); if(nav.floor != null && cam.position.y < nav.floor) cam.position.y = nav.floor; aim(); }
+function pan(dx, dy){ nav.anim = null; const d = cam.position.distanceTo(nav.target), k = 2 * d * Math.tan(cam.fov * Math.PI / 360) / stage.clientHeight, e = cam.matrixWorld.elements, m = V3f(e[0], e[1], e[2]).multiplyScalar(-dx * k).add(V3f(e[4], e[5], e[6]).multiplyScalar(dy * k)); cam.position.add(m); nav.target.add(m); aim(); }
+function fly(pos, tgt, ms, done){ nav.anim = { p0: cam.position.clone(), t0: nav.target.clone(), p1: pos.clone(), t1: tgt.clone(), s: performance.now(), ms: ms || 900, done }; wake(3); }
+{ const el = R.domElement, P = new Map(); let last = null, down = null, tapT = 0, tapP = [0, 0], tapTimer = 0;
+  el.addEventListener('contextmenu', e => e.preventDefault());
+  el.addEventListener('pointerdown', e => { el.setPointerCapture(e.pointerId); P.set(e.pointerId, [e.clientX, e.clientY]); if(P.size === 1){ down = [e.clientX, e.clientY, performance.now()]; nav.btn = e.button || (e.shiftKey ? 2 : 0); } else down = null; last = null; });
+  el.addEventListener('pointermove', e => { if(!P.has(e.pointerId)) return; const q = P.get(e.pointerId), n = [e.clientX, e.clientY]; P.set(e.pointerId, n);
+    if(down && Math.hypot(n[0] - down[0], n[1] - down[1]) > 7) down = null;
+    if(P.size === 1){ if(!down){ nav.btn ? pan(n[0] - q[0], n[1] - q[1]) : orbit(n[0] - q[0], n[1] - q[1]); } }
+    else if(P.size === 2){ const [a, b] = [...P.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), c = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; if(last){ if(!last.p) last.p = pivot(c[0], c[1]); pan(c[0] - last.c[0], c[1] - last.c[1]); if(Math.abs(d - last.d) > 0.3) zoomAt(last.p, last.d / d); } last = { d, c, p: last && last.p }; } });
+  const up = (e) => { P.delete(e.pointerId); last = null; if(e.type === 'pointerup' && down && performance.now() - down[2] < 500 && !nav.btn){ const x = e.clientX, y = e.clientY, now = performance.now();
+      if(now - tapT < 320 && Math.hypot(x - tapP[0], y - tapP[1]) < 24){ clearTimeout(tapTimer); tapT = 0; dive(x, y); } else { tapT = now; tapP = [x, y]; clearTimeout(tapTimer); tapTimer = setTimeout(() => tap(x, y), 330); } } down = null; };
+  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+  let wp = null, wt = 0; el.addEventListener('wheel', e => { e.preventDefault(); const now = performance.now(); if(now - wt > 250 || !wp || Math.hypot(wp.x - e.clientX, wp.y - e.clientY) > 12) wp = { x: e.clientX, y: e.clientY, p: pivot(e.clientX, e.clientY) }; wt = now; const k = Math.min(60, Math.abs(e.deltaY) * (e.deltaMode ? 20 : 1)) * Math.sign(e.deltaY); zoomAt(wp.p, Math.exp(k * 0.0028)); }, { passive: false }); }
+function dive(x, y){ const p = pivot(x, y), d = cam.getWorldDirection(V3f()), dist = p.clone().sub(cam.position).dot(d), nd = Math.max(nav.min * 3, dist * 0.3), dir = cam.position.clone().sub(p).normalize(); fly(p.clone().addScaledVector(dir, nd), p, 650); }
+
+/* ---------- المشهد ---------- */
+const root = new T.Group(), extra = new T.Group(); scene.add(root, extra); const fc = new Facade(root); let solids = [], unit = null, mode = 'unit', look = null, bounds = new T.Box3();
+const CFG = { unit: { w: 1100, h1: 1100, h2: 1100, wall: true }, tower: { bay: 1300, floors: 7, nx: 8, nz: 5, sp: 900, fx: 1500, vt: 1200 }, client: { bay: 1300, pane: 1900, vents: 3 } }, ST = { finish: 'nat', glass: 'clear', picked: false, open: 0, goal: 0, step: null, sgoal: null };
+const SKY = (Th) => { const s = new Th.Scene(), m = new Th.ShaderMaterial({ side: Th.BackSide, depthWrite: false, vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'varying vec3 d; float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); } void main(){ vec3 n = normalize(d); float y = n.y; vec3 c = y > 0. ? mix(vec3(.78,.84,.88), vec3(.24,.43,.68), pow(smoothstep(0., .85, y), .7)) : mix(vec3(.42,.42,.4), vec3(.2,.2,.19), smoothstep(0., .5, -y)); float a = atan(n.x, n.z) * 7., k = floor(a), t = .03 + .17 * h(vec2(k, 1.)); if(y > -.02 && y < t) c = mix(vec3(.34,.37,.4), vec3(.52,.54,.55), h(vec2(k, 3.))); vec3 sd = normalize(vec3(-.5, .62, .6)); c += vec3(3.2, 2.9, 2.5) * smoothstep(.985, .997, dot(n, sd)); gl_FragColor = vec4(c, 1.);\n#include <encodings_fragment>\n}' }); s.add(new Th.Mesh(new Th.SphereGeometry(40, 48, 24), m)); return s; };
+look = MZLook.attach({ THREE: T, renderer: R, scene, camera: cam, controls: nav, options: { tune: false, manual: true, canOff: false, bounds, reach: 8, ao: 0.92, edge: 0.6, ridge: 0.4 } });
+const ENV = { studio: scene.environment, sky: look.makeEnv(SKY).texture };
+function ambience(sky){ scene.environment = sky ? ENV.sky : ENV.studio; look.set('sun', sky ? { dir: [-0.5, 0.62, 0.6], power: 1.5 } : null); look.key.intensity = sky ? 1.7 : 1.25; R.setClearColor(sky ? 0xcfdde8 : 0xeef1f4); look.set('bgLo', sky ? [0.98, 0.98, 0.97] : [0.84, 0.865, 0.885]); look.set('bgHi', sky ? [0.72, 0.84, 0.95] : [1, 1, 1]); look.set('aoMax', sky ? 900 : 1e6); }
+const mat = (c, r, o) => new T.MeshStandardMaterial(Object.assign({ color: new T.Color(c).convertSRGBToLinear(), roughness: r == null ? 0.95 : r, metalness: 0, envMapIntensity: 0.55, side: T.DoubleSide }, o || {}));
+const MX = { wall: mat(0xc4beb2), conc: mat(0xa5a29b, 0.95, { envMapIntensity: 0.4 }), slab: mat(0xaeaca6, 0.95, { envMapIntensity: 0.32 }), core: mat(0x7d8285, 0.95, { envMapIntensity: 0.32 }), ground: mat(0xb4b8b3), corner: M.solo.al };
+function solidBox(x0, x1, y0, y1, z0, z1, m, name){ const q = new T.Mesh(new T.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), m); q.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); if(!m.vertexColors){ q.castShadow = q.receiveShadow = true; } else { const c = new Float32Array(q.geometry.attributes.position.count * 3).fill(1); q.geometry.setAttribute('color', new T.BufferAttribute(c, 3)); q.castShadow = q.receiveShadow = true; } q.layers.enable(9); q.userData.name = name || ''; extra.add(q); solids.push(q); return q; }
+function clearExtra(){ while(extra.children.length) extra.remove(extra.children[0]); solids = []; }
+const axis = (o, u, n) => ({ o, u, v: V3f(0, 1, 0), n });
+function drop(){ if(unit){ unit.dispose(); unit = null; } fc.active = null; ST.step = ST.sgoal = null; $('part').hidden = true; }
+
+function buildUnit(){
+  const C = CFG.unit; clearExtra(); fc.set([Object.assign(axis(V3f(-C.w, -(C.h1 + C.h2) / 2, 0), V3f(1, 0, 0), V3f(0, 0, 1)), { cols: [C.w, C.w], rows: [C.h1, C.h2], type: (i, j) => j === 1 && i === 0 ? 'v' : 'f' })]);
+  const X = C.w + 25 + 10, Y = (C.h1 + C.h2) / 2 + 35, t = 260, z0 = -170, z1 = 30;
+  if(C.wall){ solidBox(-X - t, -X, -Y - t, Y + t, z0, z1, MX.wall, 'جدار توضيحي'); solidBox(X, X + t, -Y - t, Y + t, z0, z1, MX.wall, 'جدار توضيحي'); solidBox(-X, X, Y, Y + t, z0, z1, MX.wall, 'جدار توضيحي'); solidBox(-X, X, -Y - t, -Y, z0, z1, MX.wall, 'جدار توضيحي');
+    // حبل الحشو والسيليكون بين القائم والجدار (تفصيل 6)
+    const sl = mat(0x33383c, 0.6), rod = mat(0xd8c48a), L = [[-X, -X + 10, -Y, Y], [X - 10, X, -Y, Y], [-X + 10, X - 10, -Y, -Y + 10], [-X + 10, X - 10, Y - 10, Y]]; L.forEach(([a, b, c, d]) => { solidBox(a, b, c, d, -80, -72, sl, 'سيليكون إنشائي — ص 96'); solidBox(a, b, c, d, -70, -56, rod, 'حبل حشو — ص 96'); solidBox(a, b, c, d, 18, 26, sl, 'سيليكون إنشائي — ص 96'); }); }
+}
+function buildTower(oneFloor){
+  const C = CFG.tower, nf = oneFloor ? 1 : C.floors, H = C.sp + C.fx + C.vt, nx = oneFloor ? 5 : C.nx, nz = oneFloor ? 1 : C.nz, W = nx * C.bay, D = nz * C.bay; clearExtra();
+  const rows = []; for(let f = 0; f < nf; f++) rows.push(C.sp, C.fx, C.vt); if(!oneFloor) rows.push(C.sp); else rows.push(C.sp * 0.7);
+  const ty = (i, j) => { const r = j % 3; return r === 0 ? 's' : r === 1 ? 'f' : (i % 2 === 0 ? 'v' : 'f'); }, gap = 95, hx = W / 2, hz = D / 2, yT = rows.reduce((a, b) => a + b, 0);
+  const cols = (n) => Array(n).fill(C.bay), ps = [Object.assign(axis(V3f(-hx, 0, hz + gap), V3f(1, 0, 0), V3f(0, 0, 1)), { cols: cols(nx), rows, type: ty })];
+  if(!oneFloor){ ps.push(Object.assign(axis(V3f(hx + gap, 0, hz), V3f(0, 0, -1), V3f(1, 0, 0)), { cols: cols(nz), rows, type: ty })); ps.push(Object.assign(axis(V3f(hx, 0, -hz - gap), V3f(-1, 0, 0), V3f(0, 0, -1)), { cols: cols(nx), rows, type: ty })); ps.push(Object.assign(axis(V3f(-hx - gap, 0, -hz), V3f(0, 0, 1), V3f(-1, 0, 0)), { cols: cols(nz), rows, type: ty })); }
+  fc.set(ps); const zf = hz + gap - 89.4, xf = hx + gap - 89.4, back = oneFloor ? -3200 : -zf;
+  for(let f = 0; f <= nf; f++){ const y = f * H; if(oneFloor && f === 1 && 0) break; solidBox(oneFloor ? -hx : -xf, oneFloor ? hx : xf, y + C.sp - 420, y + C.sp - 120, back, zf, MX.slab, 'بلاطة البيتون (توضيحية)'); solidBox(oneFloor ? -hx : -xf, oneFloor ? hx : xf, y + 60, y + C.sp - 420, zf - 200, zf, MX.conc, 'جائز البيتون (توضيحي)'); if(!oneFloor){ solidBox(-xf, xf, y + 60, y + C.sp - 420, -zf, -zf + 200, MX.conc, ''); [-1, 1].forEach(q => solidBox(q > 0 ? xf - 200 : -xf, q > 0 ? xf : -xf + 200, y + 60, y + C.sp - 420, -zf + 200, zf - 200, MX.conc, '')); } }
+  if(!oneFloor){ const cx = hx * 0.38, cz = hz * 0.3; solidBox(-cx, cx, 0, yT, -cz, cz, MX.core, 'نواة المبنى (توضيحية)'); const a = 25, b = gap + 42; [[1, 1], [1, -1], [-1, 1], [-1, -1]].forEach(([p, q]) => { const x = [p * (hx + a), p * (hx + b)].sort((m, n) => m - n), z = [q * (hz + a), q * (hz + b)].sort((m, n) => m - n); solidBox(x[0], x[1], 0, yT + 25, z[0], z[1], MX.corner, 'زاوية المبنى (توضيحية)'); });
+    const g = solidBox(-W * 4, W * 4, -120, -30, -W * 4, W * 4, MX.ground, ''); g.castShadow = false; g.userData.ground = true; }
+}
+const brkY = (c) => -c.h / 2 + CFG.tower.sp - 270;
+function setBounds(){ bounds.copy(fc.box()); solids.forEach(s => { if(!s.userData.ground) bounds.expandByObject(s); }); look.refresh(); }
+const VIEW = { unit: [[0.62, 0.16, 0.9], 1.0], floor: [[0.5, 0.2, 0.95], 0.95], tower: [[0.72, 0.16, 0.95], 1.08], client: [[0.75, 0.32, 0.9], 1.1] };
+function home(ms){ const s = ((mode === 'client' && Client.view()) || bounds).getBoundingSphere(new T.Sphere()), a = stage.clientWidth / Math.max(1, stage.clientHeight), [d, k] = VIEW[mode], f = Math.tan(cam.fov * Math.PI / 360), dist = s.radius * k / Math.min(1, a * 1.06) / Math.sin(Math.atan(f)), c = s.center.clone(); if(mode === 'unit') c.set(0, 0, 0); c.y -= (mode === 'tower' ? -0.02 : 0.05) * s.radius; nav.max = dist * 2.2; const p = c.clone().add(V3f(...d).normalize().multiplyScalar(dist)); if(ms) fly(p, c, ms); else { cam.position.copy(p); nav.target.copy(c); nav.anim = null; aim(); } }
+function setMode(m, keep){
+  drop(); setCut(false); mode = m; ST.open = ST.goal = 0; fc.open = 0; document.querySelectorAll('#modes button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === m));
+  if(m === 'client') Client.show(); else { Client.hide(); if(m === 'unit') buildUnit(); else buildTower(m === 'floor'); }
+  fc.minPx = m === 'unit' ? 0 : 330; nav.floor = m === 'tower' || m === 'client' ? 120 : null; ambience(m === 'tower' || m === 'client'); if(!ST.picked) useGlass(m === 'tower' || m === 'client' ? 'blue' : 'clear'); setBounds(); if(!keep) home(); fc.last = null; panelUI(); syncUI(); wake(6);
+}
+
+/* ---------- الفحص والفك والتركيب ---------- */
+function inspect(cell, go){
+  if(unit && unit.c === cell) return unit; if(unit) unit.dispose(); setCut(false); fc.active = cell; unit = new Unit(fc, cell, { free: mode === 'unit', bracket: mode === 'tower' || mode === 'floor', brkY, spread: 2.1 }); ST.step = ST.sgoal = unit.st; fc.lod(cam, stage.clientHeight, true); if(go) flyCell(cell, 1); syncUI(); wake(4); return unit; }
+function flyCell(c, k, wide){ const a = stage.clientWidth / stage.clientHeight, f = Math.tan(cam.fov * Math.PI / 360), s = Math.max(c.h + 260, (c.w + 260) / a) * 0.62 * (k || 1) / f, side = c.p.u.clone().multiplyScalar(wide ? 1.15 : 0.55).add(c.p.v.clone().multiplyScalar(wide ? 0.5 : 0.28)).add(c.p.n).normalize(), at = c.c.clone().addScaledVector(c.p.n, wide ? 420 : 0); fly(at.clone().addScaledVector(side, s), at, 850); }
+function tap(x, y){
+  const h = pickPoint(x, y); if(Client.tap(h, x, y)) return;
+  if(unit){ ray.setFromCamera(ndc(x, y), cam); const H = ray.intersectObjects(unit.parts.map(p => p.m), false), g = (q) => q.object.material.transparent, first = H.find(q => !g(q)) || H[0]; const wall = solids.length ? ray.intersectObjects(solids, true)[0] : null; if(first && (!wall || first.distance < wall.distance + 2)){ showPart(unit.parts.find(p => p.m === first.object)); return; } if(unit.st < unit.steps.length){ hidePart(); return; } }
+  if(h && h.c){ inspect(h.c); ray.setFromCamera(ndc(x, y), cam); const H = ray.intersectObjects(unit.parts.map(p => p.m), false), f = H.find(q => !q.object.material.transparent) || H[0]; if(f) showPart(unit.parts.find(p => p.m === f.object)); }
+  else if(h && h.solid && h.solid.object.userData.name){ hidePart(); info(h.solid.object.userData.name, '', ''); } else hidePart(); }
+function info(t, code, src, note){ $('part').hidden = false; $('pn').textContent = t; $('pc').textContent = code || ''; $('pc').hidden = !code; $('ps').textContent = [src ? 'المصدر: كتالوج المصنّع ' + src : '', note || ''].filter(Boolean).join(' · '); wake(3); }
+function showPart(p){ if(!p) return; unit.light(p); const q = PART[p.key]; info(q[0], q[1], q[2], ILLU[p.key]); }
+function hidePart(){ if(unit) unit.light(null); $('part').hidden = true; wake(3); }
+function goStep(v){ if(!unit){ const c = nearestCell(); if(!c) return; inspect(c, true); } if(ST.goal){ ST.goal = 0; } hidePart(); ST.sgoal = Math.max(0, Math.min(unit.steps.length, v)); syncUI(); wake(4); }
+function nearestCell(){ const want = mode === 'unit' ? 'v' : null; let b = null, d = 1e12; const c0 = nav.target; fc.cells.forEach(c => { if(!c.t || (want && c.t !== want)) return; const q = c.c.distanceTo(c0) + (cam.position.clone().sub(c.c).dot(c.p.n) < 0 ? 1e6 : 0); if(q < d){ d = q; b = c; } }); return b; }
+const cutCaps = new T.Group(); scene.add(cutCaps);
+function capSolids(y){ while(cutCaps.children.length){ const q = cutCaps.children[0]; q.geometry.dispose(); cutCaps.remove(q); } if(y == null) return; solids.forEach(s => { const g = s.geometry.parameters; if(!g || g.height == null || s.userData.ground || Math.abs(s.position.y - y) > g.height / 2) return; const q = new T.Mesh(new T.PlaneGeometry(g.width, g.depth), s.material); q.rotation.x = -Math.PI / 2; q.position.set(s.position.x, y - 0.2, s.position.z); if(s.material.vertexColors) q.geometry.setAttribute('color', new T.BufferAttribute(new Float32Array(12).fill(1), 3)); q.layers.enable(9); cutCaps.add(q); }); }
+function setCut(on){ on = !!on; if((fc.cut != null) === on) return; if(on){ let c = unit ? unit.c : nearestCell(); if(!c) return; if(unit){ unit.dispose(); unit = null; fc.active = null; $('part').hidden = true; } ST.goal = ST.open = 0; fc.open = 0; const y = c.p.o.y + c.p.ys[c.j] + c.h * 0.5; fc.setOpen(0); fc.cut = y; R.clippingPlanes = [new T.Plane(V3f(0, -1, 0), y)]; look.key.castShadow = false; capSolids(y); const p = c.p.m, ix = c.i + 1 < c.p.cols.length ? c.i + 1 : c.i, at = V3f(c.p.xs[ix], c.p.ys[c.j] + c.h * 0.5, 0).applyMatrix4(p), dir = c.p.u.clone().multiplyScalar(0.25).add(c.p.v.clone().multiplyScalar(1)).add(c.p.n.clone().multiplyScalar(0.75)).normalize(); fly(at.clone().addScaledVector(dir, 560), at, 1000); }
+  else { fc.cut = null; capSolids(null); R.clippingPlanes = []; look.key.castShadow = true; } fc.last = null; syncUI(); wake(6); }
+
+/* ---------- الحلقة ---------- */
+let FAST = false; let tPrev = performance.now(), slow = 0, cur = PR;
+function resize(){ const w = stage.clientWidth, h = stage.clientHeight; if(!w || !h) return; R.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); fc.last = null; wake(4); }
+new ResizeObserver(resize).observe(stage);
+function tick(){
+  requestAnimationFrame(tick); const now = performance.now(), dt = FAST ? 1e5 : Math.min(260, now - tPrev); tPrev = now;   // جهاز بطيء: الحركة بتاخد نفس الوقت بصور أقل
+  if(nav.anim){ const a = nav.anim, k = FAST ? 1 : Math.min(1, (now - a.s) / a.ms), e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2; cam.position.lerpVectors(a.p0, a.p1, e); nav.target.lerpVectors(a.t0, a.t1, e); const d0 = a.p0.distanceTo(a.t0), d1 = a.p1.distanceTo(a.t1), d = Math.exp(Math.log(d0) * (1 - e) + Math.log(d1) * e), v = cam.position.clone().sub(nav.target).normalize(); cam.position.copy(nav.target).addScaledVector(v, d); if(k === 1){ nav.anim = null; a.done && a.done(); } const an = nav.anim; aim(); nav.anim = an; }
+  if(ST.open !== ST.goal && (ST.goal < ST.open || !unit || ST.step >= unit.steps.length)){ const s   /* ما بتنفتح إلا وهي مركّبة */ = dt / 1700; ST.open = Math.abs(ST.goal - ST.open) <= s ? ST.goal : ST.open + Math.sign(ST.goal - ST.open) * s; fc.setOpen(ST.open); if(unit) unit.apply(); wake(3); if(ST.open === ST.goal) syncUI(); }
+  if(unit && ST.step !== ST.sgoal && ST.open === 0){ const s = dt / (Math.abs(ST.sgoal - ST.step) > 1.01 ? 520 : 1000); ST.step = Math.abs(ST.sgoal - ST.step) <= s ? ST.sgoal : ST.step + Math.sign(ST.sgoal - ST.step) * s; unit.st = ST.step; unit.apply(); stepUI(); wake(3); }
+  if(dirty > 0){ dirty--; const d = cam.position.distanceTo(nav.target); cam.near = Math.max(0.6, d * 0.02); cam.far = Math.max(d * 4, bounds.min.distanceTo(bounds.max) * 5 + d); if(cam.near !== cam._n || cam.far !== cam._f){ cam._n = cam.near; cam._f = cam.far; cam.updateProjectionMatrix(); }
+    fc.lod(cam, stage.clientHeight); const fd = Math.max(0, Math.min(1, (d - 2500) / 16000)); look.set('edge', 0.6 - 0.34 * fd); look.set('ridge', 0.4 - 0.3 * fd); R.render(scene, cam); scaleBar(d);
+    // جهاز ضعيف: دقّة أقل وقت الحركة، ودقّة كاملة لما توقف
+    const act = now - moving < 200; if(act && dt > 45) slow = Math.min(30, slow + 1); else if(dt < 24) slow = Math.max(0, slow - 1); const want = act && slow > 8 ? Math.max(0.8, PR * 0.55) : PR; if(want !== cur){ cur = want; R.setPixelRatio(cur); wake(3); } }
+  else if(cur !== PR && now - moving > 260){ cur = PR; R.setPixelRatio(PR); wake(3); }
+}
+function scaleBar(d){ const mm = 2 * d * Math.tan(cam.fov * Math.PI / 360) / stage.clientHeight * 84, p = Math.pow(10, Math.floor(Math.log10(mm))), n = [1, 2, 5, 10].filter(q => q * p <= mm).pop() * p; $('sb').style.width = (n / mm * 84) + 'px'; $('sbt').textContent = n >= 1000 ? (n / 1000) + ' م' : n + ' ملم'; }
+
+/* ---------- الأزرار ---------- */
+function stepUI(){ if(!unit) return; const n = unit.steps.length, s = ST.step, i = Math.round(ST.sgoal), r = $('rng'); r.max = n; if(document.activeElement !== r || ST.step === ST.sgoal) r.value = s; const at = Math.min(n - 1, Math.max(0, Math.ceil(s) - 1)); $('cap').textContent = s >= n ? 'الوحدة مركّبة' : s <= 0 ? 'كل القطع مفكوكة' : 'خطوة ' + (at + 1) + ' من ' + n + ': ' + STEPS[unit.steps[at]]; }
+function syncUI(){
+  const has = fc.cells.length > 0; $('bOpen').textContent = ST.goal ? 'سكّر الفتحات' : 'افتح الفتحات'; $('bOpen').disabled = !fc.cells.some(c => c.t === 'v') || fc.cut != null; const un = unit && ST.sgoal < unit.steps.length; $('bEx').textContent = un ? 'جمّع القطع' : 'فكّ القطع'; $('bEx').disabled = !has; $('bCut').setAttribute('aria-pressed', fc.cut != null); $('bCut').disabled = !has; $('steps').hidden = !unit; $('cty').hidden = mode !== 'client'; $('bIn').disabled = !has; stepUI(); $('hint').textContent = mode === 'client' && !has ? '' : unit ? 'المس أي قطعة بتعرف اسمها ورقمها' : mode === 'unit' ? 'اسحب لتدوّر · قرّب بإصبعين أو بالعجلة · المس قطعة لتعرفها' : 'المس أي وحدة بالواجهة لتفحصها وتفكّها بمكانها · كبستين بتقرّب'; }
+function panelUI(){ ['unit', 'tower', 'client'].forEach(k => { $('set-' + k).hidden = !(k === mode || (k === 'tower' && mode === 'floor')); }); document.querySelectorAll('[data-cfg]').forEach(i => { const [a, b] = i.dataset.cfg.split('.'); if(i.type === 'checkbox') i.checked = CFG[a][b]; else i.value = CFG[a][b]; }); }
+document.querySelectorAll('#modes button').forEach(b => b.onclick = () => setMode(b.dataset.m));
+$('bOpen').onclick = () => { if(unit && ST.sgoal < unit.steps.length){ ST.sgoal = unit.steps.length; } ST.goal = ST.goal ? 0 : 1; if(ST.goal && fc.cut != null) setCut(false); syncUI(); wake(3); };
+$('bEx').onclick = () => { if(fc.cut != null) setCut(false); const un = unit && ST.sgoal < unit.steps.length; if(un) goStep(unit.steps.length); else { if(!unit){ const c = nearestCell(); if(!c) return; inspect(c); } flyCell(unit.c, 1.45, true); goStep(0); } };
+$('bCut').onclick = () => { const on = fc.cut == null; setCut(on); if(!on) home(700); };
+$('bIn').onclick = () => { const c = unit ? unit.c : nearestCell(); if(!c) return; const p = c.p, side = cam.position.clone().sub(c.c).dot(p.n) > 0 ? -1 : 1, d = Math.min(cam.position.distanceTo(c.c), mode === 'unit' ? 4200 : 2600), dir = p.n.clone().multiplyScalar(side).add(p.u.clone().multiplyScalar(0.45)).add(p.v.clone().multiplyScalar(0.12)).normalize(); fly(c.c.clone().addScaledVector(dir, d), c.c, 1100); };
+$('bHome').onclick = () => { drop(); setCut(false); fc.last = null; home(800); syncUI(); }; $('zi').onclick = () => { const p = nav.target.clone(); fly(p.clone().add(cam.position.clone().sub(p).multiplyScalar(0.55)), p, 350); }; $('zo').onclick = () => { const p = nav.target.clone(); fly(p.clone().add(cam.position.clone().sub(p).multiplyScalar(Math.min(1.8, nav.max / cam.position.distanceTo(p)))), p, 350); };
+$('prev').onclick = () => goStep(Math.ceil(ST.sgoal) - 1); $('next').onclick = () => goStep(Math.floor(ST.sgoal) + 1); $('rng').oninput = (e) => { if(!unit) return; ST.goal = 0; ST.sgoal = ST.step = +e.target.value; unit.st = ST.step; if(ST.open === 0) unit.apply(); syncUI(); wake(4); };
+$('done').onclick = () => { drop(); fc.last = null; syncUI(); wake(4); }; $('px').onclick = hidePart;
+$('bSet').onclick = () => { const s = $('sheet'); s.hidden = !s.hidden; $('bSet').setAttribute('aria-expanded', !s.hidden); }; $('sx').onclick = () => { $('sheet').hidden = true; $('bSet').setAttribute('aria-expanded', false); };
+$('bShot').onclick = () => { R.render(scene, cam); $('shotimg').src = R.domElement.toDataURL('image/jpeg', 0.93); $('shot').hidden = false; }; $('shotx').onclick = () => { $('shot').hidden = true; };
+const chips = (id, list, k, fn) => { $(id).innerHTML = ''; Object.keys(list).forEach(q => { const b = document.createElement('button'); b.type = 'button'; b.className = 'sw'; b.innerHTML = '<i style="background:#' + list[q].c.toString(16).padStart(6, '0') + '"></i>'; b.append(list[q].t); b.setAttribute('aria-pressed', ST[k] === q); b.onclick = () => { ST[k] = q; fn(q); [...$(id).children].forEach(x => x.setAttribute('aria-pressed', x === b)); if(unit){ const c = unit.c, st = ST.step; unit.dispose(); unit = null; fc.active = null; inspect(c); ST.step = ST.sgoal = st; unit.st = st; unit.apply(); } wake(4); }; $(id).append(b); }); };
+chips('fin', FINISH, 'finish', setFinish); chips('gls', GLASS, 'glass', (q) => { ST.picked = true; setGlass(q); });
+function useGlass(k){ if(ST.glass === k) return; ST.glass = k; setGlass(k); [...$('gls').children].forEach((x, i) => x.setAttribute('aria-pressed', Object.keys(GLASS)[i] === k)); }
+document.querySelectorAll('[data-cfg]').forEach(i => i.onchange = () => { const [a, b] = i.dataset.cfg.split('.'); if(i.type === 'checkbox') CFG[a][b] = i.checked; else { const v = Math.max(+i.min, Math.min(+i.max, +i.value || +i.min)); i.value = v; CFG[a][b] = v; } if(a === 'client') Client.refill(); else setMode(mode); });
+/* مبنى الزبون: بيفتح ملفه بالمتصفح (الملف ما بيطلع من الجهاز)، بيلاقي سطوح الزجاج، وبيلبّسها كرتن وول بنفس المحرّك */
+const Client = (() => {
+  const LIB = 'https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/', NEED = { glb: ['loaders/GLTFLoader.js'], gltf: ['loaders/GLTFLoader.js'], fbx: ['libs/fflate.min.js', 'curves/NURBSUtils.js', 'curves/NURBSCurve.js', 'loaders/FBXLoader.js'], obj: ['loaders/MTLLoader.js', 'loaders/OBJLoader.js'], '3ds': ['loaders/TDSLoader.js'], dae: ['loaders/ColladaLoader.js'], stl: ['loaders/STLLoader.js'] };
+  const GLASSY = /glass|glaz|window|vitr|verre|cristal|crystal|زجاج|شباك|نافذ/i, got = {};
+  let holder = null, meshes = [], mtl = [], surf = [], sel = null, hl = null, name = '', isSample = false, H0 = 1;
+  const add = (src) => got[src] || (got[src] = new Promise((res, rej) => { const s = document.createElement('script'); s.src = LIB + src; s.onload = res; s.onerror = () => { delete got[src]; rej(new Error('lib')); }; document.head.append(s); }));
+  const say = (t, bad) => { $('cmsg').textContent = t || ''; $('cmsg').classList.toggle('bad', !!bad); };
+  const readBuf = (f) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsArrayBuffer(f); });
+
+  // ملف FBX بيخبّر عن وحدته (سم، إنش، ملم) ومحوره، والقارئ الجاهز بيتجاهلهم: منقراهم نحنا من GlobalSettings
+  function fbxMeta(buf){ const a = new Uint8Array(buf), dv = new DataView(buf), out = { unit: 1, up: 1 }, bin = String.fromCharCode(...a.slice(0, 18)) === 'Kaydara FBX Binary', find = (t) => { const k = [...t].map(c => c.charCodeAt(0)), end = a.length - k.length; o: for(let i = 0; i < end; i++){ for(let j = 0; j < k.length; j++) if(a[i + j] !== k[j]) continue o; if(bin ? (i > 3 && dv.getUint32(i - 4, true) === k.length) : (a[i - 1] === 34 && a[i + k.length] === 34)) return i + k.length; } return -1; };
+    const val = (t) => { let p = find(t); if(p < 0) return null; if(!bin){ const m = /^"[^\n]*?,\s*(-?[\d.eE+-]+)\s*[\r\n]/.exec(new TextDecoder().decode(a.slice(p, p + 200))); return m ? +m[1] : null; } for(let i = 0; i < 6; i++){ const c = String.fromCharCode(a[p]); if(c === 'S') p += 5 + dv.getUint32(p + 1, true); else if(c === 'D') return dv.getFloat64(p + 1, true); else if(c === 'I') return dv.getInt32(p + 1, true); else return null; } return null; };
+    const u = val('UnitScaleFactor'), x = val('UpAxis'); if(u > 0) out.unit = u; if(x != null) out.up = x; return out; }
+
+  async function open(files){
+    files = [...files]; const ext = (f) => f.name.split('.').pop().toLowerCase(), main = files.find(f => NEED[ext(f)]);
+    if(!main){ const max = files.find(f => ext(f) === 'max'); say(max ? 'ملف .max ما بيقراه غير برنامج 3ds Max نفسه. اطلب من الزبون: File ‹ Export ‹ FBX مع تفعيل Embed Media، وارفع ملف FBX هون.' : 'نوع الملف مو مدعوم. المدعوم: FBX, GLB, GLTF, OBJ, 3DS, DAE, STL.', true); return; }
+    const e = ext(main); say('عم يقرأ ' + main.name + '...'); let real = null;
+    try{
+      for(const s of NEED[e]) await add(s);
+      const buf = await readBuf(main), urls = {}; files.forEach(f => { if(f !== main) urls[f.name.toLowerCase()] = URL.createObjectURL(f); });
+      const man = new T.LoadingManager(); man.setURLModifier(u => { const k = decodeURIComponent(u.replace(/\\/g, '/').split('/').pop().split('?')[0]).toLowerCase(); return urls[k] || u; });
+      const txt = () => new TextDecoder().decode(buf), run = async () => {
+        if(e === 'glb' || e === 'gltf') return (await new Promise((res, rej) => { const cib = window.createImageBitmap; window.createImageBitmap = undefined; try{ new T.GLTFLoader(man).parse(e === 'glb' ? buf : txt(), '', res, rej); } finally { window.createImageBitmap = cib; } })).scene;
+        if(e === 'fbx') return new T.FBXLoader(man).parse(buf, '');
+        if(e === 'obj'){ const l = new T.OBJLoader(man), mf = files.find(f => ext(f) === 'mtl'); if(mf){ const m = new T.MTLLoader(man).parse(new TextDecoder().decode(await readBuf(mf)), ''); m.preload(); l.setMaterials(m); } return l.parse(txt()); }
+        if(e === '3ds') return new T.TDSLoader(man).parse(buf, ''); if(e === 'dae') return new T.ColladaLoader(man).parse(txt(), '').scene;
+        const g = new T.STLLoader(man).parse(buf); return new T.Mesh(g, new T.MeshStandardMaterial({ color: 0xcfcac0, name: 'STL' })); };
+      let obj; try{ obj = await run(); } catch(er){ real = er; const L = T.TextureLoader.prototype.load; T.TextureLoader.prototype.load = function(u, ok){ const t = new T.Texture(); setTimeout(() => ok && ok(t), 0); return t; }; try{ obj = await run(); } finally { T.TextureLoader.prototype.load = L; } }
+      isSample = false; const F = e === 'fbx' ? fbxMeta(buf) : null; take(obj, main.name, e === 'glb' || e === 'gltf' ? 1000 : F ? F.unit * 10 : 0, e === 'stl' || e === '3ds' || !!(F && F.up === 2), e === 'glb' || e === 'gltf');
+    } catch(er){ console.warn('[client]', real || er); say(er && er.message === 'lib' ? 'ما قدر يحمّل قارئ الملفات. تأكد من النت وجرّب مرة تانية.' : 'الملف ما انفتح: ' + ((real || er).message || '') + '. جرّب تصدّره GLB أو FBX (Binary).', true); }
+  }
+  // كل مادة بتصير مجسّمات بسيطة لحالها حتى نقدر نخفي أو نبدّل سطح واحد
+  function take(obj, title, scale, zUp, lin){
+    wipe(); obj.updateMatrixWorld(true); name = title; mtl = []; const byKey = new Map(), v = V3f(); let tris = 0;
+    [0, 1].forEach(fill => { if(fill) mtl.forEach(e => { e.pos = new Float32Array(e.n * 9); e.uv = new Float32Array(e.n * 6); e.k = 0; }); obj.traverse(o => { if(!o.isMesh || !o.geometry || !o.geometry.attributes.position) return; const g = o.geometry, ix = g.index, src = g.attributes.position, uv = g.attributes.uv, total = ix ? ix.count : src.count, ms = Array.isArray(o.material) ? o.material : [o.material], grp = Array.isArray(o.material) && g.groups.length ? g.groups : [{ start: 0, count: total, materialIndex: 0 }], flip = o.matrixWorld.determinant() < 0;
+      grp.forEach(q => { const m = ms[q.materialIndex] || ms[0] || {}, key = (m.name || '') + '|' + (m.color ? m.color.getHexString() : ''); let e = byKey.get(key); const c = m.color ? m.color.clone() : new T.Color(0xcccccc), sw = lin ? c.clone().convertLinearToSRGB() : c.clone(); if(!lin) c.convertSRGBToLinear(); if(m.map && !lin && m.map.encoding !== T.sRGBEncoding){ m.map.encoding = T.sRGBEncoding; m.map.needsUpdate = true; }
+        if(!e){ const op = m.opacity == null ? 1 : m.opacity, tr = op < 0.95 && (m.transparent || op < 0.9); e = { name: m.name || 'بلا اسم', color: sw, state: GLASSY.test(m.name || '') || tr ? 'glass' : 'show', mat: new T.MeshStandardMaterial({ color: c, map: null, roughness: m.roughness == null ? 0.85 : Math.max(0.25, m.roughness), metalness: m.metalness || 0, envMapIntensity: 0.6, side: T.DoubleSide, transparent: tr, opacity: tr ? Math.max(0.25, op) : 1 }), n: 0, tex: m.map || null, c }; byKey.set(key, e); mtl.push(e); }
+        const end = Math.min(q.start + q.count, total), n = Math.floor((end - q.start) / 3); if(!fill){ e.n += n; tris += n; return; } const P = e.pos, U = e.uv; for(let t = 0; t < n; t++) for(let w = 0; w < 3; w++){ const j = q.start + t * 3 + (flip && w ? 3 - w : w), i = ix ? ix.getX(j) : j, k = e.k++; v.fromBufferAttribute(src, i).applyMatrix4(o.matrixWorld); P[k * 3] = v.x; P[k * 3 + 1] = v.y; P[k * 3 + 2] = v.z; if(uv){ U[k * 2] = uv.getX(i); U[k * 2 + 1] = uv.getY(i); } } }); }); });
+    if(!tris){ say('الملف انفتح بس ما فيه مجسّمات.', true); return; }
+    holder = new T.Group(); extra.add(holder); mtl.forEach((e, i) => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(e.pos, 3)); g.setAttribute('uv', new T.BufferAttribute(e.uv, 2)); g.computeVertexNormals(); const m = new T.Mesh(g, e.mat); e.mesh = m; e.raw = g.attributes.position.array; delete e.pos; delete e.uv; m.castShadow = !e.mat.transparent; m.receiveShadow = true; if(!e.mat.transparent) m.layers.enable(9); m.userData = { mi: i, noBounds: true }; holder.add(m); meshes.push(m); });
+    const b = new T.Box3().setFromObject(holder), s = b.getSize(V3f()), up = zUp ? s.z : s.y; if(zUp) holder.rotation.x = -Math.PI / 2;
+    if(!scale) scale = [1, 10, 25.4, 1000].find(k => up * k > 2400 && up * k < 420000) || 1000; if(up * scale < 1500) scale = [10, 25.4, 1000].find(k => up * k > 2400) || scale; if(up * scale > 900000) scale = 1; place(scale); solids = meshes; refill(true); home(); textures(); say((isSample ? 'هاد مبنى تجريبي مو مبنى الزبون. ' : '') + 'عدد المثلثات ' + tris.toLocaleString('en') + '. ' + (mtl.some(e => e.state === 'glass') ? 'لقيت مواد زجاج، اكبس «لبّس كل الزجاج».' : 'ما لقيت مادة باسم زجاج. المس السطح يلي بدك تلبّسه.')); syncUI(); }
+  // صور الخامات بتوصل بعد المجسّم. يلي ما بتوصل (الملف تصدّر بلا Embed Media) بيضل لونها الأصلي بدل ما تطلع سودا
+  function textures(){ const mine = mtl, t0 = performance.now(); let wait = mine.filter(e => e.tex); if(!wait.length) return; const go = () => { if(mtl !== mine) return; wait = wait.filter(e => { const i = e.tex.image; if(!i || !(i.width || i.naturalWidth || i.data)) return true; e.mat.map = e.tex; e.mat.color.set(0xffffff); e.mat.needsUpdate = true; wake(4); return false; }); if(!wait.length) return; if(performance.now() - t0 < 9000) setTimeout(go, 250); else say($('cmsg').textContent + ' في ' + wait.length + ' مادة صورتها مو جوّا الملف، فظهرت بلونها العادي. لتبيّن الصورة: فعّل Embed Media وقت التصدير.'); }; go(); }
+  function place(scale){ holder.scale.setScalar(scale); holder.position.set(0, 0, 0); holder.updateMatrixWorld(true); const b = new T.Box3().setFromObject(holder), c = b.getCenter(V3f()); holder.position.set(-c.x, -b.min.y, -c.z); holder.updateMatrixWorld(true); H0 = (b.max.y - b.min.y); $('ch').value = (H0 / 1000).toFixed(2); }
+  function wipe(){ drop(); surf = []; pick(null); fc.set([]); meshes = []; mtl = []; clearExtra(); holder = null; $('mats').innerHTML = ''; }
+
+  /* ---- سطوح متصلة على نفس المستوى ---- */
+  function weld(e){ // مثلثات المادة بإحداثيات العالم مع جيرانها
+    if(e.tri && e.triS === holder.matrixWorld.elements.join()) return e.tri; const a = e.raw, n = e.n, P = new Float32Array(n * 9), v = V3f(), map = new Map(), id = new Int32Array(n * 3), N = new Float32Array(n * 4), A = V3f(), B = V3f(), C = V3f(), x = V3f(), ed = new Map();
+    for(let i = 0; i < n * 3; i++){ v.set(a[i * 3], a[i * 3 + 1], a[i * 3 + 2]).applyMatrix4(holder.matrixWorld); P[i * 3] = v.x; P[i * 3 + 1] = v.y; P[i * 3 + 2] = v.z; const k = Math.round(v.x / 2) + ',' + Math.round(v.y / 2) + ',' + Math.round(v.z / 2); let q = map.get(k); if(q == null){ q = map.size; map.set(k, q); } id[i] = q; }
+    for(let t = 0; t < n; t++){ A.fromArray(P, t * 9); B.fromArray(P, t * 9 + 3); C.fromArray(P, t * 9 + 6); x.copy(B).sub(A).cross(C.sub(A)); const l = x.length(); if(l) x.divideScalar(l); N[t * 4] = x.x; N[t * 4 + 1] = x.y; N[t * 4 + 2] = x.z; N[t * 4 + 3] = x.dot(A); for(let k = 0; k < 3; k++){ const p = id[t * 3 + k], q = id[t * 3 + (k + 1) % 3], key = p < q ? p + '_' + q : q + '_' + p; const L = ed.get(key); if(L) L.push(t); else ed.set(key, [t]); } }
+    e.triS = holder.matrixWorld.elements.join(); return e.tri = { P, id, N, ed, n }; }
+  function flood(e, t0, seen){ const W = weld(e), N = W.N, out = [], st = [t0], nx = N[t0 * 4], ny = N[t0 * 4 + 1], nz = N[t0 * 4 + 2], d = N[t0 * 4 + 3]; if(!nx && !ny && !nz) return out; seen[t0] = 1; while(st.length){ const t = st.pop(); out.push(t); for(let k = 0; k < 3; k++){ const p = W.id[t * 3 + k], q = W.id[t * 3 + (k + 1) % 3]; (W.ed.get(p < q ? p + '_' + q : q + '_' + p) || []).forEach(s => { if(seen[s]) return; const o = nx * N[s * 4] + ny * N[s * 4 + 1] + nz * N[s * 4 + 2]; if(Math.abs(o) < 0.9995) return; const i = s * 9, dd = nx * W.P[i] + ny * W.P[i + 1] + nz * W.P[i + 2] - d; if(Math.abs(dd) > 8) return; seen[s] = 1; st.push(s); }); } } return out; }
+  function region(e, mi, list){ const W = weld(e), t0 = list[0] * 4, n = V3f(W.N[t0], W.N[t0 + 1], W.N[t0 + 2]); if(Math.abs(n.y) > 0.3){ let s = 0; const A = V3f(), B = V3f(), C = V3f(); list.forEach(t => { A.fromArray(W.P, t * 9); B.fromArray(W.P, t * 9 + 3).sub(A); C.fromArray(W.P, t * 9 + 6).sub(A); s += B.cross(C).length() / 2; }); return { steep: true, area: s }; } n.y = Math.abs(n.y) < 0.02 ? 0 : n.y; n.normalize(); const u = V3f(0, 1, 0).cross(n).normalize(), v = n.clone().cross(u).normalize(), r = { mi, list, n, u, v, u0: 1e12, u1: -1e12, v0: 1e12, v1: -1e12, area: 0, tri2: [] }, p = V3f(); let d = 0;
+    list.forEach(t => { const q = []; for(let k = 0; k < 3; k++){ p.fromArray(W.P, t * 9 + k * 3); const a = p.dot(u), b = p.dot(v); d = p.dot(n); q.push(a, b); r.u0 = Math.min(r.u0, a); r.u1 = Math.max(r.u1, a); r.v0 = Math.min(r.v0, b); r.v1 = Math.max(r.v1, b); } r.area += Math.abs((q[2] - q[0]) * (q[5] - q[1]) - (q[4] - q[0]) * (q[3] - q[1])) / 2; r.tri2.push(q); }); r.d = d; r.cu = []; r.cv = []; r.fill = r.area / Math.max(1, (r.u1 - r.u0) * (r.v1 - r.v0)); return r; }
+  const at = (r, a, b, c) => r.u.clone().multiplyScalar(a).addScaledVector(r.v, b).addScaledVector(r.n, c);
+  function outward(r){ // الوجه الخارجي = الجهة المفتوحة
+    const c = at(r, (r.u0 + r.u1) / 2, (r.v0 + r.v1) / 2, r.d), vis = meshes.filter(m => mtl[m.userData.mi].state === 'show'); const free = (s) => { const q = new T.Raycaster(c.clone().addScaledVector(r.n, s * 400), r.n.clone().multiplyScalar(s)); const h = q.intersectObjects(vis, false)[0]; return h ? h.distance : 1e9; };
+    let a = 0, b = 0; if(vis.reduce((s, m) => s + mtl[m.userData.mi].n, 0) < 600000){ a = free(1); b = free(-1); } const out = a === b ? r.n.dot(c.clone().setY(0)) >= 0 : a > b; if(!out) flipR(r); return r; }
+  function flipR(r){ r.n.negate(); r.u.negate(); const a = r.u0; r.u0 = -r.u1; r.u1 = -a; r.d = -r.d; r.cu = r.cu.map(x => -x).sort((x, y) => x - y); r.tri2.forEach(q => { q[0] *= -1; q[2] *= -1; q[4] *= -1; }); r.ov = {}; }
+  const same = (r, s, tol) => r.n.dot(s.n) > 0.999 && Math.abs(r.d - s.d) < tol;
+  function dedupe(L){ L.sort((a, b) => b.area - a.area); const out = []; L.forEach(r => { const hit = out.find(s => same(r, s, 260) && Math.min(r.u1, s.u1) - Math.max(r.u0, s.u0) > 0.6 * (r.u1 - r.u0) && Math.min(r.v1, s.v1) - Math.max(r.v0, s.v0) > 0.6 * (r.v1 - r.v0)); if(hit){ if(r.d > hit.d) hit.d = r.d; } else out.push(r); }); return out; }
+  function join(L){ // ألواح متجاورة بنفس المستوى بتصير واجهة وحدة، وخطوط الزبون بتضل خطوط التقسيم
+    const T1 = 60, G = 220; for(let go = true; go;){ go = false; outer: for(let i = 0; i < L.length; i++) for(let j = 0; j < L.length; j++){ if(i === j) continue; const a = L[i], b = L[j]; if(!same(a, b, 40) || a.fill < 0.93 || b.fill < 0.93) continue; const cl = (p, q) => p.length === q.length && p.every((x, k) => Math.abs(x - q[k]) < T1);
+        if(Math.abs(a.v0 - b.v0) < T1 && Math.abs(a.v1 - b.v1) < T1 && cl(a.cv, b.cv) && b.u0 - a.u1 > -T1 && b.u0 - a.u1 < G){ a.cu = a.cu.concat((a.u1 + b.u0) / 2, b.cu); a.u1 = b.u1; } else if(Math.abs(a.u0 - b.u0) < T1 && Math.abs(a.u1 - b.u1) < T1 && cl(a.cu, b.cu) && b.v0 - a.v1 > -T1 && b.v0 - a.v1 < G){ a.cv = a.cv.concat((a.v1 + b.v0) / 2, b.cv); a.v1 = b.v1; } else continue;
+        a.area += b.area; a.tri2 = a.tri2.concat(b.tri2); L.splice(j, 1); go = true; break outer; } } return L; }
+  function dressAll(){ if(!holder) return; let L = [], steep = 0, tiny = 0; mtl.forEach((e, mi) => { if(e.state !== 'glass') return; const W = weld(e), seen = new Uint8Array(W.n); for(let t = 0; t < W.n; t++){ if(seen[t]) continue; const f = flood(e, t, seen); if(!f.length) continue; const r = region(e, mi, f); if(r.steep){ if(r.area > 3e5) steep++; continue; } if(r.u1 - r.u0 < 380 || r.v1 - r.v0 < 380 || r.area < 2e5){ tiny++; continue; } L.push(r); } });
+    if(!L.length){ say('ما لقيت سطوح زجاج مناسبة. علّم مادة الزجاج من اللائحة، أو المس السطح مباشرة.', true); return; } if(L.length > 900) L = L.sort((a, b) => b.area - a.area).slice(0, 900); L.forEach(outward); L = join(dedupe(L)); surf = surf.filter(s => s.hand).concat(L.filter(r => !surf.some(s => s.hand && same(r, s, 260) && Math.abs(r.u0 - s.u0) < 200 && Math.abs(r.v0 - s.v0) < 200))); refill(); const msg = 'تلبّس ' + surf.length + ' سطح زجاج بـ ' + fc.cells.filter(c => c.t).length + ' وحدة.' + (steep ? ' في ' + steep + ' سطح زجاج مايل أو أفقي ما تلبّس.' : ''); say(msg); $('sheet').hidden = true; $('bSet').setAttribute('aria-expanded', false); home(700); syncUI(); info('خلص التلبيس', '', '', msg); }
+  const inside = (r, a, b) => r.tri2.some(q => { const s = (x0, y0, x1, y1) => (x1 - x0) * (b - y0) - (y1 - y0) * (a - x0), p = s(q[0], q[1], q[2], q[3]), t = s(q[2], q[3], q[4], q[5]), w = s(q[4], q[5], q[0], q[1]); return (p >= 0 && t >= 0 && w >= 0) || (p <= 0 && t <= 0 && w <= 0); });
+  function grid(a, b, cuts, max){ const E = [a, ...cuts.filter(c => c > a + 200 && c < b - 200), b], out = []; for(let i = 0; i < E.length - 1; i++){ const s = E[i + 1] - E[i], n = Math.max(1, Math.ceil(s / max - 0.08)); for(let k = 0; k < n; k++) out.push(s / n); } return out; }
+  function refill(quiet){ if(!holder) return; const C = CFG.client; drop(); const ps = []; surf.forEach((r, ri) => { const m = 30, a = r.u0 + m, b = r.u1 - m, c = r.v0 + m, d = r.v1 - m; if(b - a < 250 || d - c < 250) return; const cols = grid(a, b, r.cu, C.bay), rows = grid(c, d, r.cv, C.pane), xs = [a], ys = [c]; cols.forEach(w => xs.push(xs[xs.length - 1] + w)); rows.forEach(w => ys.push(ys[ys.length - 1] + w)); const part = r.fill < 0.93 && r.tri2.length < 4000; r.ov = r.ov || {};
+      ps.push({ o: at(r, a, c, r.d - 15), u: r.u.clone(), v: r.v.clone(), n: r.n.clone(), cols, rows, r, type: (i, j) => { if(part && !inside(r, (xs[i] + xs[i + 1]) / 2, (ys[j] + ys[j + 1]) / 2)) return null; const k = i + ',' + j; if(r.ov[k]) return r.ov[k]; const w = cols[i], h = rows[j]; return C.vents > 0 && w > 450 && w < 1700 && h > 550 && h < 2100 && i % C.vents === 0 && (rows.length === 1 || j % 2 === 1) ? 'v' : 'f'; } }); });
+    fc.set(ps); hideOld(); fc.last = null; setBounds(); mats(); wake(6); }
+  function hideOld(){ // مثلثات الزجاج الأصلي ورا الواجهة الجديدة بتختفي، والباقي بيضل
+    mtl.forEach((e, mi) => { e.mesh.visible = e.state !== 'hide'; e.mesh.userData.skip = e.state === 'hide'; const W = surf.length && (e.state === 'glass' || surf.some(s => s.hand && s.mi === mi)) ? weld(e) : null, idx = []; let cut = false, c = V3f(); const hand = new Set(); surf.forEach(s => { if(s.hand && s.mi === mi) s.list.forEach(t => hand.add(t)); });
+      if(W) for(let t = 0; t < W.n; t++){ let out = hand.has(t); if(!out && e.state === 'glass'){ c.set((W.P[t * 9] + W.P[t * 9 + 3] + W.P[t * 9 + 6]) / 3, (W.P[t * 9 + 1] + W.P[t * 9 + 4] + W.P[t * 9 + 7]) / 3, (W.P[t * 9 + 2] + W.P[t * 9 + 5] + W.P[t * 9 + 8]) / 3); out = surf.some(s => { const q = c.dot(s.n) - s.d; if(q > 60 || q < -260) return false; const a = c.dot(s.u), b = c.dot(s.v); return a > s.u0 - 60 && a < s.u1 + 60 && b > s.v0 - 60 && b < s.v1 + 60; }); } if(out) cut = true; else idx.push(t * 3, t * 3 + 1, t * 3 + 2); }
+      e.mesh.geometry.setIndex(cut ? idx : null); e.map = cut ? idx : null; }); }
+  function pick(s){ sel = s; if(hl){ scene.remove(hl); hl.geometry.dispose(); hl = null; } $('csel').hidden = !s; if(!s) { wake(3); return; } const W = weld(mtl[s.mi]), a = []; s.list.forEach(t => { for(let k = 0; k < 9; k++) a.push(W.P[t * 9 + k]); }); const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(a, 3)); hl = new T.Mesh(g, new T.MeshBasicMaterial({ color: 0x0f88cd, transparent: true, opacity: 0.45, side: T.DoubleSide, depthTest: true, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); hl.renderOrder = 9; scene.add(hl); $('cselt').textContent = 'سطح ' + ((s.u1 - s.u0) / 1000).toFixed(2) + ' × ' + ((s.v1 - s.v0) / 1000).toFixed(2) + ' م · المادة: ' + mtl[s.mi].name; wake(4); }
+  function tapped(h){ if(mode !== 'client' || !holder) return false; if(unit && unit.st < unit.steps.length) return false; if(!h || !h.solid){ pick(null); return false; } const mi = h.solid.object.userData.mi, e = mtl[mi]; if(!e) return true; let t = Math.floor(h.solid.faceIndex); if(e.map) t = Math.floor(e.map[t * 3] / 3); const r = region(e, mi, flood(e, t, new Uint8Array(e.n))); hidePart(); if(r.steep){ pick(null); info('سطح مايل أو أفقي', '', '', 'التلبيس حالياً للسطوح الواقفة بس'); return true; } const d = ray.ray.direction; if(r.n.dot(d) > 0) flipR(r); pick(r); return true; }
+  function mats(){ const box = $('mats'); box.innerHTML = ''; mtl.map((e, i) => [e, i]).sort((a, b) => (b[0].state === 'glass') - (a[0].state === 'glass')).slice(0, 60).forEach(([e]) => { const d = document.createElement('div'), i = document.createElement('i'), s = document.createElement('span'), q = document.createElement('select'); i.style.background = '#' + e.color.getHexString(); s.textContent = e.name; s.title = e.name; [['show', 'عادي'], ['glass', 'زجاج'], ['hide', 'مخفي']].forEach(([v, t]) => { const o = document.createElement('option'); o.value = v; o.textContent = t; q.append(o); }); q.value = e.state; q.setAttribute('aria-label', 'حالة المادة ' + e.name); q.onchange = () => { e.state = q.value; hideOld(); wake(4); }; d.append(i, s, q); box.append(d); }); }
+  function sample(){ // مبنى بسيط لتجربة الأداة
+    const g = new T.Group(), M0 = (n, c, o) => new T.MeshStandardMaterial(Object.assign({ name: n, color: c, roughness: 0.9 }, o || {})), wall = M0('Wall_Plaster', 0xe6e1d6), stone = M0('Stone_Cladding', 0xb9a98f), roof = M0('Roof_Slab', 0x9a9a97), gls = M0('Glass_Window', 0x88b4c8, { transparent: true, opacity: 0.4 }), slab = M0('Floor_Slab', 0xc4c1ba), gr = M0('Ground_Paving', 0xbfc3bd);
+    const side = (len, hgt, holes, m, x, z, ry) => { const s = new T.Shape(); s.moveTo(0, 0); s.lineTo(len, 0); s.lineTo(len, hgt); s.lineTo(0, hgt); s.lineTo(0, 0); holes.forEach(([a, b, w, h]) => { const p = new T.Path(); p.moveTo(a, b); p.lineTo(a, b + h); p.lineTo(a + w, b + h); p.lineTo(a + w, b); p.lineTo(a, b); s.holes.push(p); const q = new T.Mesh(new T.BoxGeometry(w, h, 0.03), gls); q.position.set(a + w / 2, b + h / 2, 0.13); f.add(q); }); f.add(new T.Mesh(new T.ExtrudeGeometry(s, { depth: 0.25, bevelEnabled: false }), m)); f.position.set(x, 0, z); f.rotation.y = ry; g.add(f); }; let f;
+    f = new T.Group(); side(15, 7.4, [[0.8, 0.15, 4.6, 2.9], [10, 0.15, 4.2, 2.9], [0.8, 4.2, 2.2, 1.9], [3.6, 4.2, 1.8, 1.9], [10, 4.2, 4.2, 2.3], [6.3, 0.15, 2.8, 6.6]], wall, -7.5, 4.75, 0); f = new T.Group(); side(9.5, 7.4, [[1, 0.9, 2.4, 2], [5.2, 0.15, 3.2, 2.9], [1, 4.2, 7.4, 2]], stone, 7.25, 4.75 + 0.25, Math.PI / 2); f = new T.Group(); side(15, 7.4, [[2, 1, 2, 1.6], [9, 1, 3, 1.6], [2, 4.4, 2, 1.6], [9, 4.4, 3, 1.6]], wall, 7.5, -4.5, Math.PI); f = new T.Group(); side(9.5, 7.4, [[3, 4.2, 3, 2]], stone, -7.25, -4.5, -Math.PI / 2);
+    const bx = (w, h, d, x, y, z, m) => { const q = new T.Mesh(new T.BoxGeometry(w, h, d), m); q.position.set(x, y, z); g.add(q); }; bx(15.8, 0.35, 10.3, 0, 7.57, 0.25, roof); bx(14.4, 0.3, 9, 0, 3.65, 0.1, slab); bx(14.4, 0.1, 9, 0, 0.06, 0.1, slab); bx(4, 7, 0.2, 0, 3.6, -1.5, wall); bx(40, 0.12, 32, 0, -0.06, 0, gr); isSample = true; take(g, 'مبنى تجريبي', 1000, false, false); }
+  $('cfile').onchange = (e) => { if(e.target.files.length) open(e.target.files); e.target.value = ''; }; $('csample').onclick = () => sample(); $('cdress').onclick = dressAll;
+  $('cundo').onclick = () => { surf = []; refill(); say('رجع المبنى متل ما كان.'); syncUI(); }; $('ch').onchange = (e) => { const v = +e.target.value * 1000; if(!holder || !(v > 1000)) return; surf = []; place(holder.scale.x * v / H0); refill(); home(); syncUI(); };
+  $('czup').onclick = () => { if(!holder) return; surf = []; holder.rotation.x = holder.rotation.x ? 0 : -Math.PI / 2; place(holder.scale.x); refill(); home(); syncUI(); };
+  $('cgo').onclick = () => { if(!sel) return; sel.hand = true; surf.push(sel); const n = sel; pick(null); if(n.u1 - n.u0 < 380 || n.v1 - n.v0 < 380){ surf.pop(); say('السطح أصغر من أقل وحدة ممكنة (38 سم).', true); return; } refill(); say('تلبّس السطح.'); syncUI(); };
+  $('cgm').onclick = () => { if(!sel) return; mtl[sel.mi].state = 'glass'; pick(null); mats(); dressAll(); }; $('chm').onclick = () => { if(!sel) return; mtl[sel.mi].state = 'hide'; pick(null); mats(); hideOld(); wake(4); }; $('cno').onclick = () => pick(null);
+  document.querySelectorAll('[data-ty]').forEach(b => b.onclick = () => { if(!unit || !unit.c.p.r) return; const c = unit.c, r = c.p.r, pi = c.pi, i = c.i, j = c.j; r.ov[i + ',' + j] = b.dataset.ty; refill(); const n = fc.cell(fc.panels[pi], i, j); if(n) inspect(n); syncUI(); }); $('cflip').onclick = () => { if(!unit || !unit.c.p.r) return; flipR(unit.c.p.r); refill(); syncUI(); }; $('cdel').onclick = () => { if(!unit || !unit.c.p.r) return; surf = surf.filter(s => s !== unit.c.p.r); refill(); syncUI(); };
+  // حدود المبنى بلا الأرض: حتى ياخد المبنى كل الشاشة
+  function view(){ const b = new T.Box3(), q = new T.Box3(); if(surf.length) b.copy(fc.box()); else meshes.forEach(m => { if(mtl[m.userData.mi].state === 'hide') return; q.setFromObject(m); if(q.max.y - q.min.y > H0 * 0.12) b.union(q); }); return b.isEmpty() ? null : b.expandByScalar(300); }
+  return { view, show(){ clearExtra(); fc.set([]); if(holder){ extra.add(holder); solids = meshes; refill(); } else { bounds.set(V3f(-6000, 0, -6000), V3f(6000, 6000, 6000)); } $('sheet').hidden = false; $('bSet').setAttribute('aria-expanded', true); }, hide(){ pick(null); }, tap: tapped, refill, open, sample, dressAll, state: () => ({ name, surf: surf.length, cells: fc.cells.filter(c => c.t).length, mats: mtl.map(e => [e.name, e.state, e.n]), h: H0 }) };
+})();
+setMode('unit');
+requestAnimationFrame(tick);
+document.getElementById('fail').remove();
+window.__cw = { fc, nav, cam, scene, R, ST, CFG, Client, look, setMode, inspect, goStep, setCut, dive, tap, home, bounds, get unit(){ return unit; }, get mode(){ return mode; }, set fast(v){ FAST = v; }, get cut(){ return fc.cut; }, get idle(){ return dirty <= 0 && !nav.anim && ST.open === ST.goal && (!unit || ST.step === ST.sgoal); } };
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
