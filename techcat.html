@@ -180,7 +180,7 @@ section.sys.off .tc-sw{opacity:1;background:#fdecea;border-color:#f5c2bd}
 <div class="v3" id="v3"><div class="v3b"><div class="v3h"><b id="v3t">🧊</b><span style="flex:1"></span><button type="button" onclick="TC.v3Zoom(0.8)">➕</button><button type="button" onclick="TC.v3Zoom(1.25)">➖</button><button type="button" id="v3x" style="display:none" onclick="TC.v3Explode()">💥 فكّ القطع</button><button type="button" id="v3m" style="display:none" onclick="TC.v3Move()">🚪 فتح</button><button type="button" onclick="TC.v3Reset()">↺ إعادة الضبط</button><button type="button" onclick="TC.v3Shot()">📷 صورة</button><button type="button" onclick="TC.close3D()">✕</button></div>
 <div id="v3c" class="v3c" style="position:relative"></div><div id="v3i" style="display:none;background:#12324a;color:#fff;padding:6px 10px;font-size:14px"></div><div class="v3f"><span id="v3l"></span><span class="hint">اسحب للتدوير · إصبعان أو عجلة الفأرة للتقريب · إصبعان معاً للتحريك</span></div></div></div>
 <script src="techcat-sec.js?v=2026-12-25.1"></script>
-<script src="techcat-look.js?v=2026-12-25a"></script>
+<script src="techcat-look.js?v=2026-12-25.2"></script>
 <script>
 (function(){
 'use strict';
@@ -238,21 +238,21 @@ const SECTIONS = {
   hingedTB: { title: 'مفصلي حراري 60–120', parts: [
       tube(0, 0, 24, 30, 2.2), solid(24, 8, 40, 22, 'tb'), tube(40, 0, 66, 30, 2.2), solid(52, 30, 66, 50, 'al'),
       tube(6, 34, 26, 78, 2.2), solid(26, 46, 42, 60, 'tb'), tube(42, 34, 66, 78, 2.2), solid(50, 78, 66, 90, 'al'),
-      solid(14, 78, 20, 160, 'gl'), solid(20, 82, 34, 160, 'sp'), solid(34, 78, 40, 160, 'gl'),
+      solid(14, 78, 20, 160, 'gl'), solid(20, 82, 34, 90, 'sp'), solid(34, 78, 40, 160, 'gl'),
       solid(10, 78, 14, 88, 'gk'), solid(40, 80, 50, 86, 'gk'), solid(46, 50, 52, 56, 'gk'),
     ], labels: [[90, 130, 'زجاج مزدوج 24 ملم'], [90, 52, 'عازل حراري / Polyamide'], [90, 15, 'إطار حراري'], [90, 90, 'دفة حرارية']], dims: [[0, 66, -14, '60 – 120']] },
   // دفة مخفية: الدفة ورا الإطار ومن برّا ما بيبيّن غير الإطار
   hidden: { title: 'دفة مخفية HS 80P', parts: [
       tube(0, 0, 20, 45, 2), solid(20, 15, 32, 29, 'tb'), tube(32, 0, 45, 45, 2),
       tube(47, 4, 66, 60, 2), solid(66, 20, 76, 32, 'tb'), tube(76, 4, 92, 60, 2),
-      solid(50, 60, 56, 150, 'gl'), solid(56, 64, 70, 150, 'sp'), solid(70, 60, 76, 150, 'gl'),
+      solid(50, 60, 56, 150, 'gl'), solid(56, 64, 70, 72, 'sp'), solid(70, 60, 76, 150, 'gl'),
       solid(45, 10, 47, 40, 'gk'), solid(76, 60, 84, 66, 'gk'),
     ], labels: [[110, 125, 'زجاج مزدوج'], [110, 30, 'إطار ثابت 45'], [110, 66, 'دفة مخفية 60'], [-10, 20, 'الخارج', 'end']], dims: [[0, 45, -14, '45'], [47, 92, -14, '60']] },
   // غيلوتين: مقطع رأسي عند بروفايل الالتقاء النحيف 21 ملم
   guillotine: { title: 'غيلوتين — التقاء 21 ملم', parts: [
-      solid(0, 0, 8, 140, 'gl'), solid(8, 4, 20, 140, 'sp'), solid(20, 0, 28, 140, 'gl'),
+      solid(0, 0, 8, 140, 'gl'), solid(8, 4, 20, 12, 'sp'), solid(20, 0, 28, 140, 'gl'),
       tube(-4, -21, 32, 0, 2), solid(-4, -4, 0, 6, 'gk'), solid(28, -4, 32, 6, 'gk'),
-      solid(36, -150, 44, 0, 'gl'), solid(44, -150, 56, -4, 'sp'), solid(56, -150, 64, 0, 'gl'),
+      solid(36, -150, 44, 0, 'gl'), solid(44, -12, 56, -4, 'sp'), solid(56, -150, 64, 0, 'gl'),
       tube(32, 0, 68, 21, 2), solid(32, -6, 36, 4, 'gk'), solid(64, -6, 68, 4, 'gk'),
     ], labels: [[90, 100, 'لوح علوي'], [90, -100, 'لوح سفلي'], [90, 8, 'بروفايل التقاء 21 ملم']], dims: [] },
   // درابزين: قناة أرضية U + زجاج + إسفين/غاسكيت + هاندريل
@@ -276,10 +276,11 @@ const SECTIONS = {
 };
 // ---- مولّدات المقاطع (بالأبعاد المنشورة لكل نظام): نفس الأشكال بتنرسم 2D وبتنبنى 3D ----
 // دايماً: x = عرض المقطع، y = لفوق. tb = عازل حراري بالنص. gl = سماكة الزجاج.
+// 2026-12-25: الفاصل شريط 8 ملم عند حافة الزجاج (متل المقاطع المأخوذة من رسومات المصنّع) وفوقه فراغ هواء — كان معبّي الفراغ كله فيطلع الزجاج كتلة رمادية
 function glassUnit(xc, y0, y1, gl){
   if(gl < 16) return [solid(xc - gl / 2, y0, xc + gl / 2, y1, 'gl')];
   const p = gl >= 30 ? 6 : 5;
-  return [solid(xc - gl / 2, y0, xc - gl / 2 + p, y1, 'gl'), solid(xc - gl / 2 + p, y0 + 4, xc + gl / 2 - p, y1, 'sp'), solid(xc + gl / 2 - p, y0, xc + gl / 2, y1, 'gl')];
+  return [solid(xc - gl / 2, y0, xc - gl / 2 + p, y1, 'gl'), solid(xc - gl / 2 + p, y0 + 4, xc + gl / 2 - p, y0 + 12, 'sp'), solid(xc + gl / 2 - p, y0, xc + gl / 2, y1, 'gl')];
 }
 function splitTube(x0, y0, x1, y1, t, tbW){
   if(!tbW) return [tube(x0, y0, x1, y1, t)];
@@ -349,7 +350,7 @@ const GEN = {
       P.push(...glassUnit(c, sy1, sy1 + 90, Math.min(gl, sw - 6)));
       P.push(solid(c - Math.min(gl, sw - 6) / 2 - 4, sy1, c - Math.min(gl, sw - 6) / 2, sy1 + 10, 'gk'), solid(c + Math.min(gl, sw - 6) / 2, sy1, c + Math.min(gl, sw - 6) / 2 + 4, sy1 + 10, 'gk'));
     }
-    return { parts: P, labels: [[D + 30, base + 110, 'زجاج ' + (gl >= 16 ? 'مزدوج ' : '') + gl + ' ملم'], [D + 30, base + 40, n + ' مسار — درفة لكل مسار'], [D + 30, o.concealed ? -20 : 10, o.concealed ? 'عتبة مخفية تحت الأرضية' : 'إطار / عتبة']].concat(tbW && !o.concealed ? [[D + 30, -14, 'عازل حراري']] : []),
+    return { parts: P, labels: [[D + 30, base + 110, 'زجاج ' + (gl >= 16 ? 'مزدوج ' : '') + gl + ' ملم'], [D + 30, base + 40, (n === 1 ? 'مسار واحد' : n === 2 ? 'مساران' : n + ' مسارات') + ' — درفة لكل مسار'], [D + 30, o.concealed ? -20 : 10, o.concealed ? 'عتبة مخفية تحت الأرضية' : 'إطار / عتبة']].concat(tbW && !o.concealed ? [[D + 30, -14, 'عازل حراري']] : []),
       dims: [[0, D, -14, String(o.Dlabel || D)]] };
   },
   // مفصلي: إطار + دفة (حراري أو لا) + زجاج + بيدة
@@ -369,11 +370,13 @@ const GEN = {
     P.push(tube(-h, 0, h, D, 3));
     if(o.ext) P.push(tube(-h, D, h, D + o.ext, 2));
     const gy0 = -gl - 6, gy1 = -6;
+    // لوح مزدوج (6 + فراغ + 6) من a لـ b، والفاصل عند الحافة يلي جهة العمود
+    const pane = (a, b) => { if(gl < 16) return [solid(a, gy0, b, gy1, 'gl')]; const e = a < 0 ? b - 12 : a + 4; return [solid(a, gy1 - 6, b, gy1, 'gl'), solid(e, gy0 + 6, e + 8, gy1 - 6, 'sp'), solid(a, gy0, b, gy0 + 6, 'gl')]; };
     if(ty === 'ssg'){
       P.push(solid(-h + 2, -6, h - 2, 0, 'al'), solid(-h, -6, -6, -2, 'gk'), solid(6, -6, h, -2, 'gk'));
-      P.push(solid(-130, gy0, -6, gy1, 'gl'), solid(6, gy0, 130, gy1, 'gl'), solid(-6, gy0, 6, gy1, 'gk'));
+      P.push(...pane(-130, -6), ...pane(6, 130), solid(-6, gy0, 6, gy1, 'gk'));
     } else {
-      P.push(solid(-130, gy0, -3, gy1, 'gl'), solid(3, gy0, 130, gy1, 'gl'));
+      P.push(...pane(-130, -3), ...pane(3, 130));
       P.push(solid(-h + 3, -6, -5, 0, 'gk'), solid(5, -6, h - 3, 0, 'gk'));
       P.push(solid(-h, gy0 - 10, h, gy0 - 4, 'al'), solid(-h + 3, gy0 - 4, -5, gy0, 'gk'), solid(5, gy0 - 4, h - 3, gy0, 'gk'));
       if(ty === 'capped') P.push(tube(-h, gy0 - 30, h, gy0 - 10, 2)); else P.push(solid(-3, gy0 - 4, 3, gy1, 'gk'));
@@ -449,10 +452,11 @@ function secSVG(sec){
   const H = Math.round((y1 - y0) * sc + pad * 2 + 16 + Math.max(0, (sec.dims || []).length - 1) * 22);
   const X = (x) => (pad + 30 + (x - x0) * sc).toFixed(1), Y = (y) => (pad + (y1 - y) * sc).toFixed(1);
   const path = (pts) => 'M' + pts.map(p => X(p[0]) + ' ' + Y(p[1])).join(' L') + ' Z';
+  const rtl = (t) => /[ء-ي]/.test(t) ? '\u202B' + t + '\u202C' : t;   // الرسمة اتجاهها يسار ← يمين: بلا هالشي الرقم بأول الجملة بيطلع بآخرها
   let b = '';
   sec.parts.forEach(p => { const m = MAT[p.mat]; b += '<path fill-rule="evenodd" d="' + path(p.pts) + (p.holes || []).map(h => ' ' + path(h)).join('') + '" fill="' + m.fill + '" stroke="' + m.stroke + '" stroke-width="1"/>'; });
-  (sec.dims || []).forEach(([a, c, y, t], di) => { const yy = Y(y0) * 1 + 18 + di * 22; b += '<line x1="' + X(a) + '" y1="' + yy + '" x2="' + X(c) + '" y2="' + yy + '" stroke="#a77a45" marker-start="url(#ar)" marker-end="url(#ar)"/><text x="' + ((+X(a) + +X(c)) / 2) + '" y="' + (yy + 13) + '" font-size="11" fill="#a77a45" text-anchor="middle">' + t + '</text>'; });
-  (sec.labels || []).forEach(([x, y, t, an]) => { const tx = an === 'end' ? +X(x0) - 8 : W - lw * 0.55; b += '<line x1="' + (an === 'end' ? tx + 2 : tx - 4) + '" y1="' + Y(y) + '" x2="' + X(Math.min(Math.max(x, x0), x1)) + '" y2="' + Y(y) + '" stroke="#90a4ae" stroke-dasharray="2 2"/><text x="' + tx + '" y="' + (+Y(y) + 4) + '" font-size="11" fill="#33434d" text-anchor="' + (an === 'end' ? 'end' : 'start') + '">' + t + '</text>'; });
+  (sec.dims || []).forEach(([a, c, y, t], di) => { const yy = Y(y0) * 1 + 18 + di * 22; b += '<line x1="' + X(a) + '" y1="' + yy + '" x2="' + X(c) + '" y2="' + yy + '" stroke="#a77a45" marker-start="url(#ar)" marker-end="url(#ar)"/><text x="' + ((+X(a) + +X(c)) / 2) + '" y="' + (yy + 13) + '" font-size="11" fill="#a77a45" text-anchor="middle">' + rtl(t) + '</text>'; });
+  (sec.labels || []).forEach(([x, y, t, an]) => { const tx = an === 'end' ? +X(x0) - 8 : W - lw * 0.55; b += '<line x1="' + (an === 'end' ? tx + 2 : tx - 4) + '" y1="' + Y(y) + '" x2="' + X(Math.min(Math.max(x, x0), x1)) + '" y2="' + Y(y) + '" stroke="#90a4ae" stroke-dasharray="2 2"/><text x="' + tx + '" y="' + (+Y(y) + 4) + '" font-size="11" fill="#33434d" text-anchor="' + (an === 'end' ? 'end' : 'start') + '">' + rtl(t) + '</text>'; });
   return '<svg viewBox="0 0 ' + W + ' ' + (H + 14) + '" xmlns="http://www.w3.org/2000/svg" role="img" direction="ltr" style="direction:ltr" font-family="Tajawal,Arial,sans-serif">' +
     '<defs><pattern id="tbh" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#f2e3c9"/><line x1="0" y1="0" x2="0" y2="6" stroke="#a77a45" stroke-width="1.6"/></pattern>' +
     '<marker id="ar" viewBox="0 0 8 8" refX="4" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1 L7 4 L0 7z" fill="#a77a45"/></marker></defs><rect width="' + W + '" height="' + (H + 14) + '" fill="#fff"/>' + b + '</svg>';

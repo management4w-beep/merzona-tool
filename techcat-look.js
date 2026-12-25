@@ -122,7 +122,7 @@
     }
     void main(){
       vec4 g = texture2D(tG, vUv);
-      if(g.z < 0.5){ gl_FragColor = vec4(mix(bgLo, bgHi, smoothstep(0.0, 1.0, vUv.y)) * 0.5, 1.0); return; }
+      if(g.z < 0.5){ gl_FragColor = vec4(mix(bgLo, bgHi, smoothstep(0.0, 1.0, vUv.y)) * 0.5 + (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0, 1.0); return; }
       float z = zAt(vUv); if(z > zMax * 0.998){ gl_FragColor = vec4(vec3(0.5), 1.0); return; } vec3 P = pAt(vUv, z), N = nOf(g); float wpp = 2.0 * tanF.y * z * texel.y;
       vec2 e = texel * px; float j1, j2, j3, j4;
       float c = curv(g, z, P, N, wpp, vec2(e.x, 0.0), j1) + curv(g, z, P, N, wpp, vec2(0.0, e.y), j2);
@@ -174,13 +174,27 @@
       const ax = s.x <= s.y && s.x <= s.z ? 0 : s.y <= s.z ? 1 : 2; const nA = g.attributes.normal, n = nA.count, c = new Float32Array(n * 3);
       for(let i = 0; i < n; i++){ const face = Math.abs([nA.getX(i), nA.getY(i), nA.getZ(i)][ax]) > 0.7; c[i * 3] = face ? 1 : 0.36; c[i * 3 + 1] = face ? 1 : 0.62; c[i * 3 + 2] = face ? 1 : 0.5; }
       if(!g.attributes.color) g.setAttribute('color', new T.BufferAttribute(c, 3));
-      mat.vertexColors = true; mat.color.set(0x9fc4cc); mat.metalness = 0; mat.roughness = 0.04; mat.envMapIntensity = 1.25 * opt.env; mat.opacity = Math.min(mat.opacity, 0.22);
+      mat.vertexColors = true; mat.color.setHex(0xa9cfd2).convertSRGBToLinear(); mat.metalness = 0; mat.roughness = 0.03; mat.envMapIntensity = 1.25 * opt.env; mat.opacity = 0.12;   // نفس زجاج الكرتن وول «شفاف» بالضبط
       glassShader(mat);
     }
-    // اللمعة عالزجاج بتضل قوية حتى لو الزجاج شفاف، وحافة الزجاج خضرا غامقة متل الحقيقة
+    /* 2026-12-25 (حمدي: "بدي زجاج كل السيستم متل زجاج الكرتن وول"): نفس معادلة زجاج curtain-wall.html — صافي، لمعته قوية، وحافته خضرا.
+       صفحة الكرتن وول بترسم بألوان ACES وهون العارض بلاها، فمنطبّقها عالزجاج لحاله حتى يطلع نفس اللون واللمعة بلا ما يتغيّر شي بالألمنيوم. */
     function glassShader(mat){
-      mat.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );',
-        'vec3 mzS = reflectedLight.directSpecular + reflectedLight.indirectSpecular; float mzR = clamp(max(mzS.r, max(mzS.g, mzS.b)), 0.0, 0.92); float mzE = 0.0;\n#ifdef USE_COLOR\n mzE = vColor.r < 0.6 ? 0.55 : 0.0;\n#endif\n float mzA = clamp(max(diffuseColor.a + mzE, mzR), 0.0, 1.0); vec3 mzD = outgoingLight - mzS; gl_FragColor = vec4( (mzD * min(1.0, (diffuseColor.a + mzE) / mzA) + mzS / max(mzA, 0.001) * min(1.0, mzA)), mzA );'); };
+      mat.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );', `
+        vec3 mzS = (reflectedLight.directSpecular + reflectedLight.indirectSpecular) * 2.6; float mzR = clamp(max(mzS.r, max(mzS.g, mzS.b)), 0.0, 0.9), mzE = 0.0;
+        #ifdef USE_COLOR
+          mzE = vColor.r < 0.6 ? 0.5 : 0.0;
+        #endif
+        mzE += 0.6 * max(emissive.r, max(emissive.g, emissive.b));   // القطعة المختارة بتضل مبيّنة
+        float mzA = clamp(max(diffuseColor.a + mzE, mzR), 0.02, 1.0); vec3 mzD = max(outgoingLight - mzS / 2.6, vec3(0.0));
+        gl_FragColor = vec4(mzD * min(1.0, (diffuseColor.a + mzE) / mzA) + mzS / mzA, mzA);
+        #ifndef TONE_MAPPING
+          vec3 mzC = mat3(0.59719, 0.07600, 0.02840, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777) * (gl_FragColor.rgb / 0.6);
+          mzC = (mzC * (mzC + 0.0245786) - 0.000090537) / (mzC * (0.983729 * mzC + 0.4329510) + 0.238081);
+          gl_FragColor.rgb = clamp(mat3(1.60475, -0.10208, -0.00327, -0.53108, 1.10813, -0.07276, -0.07367, -0.00605, 1.07602) * mzC, 0.0, 1.0);
+        #endif`)
+        // تنعيم التدرّج: بلا هالسطر بتطلع بقع زهرية خفيفة لما تتراكب كذا لوح (تقريب الألوان لـ 8 بت)
+        .replace('#include <dithering_fragment>', 'gl_FragColor.rgb += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)) + gl_FragCoord.z * 97.0)) - 0.5) / (255.0 * max(gl_FragColor.a, 0.1));'); };
       mat.needsUpdate = true;
     }
     function refresh(){
