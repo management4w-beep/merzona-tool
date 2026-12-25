@@ -1413,7 +1413,7 @@ async def t_techcat(p, b, port):
     await ctx.route('**/OrbitControls.js', lambda r: r.fulfill(status=200, content_type='application/javascript', body=open(os.path.join(ROOT, 'tests', 'e2e', 'fixtures', 'three', 'OrbitControls.js'), 'rb').read()))
     await pg.click('#MZ-DK-01 .b3d'); await pg.wait_for_timeout(1500)
     await pg.click('#v3x')
-    for _ in range(60):
+    for _ in range(300):  # بلا كرت شاشة الحركة أبطأ: منستنّاها تخلص
         await pg.wait_for_timeout(200); stx = await pg.evaluate('window.__v3.state()')
         if stx['t'] == 1: break
     ys = await pg.evaluate("window.__v3.dk ? window.__v3.dk() : null")
@@ -1431,7 +1431,7 @@ async def t_techcat(p, b, port):
         svg = await pg.inner_html('#' + code + ' figure.sec2d')
         check(all(w in svg for w in want), code + ': أسماء/أرقام القطع من الكتالوج بالرسمة ' + str([w for w in want if w not in svg]))
     async def wait_t(target, key='t'):
-        for _ in range(60):
+        for _ in range(300):
             st = await pg.evaluate('window.__v3.state()')
             if st[key] == target: return st
             await pg.wait_for_timeout(300)
@@ -1494,6 +1494,32 @@ async def t_techcat(p, b, port):
     await pd.goto(f'http://127.0.0.1:{port}/Dashboard.html'); await pd.wait_for_timeout(3000)
     await pd.click('#catalogsTabBtn'); await pd.wait_for_timeout(800)
     check(await pd.is_visible('#techCatPanel') and await pd.get_attribute('#techCatOpen', 'href') == 'techcat.html' and await pd.get_attribute('#techCatManage', 'href') == 'techcat.html#manage', 'زر الكتالوج الفني بقسم الكتالوجات')
+    check(not errs, 'بلا أخطاء ' + str(errs[:3]))
+    await ctx.close()
+
+
+async def t_curtain_wall(p, b, port):
+    """🏢 2026-12-25: صفحة الكرتن وول (شباك ← طابق ← مبنى ← مبنى الزبون) + زرها بالكتالوج + الرجوع لنفس الرابط + إضاءة العارض"""
+    print('• 🏢 صفحة الكرتن وول وإضاءة الثري دي بالكتالوج')
+    fx = os.path.join(ROOT, 'tests', 'e2e', 'fixtures', 'three'); ctx = await new_ctx(p, b)
+    for f in ['three.min.js', 'OrbitControls.js']:
+        body = open(os.path.join(fx, f), 'rb').read()
+        await ctx.route('**/' + f, lambda r, _q=None, body=body: r.fulfill(status=200, content_type='application/javascript', body=body))
+    pg = await ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
+    await pg.goto(f'http://127.0.0.1:{port}/techcat.html?s=MZ-CW-01,MZ-SL-07'); await pg.wait_for_timeout(1200)
+    check(await pg.locator('a.tour').count() == 1 and await pg.locator('#MZ-CW-01 a.tour').count() == 1, 'زر الكرتن وول عند نظامه بس')
+    await pg.click('#MZ-SL-07 .b3d'); await pg.wait_for_function("window.__v3 && document.querySelector('#v3c canvas')"); await pg.wait_for_timeout(800)
+    check(await pg.evaluate("!!window.MZLook"), 'إضاءة العارض محمّلة'); await pg.click('#v3 button >> text=✕'); await pg.wait_for_timeout(300)
+    await pg.click('a.tour'); await pg.wait_for_function("window.__cw && !document.getElementById('fail')", timeout=60000)
+    check('/curtain-wall.html' in pg.url and await pg.locator('#stage canvas').count() == 1, 'الزر بيفتح صفحة الكرتن وول والمجسّم اشتغل')
+    check(await pg.is_visible('#back') and (await pg.get_attribute('#back', 'href')).endswith('/techcat.html?s=MZ-CW-01,MZ-SL-07#MZ-CW-01'), 'الرجوع لنفس رابط الزبون (بلا باقي الأنظمة)')
+    for m in ['floor', 'tower', 'client', 'unit']:
+        await pg.click('#modes [data-m=%s]' % m); await pg.wait_for_timeout(700)
+        check(await pg.get_attribute('#modes [data-m=%s]' % m, 'aria-pressed') == 'true' and not errs, 'وضع ' + (await pg.inner_text('#modes [data-m=%s]' % m)) + ' بيفتح')
+    await pg.click('#back'); await pg.wait_for_timeout(1000)
+    check('techcat.html?s=MZ-CW-01,MZ-SL-07' in pg.url and await pg.locator('section.sys').count() == 2, 'رجع للكتالوج بنفس الأنظمة المختارة')
+    await pg.close(); pg = await ctx.new_page(); pg.on('pageerror', lambda e: errs.append(str(e)[:200])); await pg.goto(f'http://127.0.0.1:{port}/curtain-wall.html'); await pg.wait_for_function("window.__cw && !document.getElementById('fail')", timeout=60000)
+    check(not await pg.is_visible('#back'), 'إذا انفتحت برابطها لحالها ما في زر رجوع')
     check(not errs, 'بلا أخطاء ' + str(errs[:3]))
     await ctx.close()
 
@@ -6204,7 +6230,7 @@ async def main():
         b = await p.chromium.launch(**({'executable_path': os.environ['MZ_CHROMIUM'], 'args': ['--no-sandbox']} if os.environ.get('MZ_CHROMIUM') else {}))
         only = sys.argv[sys.argv.index('--only') + 1].split(',') if '--only' in sys.argv else None
         for fn, args in [(t_types_and_roundtrip, ()), (t_slow_diag, ()), (t_item_keypick, ()), (t_item_dropdown, ()), (t_idle_no_snapshot_loop, ()), (t_app_icons, ()), (t_old_misguessed, ()), (t_handrail_plan, ()), (t_handrail_template, ()), (t_note_pdf_import, ()), (t_supply_item_change, ()), (t_syria_wording, ()), (t_branch_switch_ref, ()), (t_quote_options, ()), (t_glass_partition, ()), (t_dup_quote_new_client, ()), (t_glass_on_sketch, ()), (t_hr_print_total, ()), (t_row_insert_below, ()), (t_items_manager_audit, ()), (t_print_hides_toasts, ()), (t_plan_any_item, ()), (t_wd_header_toggle, ()), (t_shower_mount, ()), (t_design_partial_ref, ()), (t_handrail_draw, (False,)), (t_handrail_draw, (True,)), (t_edit_panel, (False,)), (t_edit_panel, (True,)), (t_catalog, ()), (t_drive_proxy, ()),
-                         (t_share_pdf, ()), (t_deck3d, ()), (t_acct_partners, ()), (t_share_pick, ()), (t_cad_import, ()), (t_quotes_server, ()), (t_company, ()), (t_fx_bar, ()), (t_acct_ai, ()), (t_acct_en, ()), (t_acct_review, ()), (t_dash_en, ()), (t_auth_headers, ()), (t_payroll_auto, ()), (t_warranty_template, ()), (t_hr3d_toolbar, ()), (t_print_titles, ()), (t_dash_accountant, ()), (t_quote_status, ()), (t_tickets, ()), (t_sliding_ids, ()), (t_view_version, ()), (t_shower_wall, ()), (t_camera_quad, ()), (t_house3d, ()), (t_room3d_scenes, ()), (t_room_open_seg, ()), (t_room_giy3d, ()), (t_house3d_items, ()), (t_louver_roof, ()), (t_merge_rows, ()), (t_subtotals, ()), (t_guillotine, ()), (t_real3d, ()), (t_real3d_pergola, ()), (t_pergola_posts, ()), (t_hr_sizes_steppers, ()), (t_survey, ()), (t_cutplan, ()), (t_install_checklist, ()), (t_techcat, ()), (t_catalog_manage, ()), (t_techcat_video_edit, ()), (t_drafts_back, ()), (t_back_button, ()), (t_design_new_item_confirm, ()), (t_mobile_delete_item, ()), (t_refresh_restore, ()), (t_items_sync, ()), (t_dash_items_mgr, ()), (t_activity_log, ()), (t_proc_products, ()), (t_proc_bars, ()), (t_collections, ()), (t_acct_statement_wa, ()), (t_acct_syp_invoice, ()), (t_owner_stale_session, ()), (t_new_device_login, ()), (t_agent_key, ()), (t_signout, ()), (t_dash_seed_load, ()), (t_users_columns, ()), (t_save_speed, ()), (t_fast_save, ()), (t_fast_save_real_pdf, ()), (t_wa_quote_draft, ()), (t_wa_pdf, ()), (t_price_sync, ()), (t_kitchen, ()), (t_kitchen_smart, ()), (t_kitchen_quote, ()), (t_offline_app, ()), (t_offline_acct, ()), (t_sufiya_site, (tmp,))]:
+                         (t_share_pdf, ()), (t_deck3d, ()), (t_acct_partners, ()), (t_share_pick, ()), (t_cad_import, ()), (t_quotes_server, ()), (t_company, ()), (t_fx_bar, ()), (t_acct_ai, ()), (t_acct_en, ()), (t_acct_review, ()), (t_dash_en, ()), (t_auth_headers, ()), (t_payroll_auto, ()), (t_warranty_template, ()), (t_hr3d_toolbar, ()), (t_print_titles, ()), (t_dash_accountant, ()), (t_quote_status, ()), (t_tickets, ()), (t_sliding_ids, ()), (t_view_version, ()), (t_shower_wall, ()), (t_camera_quad, ()), (t_house3d, ()), (t_room3d_scenes, ()), (t_room_open_seg, ()), (t_room_giy3d, ()), (t_house3d_items, ()), (t_louver_roof, ()), (t_merge_rows, ()), (t_subtotals, ()), (t_guillotine, ()), (t_real3d, ()), (t_real3d_pergola, ()), (t_pergola_posts, ()), (t_hr_sizes_steppers, ()), (t_survey, ()), (t_cutplan, ()), (t_install_checklist, ()), (t_techcat, ()), (t_curtain_wall, ()), (t_catalog_manage, ()), (t_techcat_video_edit, ()), (t_drafts_back, ()), (t_back_button, ()), (t_design_new_item_confirm, ()), (t_mobile_delete_item, ()), (t_refresh_restore, ()), (t_items_sync, ()), (t_dash_items_mgr, ()), (t_activity_log, ()), (t_proc_products, ()), (t_proc_bars, ()), (t_collections, ()), (t_acct_statement_wa, ()), (t_acct_syp_invoice, ()), (t_owner_stale_session, ()), (t_new_device_login, ()), (t_agent_key, ()), (t_signout, ()), (t_dash_seed_load, ()), (t_users_columns, ()), (t_save_speed, ()), (t_fast_save, ()), (t_fast_save_real_pdf, ()), (t_wa_quote_draft, ()), (t_wa_pdf, ()), (t_price_sync, ()), (t_kitchen, ()), (t_kitchen_smart, ()), (t_kitchen_quote, ()), (t_offline_app, ()), (t_offline_acct, ()), (t_sufiya_site, (tmp,))]:
             if only and fn.__name__ not in only: continue
             await fn(p, b, port, *args)
         await b.close()

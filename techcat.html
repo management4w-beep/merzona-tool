@@ -139,6 +139,9 @@ figcaption .sch{color:var(--gold);font-weight:600}
 section.sys.off{opacity:.45}
 section.sys.off .tc-sw{opacity:1;background:#fdecea;border-color:#f5c2bd}
 .sec2d{position:relative}
+.tour{display:block;margin:0 0 10px;padding:11px 14px;border-radius:8px;background:var(--accent);color:#fff;font-weight:700;text-align:center;text-decoration:none}
+.tour small{display:block;font-weight:400;font-size:13px}
+.tour:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 .tgl2d{font:inherit;font-size:13px;border:1px solid var(--line);background:#fff;border-radius:99px;padding:5px 12px;margin:6px 0;cursor:pointer}
 .tc-ed{font:inherit;font-size:13px;border:1px solid var(--line);background:#fff;border-radius:99px;padding:5px 12px;margin-inline-start:8px;cursor:pointer}
 .b3d{position:absolute;top:8px;left:8px;font:inherit;font-size:13px;font-weight:700;border:0;border-radius:99px;padding:6px 12px;background:var(--ink);color:#fff;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.2)}
@@ -177,6 +180,7 @@ section.sys.off .tc-sw{opacity:1;background:#fdecea;border-color:#f5c2bd}
 <div class="v3" id="v3"><div class="v3b"><div class="v3h"><b id="v3t">🧊</b><span style="flex:1"></span><button type="button" onclick="TC.v3Zoom(0.8)">➕</button><button type="button" onclick="TC.v3Zoom(1.25)">➖</button><button type="button" id="v3x" style="display:none" onclick="TC.v3Explode()">💥 فكّ القطع</button><button type="button" id="v3m" style="display:none" onclick="TC.v3Move()">🚪 افتح</button><button type="button" onclick="TC.v3Reset()">↺ رجّع</button><button type="button" onclick="TC.v3Shot()">📷 صورة</button><button type="button" onclick="TC.close3D()">✕</button></div>
 <div id="v3c" class="v3c" style="position:relative"></div><div id="v3i" style="display:none;background:#12324a;color:#fff;padding:6px 10px;font-size:14px"></div><div class="v3f"><span id="v3l"></span><span class="hint">اسحب لتدوّر · قرصة أو عجلة الماوس للزوم · إصبعين للتحريك</span></div></div></div>
 <script src="techcat-sec.js?v=2026-11-23g"></script>
+<script src="techcat-look.js?v=2026-12-25a"></script>
 <script>
 (function(){
 'use strict';
@@ -481,6 +485,8 @@ function catSVG(sec){
 }
 // ---------- 🧊 العارض الثري دي ----------
 let V3 = null;
+// 🔦 إضاءة وظل وزوايا واضحة وقت الزوم (techcat-look.js) — إذا ما تحمّل الملف بيضل العارض متل ما كان
+const look3D = (T, renderer, scene, camera, controls) => { try{ if(window.MZLook) MZLook.attach({ THREE: T, renderer, scene, camera, controls }); }catch(e){ console.warn('[look]', e); } };
 function load3D(){
   if(window.THREE && THREE.OrbitControls) return Promise.resolve();
   const add = (src) => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
@@ -531,6 +537,7 @@ function build3D(sec, box){
   ['pointerdown', 'wheel', 'touchstart'].forEach(ev => r.domElement.addEventListener(ev, () => { ctl.autoRotate = false; }, { passive: true }));
   const home = cam.position.clone();
   document.getElementById('v3l').innerHTML = Array.from(used).filter(k => k !== 'sl').map(k => '<span><i style="background:' + (k === 'tb' ? '#c9a46b' : MAT[k].fill) + '"></i>' + MAT[k].name + '</span>').join('');
+  look3D(T, r, scene, cam, ctl);
   const loop = () => { V3.raf = requestAnimationFrame(loop); ctl.update(); r.render(scene, cam); };
   V3 = { r, cam, ctl, home, scene, raf: 0 }; loop();
   window.__v3 = { parts: sec.parts.length, meshes: grp.children.length };
@@ -675,6 +682,7 @@ function buildWindow(sec, box){
     wheels.forEach(wh => { if(wh.g === 'B') wh.o.rotation.y = (slide * km) / wh.r; });
     document.getElementById('v3x').textContent = goal ? '🧩 جمّع' : '💥 فكّ القطع'; document.getElementById('v3m').textContent = mgoal ? '🚪 سكّر' : '🚪 افتح';
   }
+  look3D(T, r, scene, cam, ctl);
   const loop = () => { V3.raf = requestAnimationFrame(loop);
     if(t !== goal){ const t0 = t; t += Math.sign(goal - t) * 0.022; if(Math.abs(goal - t) < 0.025) t = goal; apply();
       const zf = (1 + 0.45 * e2(t)) / (1 + 0.45 * e2(t0)); cam.position.sub(ctl.target).multiplyScalar(zf).add(ctl.target); }
@@ -811,6 +819,7 @@ function build3Dcat(sec, box){
     movers.forEach(it => { it.g.traverse(o => { if(o.userData && o.userData.wheel) o.rotation.x = ((mo.dz || 0) * ks) / o.userData.wheel; }); if(mo.type === 'slide'){ it.hold.position.set((mo.dx || 0) * ks, (mo.dy || 0) * ks, (mo.lift || 0) * kl + (mo.dz || 0) * ks); } else { it.hold.rotation.z = (mo.deg || 80) * Math.PI / 180 * k; } });
     const b = document.getElementById('v3m'); if(b) b.textContent = mgoal ? '🚪 سكّر' : '🚪 افتح';
   }
+  look3D(T, r, scene, cam, ctl);
   const loop = () => { V3.raf = requestAnimationFrame(loop);
     if(t !== goal){ const t0 = t; t += Math.sign(goal - t) * 0.018; if(Math.abs(goal - t) < 0.02) t = goal; apply();
       // ابعد الكاميرا شوي وقت الفكّ حتى تبيّن كل القطع
@@ -932,7 +941,7 @@ const CATS = [
     model: ['guillotine'] },
  ]},
  { id: 'cw', ar: 'الواجهات الزجاجية — كرتن وول', en: 'Curtain Wall Systems', intro: 'أنظمة عمود وكمرة بعرض ظاهر 50 – 70 ملم وأعماق حتى 250 ملم: تغطية تقليدية، أفقية فقط، أو تزجيج إنشائي كامل.', sys: [
-  { code: 'MZ-CW-01', model: ['cat', { id: 'cw50_conv' }], ar: 'كرتن وول 50 — تغطية تقليدية', en: 'Curtain wall 50 — Capped (pressure plate)', maker: 'Gulf Extrusions وغيرها',
+  { code: 'MZ-CW-01', tour: 'curtain-wall.html', model: ['cat', { id: 'cw50_conv' }], ar: 'كرتن وول 50 — تغطية تقليدية', en: 'Curtain wall 50 — Capped (pressure plate)', maker: 'Gulf Extrusions وغيرها',
     desc: 'واجهة عمود وكمرة بأغطية ظاهرة على المحورين، تزجيج جاف بغاسكيت EPDM وكوابس ضغط.',
     spec: [['العرض الظاهر', 'Sightline', '50 ملم'], ['عمق العمود', 'Mullion depth', '44 – 250 ملم (يقبل تقوية حديد/ألمنيوم)'], ['التزجيج', 'Glazing', '6 – 32 ملم'], ['السبائك', 'Alloys', '6005A / 6060 / 6061 / 6063 / 6082'], ['التشطيب', 'Finish', FIN + ' — Qualicoat / Qualanod']],
     feat: ['8 أشكال أغطية خارجية (منها منحني وبولت-نوز)'],
@@ -1029,6 +1038,8 @@ function sysHTML(s){
     '<button type="button" class="tgl2d no-print" style="display:none" onclick="TC.tgl2d(this)">📐 المقطع بالتفصيل</button><div class="svg2d">' + secSVG(sec) + '</div>' + '<button type="button" class="b3d no-print" onclick="TC.open3D(\'' + esc(key) + '\')">🧊 شوفه 3D</button><figcaption><span class="sch">مقطع ميرزونا</span> — ' + (sec.video ? esc(sec.src) + '. كل قطعة بالمجسّم 3D لحالها: فيك تفكّ القطع وترجّعها، وتفتح الدرفة، وتكبس على أي قطعة لتعرف اسمها.' : sec.cat ? 'مأخوذ بالملّي من الرسمة الأصلية (' + esc(sec.src) + ')، وكل قطعة بالمجسّم 3D لحالها: فيك تفكّ القطع وترجّعها، وتكبس على أي قطعة لتعرف اسمها ورقمها.' : sec.src ? 'مرسوم من المقاسات المكتوبة لـ' + esc(sec.src) + ' بكتالوج المصنّع، والمجسّم 3D بنفس الشكل تماماً. الرسمة الرسمية تحت.' : s.img ? 'مبني على الأبعاد المنشورة للنظام، والمجسّم 3D بنفس الشكل تماماً. رسومات المصنّع الرسمية تحت.' : 'مقطع نموذجي للنظام، والمجسّم 3D بنفس الشكل تماماً.') + ' الأبعاد النهائية حسب مخططات التصنيع.</figcaption></figure></div>';
   const sec = SECMAP[s.code];
   if(sec) h += secFig(s.code, sec, s.more ? (s.secT || 'مقطع التقاء الدرفتين') : '');
+  // 🏢 2026-12-25 (حمدي: الكرتن وول يبلش كشباك وبعدين مبنى، والتفاصيل ما تضيع بالزوم): صفحة لحالها، والمجسّم الأصلي هون متل ما هو
+  if(s.tour) h += '<a class="tour no-print" href="' + esc(s.tour) + '">🏢 شوفه شباك وطابق ومبنى كامل<small>افتح الفتحات، فكّ القطع وركّبها، ولبّس مبناك بالزجاج</small></a>';
   (s.more || []).forEach((m, i) => { const k = s.code + '~' + (i + 1); if(SECMAP[k]) h += secFig(k, SECMAP[k], m.t); });
   if(s.img){ const n = s.img.length; h += '<div class="figs' + (n === 1 ? ' one' : '') + '">' + s.img.map(x => fig(x[0], x[1])).join('') + '</div>'; }
   return h + '</div></div></section>';
