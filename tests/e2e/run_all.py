@@ -925,7 +925,12 @@ async def t_rshutter(p, b, port):
     check(pre[0] and pre[1] == 3 and post[0] == 2 and post[2] is False and (pre[2] == 0 or post[1] == pre[2] - 1), 'سطر الأباجور ما بينطبع كشباك لحالو لما الأباجور مرسوم عالفتحات ' + str([pre, post]))
     sk = await pg.evaluate("""(function(id){ var c = document.getElementById('card-' + id), g = c && c.querySelector('svg g.rshutter'); var it = WD.__t.items().find(function(i){return i.id===id});
       return { g: !!g, txt: g ? g.textContent.replace(/\\s+/g,' ') : '', box: rsBox(it), auto: rsAutoBox(it), pos: rsPos(it), lines: g ? g.querySelectorAll('line').length : 0, circ: g ? g.querySelectorAll('circle').length : 0 }; })(%d)""" % ids[0])
-    check(sk['g'] and 'بوكس 180×180 ملم' in sk['txt'] and 'مقطع البوكس' in sk['txt'] and sk['circ'] == 2 and sk['pos'] == 0.5 and sk['lines'] > 10, 'السكتش: بوكس 180 (تلقائي لارتفاع 1614) + سكك + شفرات + مقطع البوكس ' + str(sk))
+    check(sk['g'] and 'بوكس 180×180 ملم' in sk['txt'] and 'مقطع البوكس' in sk['txt'] and sk['circ'] == 2 and sk['pos'] == 0, 'السكتش: بوكس 180 (تلقائي لارتفاع 1614) + سكك + مقطع البوكس، والأباجور مطوي فوق بالبداية ' + str(sk))
+    # رسمة الشباك نفسها (السحاب: الدرف والسهم) ما بتتغطى: الأباجور الجديد مطوي، ما في شفرات فوق الزجاج بالشاشة ولا بالطباعة
+    cov = await pg.evaluate("""(function(id){ var it = WD.__t.items().find(function(i){return i.id===id}); var d = document.createElement('div'); d.innerHTML = buildPrintSVGCore(it, 1); document.body.appendChild(d);
+      function inside(g){ return g ? Array.from(g.querySelectorAll('rect')).filter(function(r){ return +r.getAttribute('x') === 0 && +r.getAttribute('y') >= 0; }).length : -1; }
+      var r = [inside(document.querySelector('#card-' + id + ' svg g.rshutter')), inside(d.querySelector('g.rshutter'))]; d.remove(); return r; })(%d)""" % ids[1])
+    check(cov == [0, 0], 'رسمة الشباك/الباب ما بتتغطى بالأباجور الجديد (شاشة + طباعة) ' + str(cov))
     b2 = await pg.evaluate("rsAutoBox(WD.__t.items().find(function(i){return i.id===%d}))" % ids[1])
     check(b2 == 205, 'بوكس الباب (2607) تلقائي 205 ' + str(b2))
     # السكتش ما بيقص: كل عناصر الأباجور جوّا الـ viewBox
@@ -954,10 +959,12 @@ async def t_rshutter(p, b, port):
     await pg.click('#mzR3dClose'); await pg.wait_for_timeout(200)
     for k in range(2): await reopen(pg)
     sv = await pg.evaluate("WD.__t.items().filter(function(i){return !i.isCameraTemp}).map(function(i){ return i.rshutter ? [i.rshutter.on, i.rshutter.boxMm, i.rshutter.pos] : null; })")
-    check(sv[0] == [True, 205, 0.2] and sv[1] == [True, 0, 0.5], 'الأباجور انحفظ مع البنود بعد الحفظ والفتح ' + str(sv))
+    check(sv[0] == [True, 205, 0.2] and sv[1] == [True, 0, 0], 'الأباجور انحفظ مع البنود بعد الحفظ والفتح ' + str(sv))
     if os.environ.get('MZ_SHOT'): await pg.screenshot(path=os.environ['MZ_SHOT'] + '/rs_sketch.png', full_page=False)
     # ترويسة الـPDF: قيم الخانات (انحطّت بالكود متل فتح مسودة) بتنخبز قبل الالتقاط
     await pg.evaluate("wdSaveAndClose()"); await pg.wait_for_timeout(600)
+    tp = await pg.evaluate("(function(){ var t = ITEMS.find(function(x){ return x.en === 'Hinged Window'; }); return t && t.design ? [!!t.design, !!(t.design.extra && t.design.extra.rshutter)] : null; })()")
+    check(tp == [True, False], 'قالب البند ما بياخد الأباجور (تبع هالفتحة بس) ' + str(tp))
     hd = await pg.evaluate("(async function(){ document.getElementById('m-client').value = 'زبون تجربة'; document.getElementById('m-ref').value = 'S-Q-269999'; await mzRenderQuotationPdf('S-Q-269999'); return [document.getElementById('m-client').getAttribute('value'), document.getElementById('m-ref').getAttribute('value')]; })()")
     check(hd == ['زبون تجربة', 'S-Q-269999'], 'ترويسة PDF عرض السعر بالقيم الحالية ' + str(hd))
     check(not errs, 'بلا أخطاء ' + str(errs[:2]))

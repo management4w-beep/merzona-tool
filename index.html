@@ -9835,7 +9835,9 @@ window.wdApplyBack = function(results){
       }
     }
     if(linkedIdx >= 0){
-      ITEMS[linkedIdx].design = r.design; // تعلّم: هيك التصميم ينحفظ على البند نفسه للمرات الجاية
+      // 🎚️ 2026-12-27: الأباجور (ومواصفة الزجاج الخاصة) تبع هالفتحة بهالعرض بس - ما بينحفظو بقالب البند للمرات الجاية
+      let tpl = r.design; try{ if(tpl && tpl.extra && (tpl.extra.rshutter || tpl.extra.glassNote)){ tpl = JSON.parse(JSON.stringify(tpl)); delete tpl.extra.rshutter; delete tpl.extra.glassNote; } }catch(e){}
+      ITEMS[linkedIdx].design = tpl; // تعلّم: هيك التصميم ينحفظ على البند نفسه للمرات الجاية
       saveItemsToStorage();
     }
   });
@@ -14398,7 +14400,7 @@ function rsPos(it){ const p = +(it.rshutter && it.rshutter.pos); return isFinite
 function toggleRollerShutter(itemId){
   const it = items.find(i=>i.id===itemId); if(!rsEligible(it)) return;
   pushHistory();
-  if(!it.rshutter) it.rshutter = { on: true, boxMm: 0, pos: 0.5 }; else it.rshutter.on = !it.rshutter.on;
+  if(!it.rshutter) it.rshutter = { on: true, boxMm: 0, pos: 0 }; else it.rshutter.on = !it.rshutter.on;
   renderGallery();
 }
 function rsMove(itemId, pos){
@@ -14432,11 +14434,13 @@ function rollerShutterSVG(it, drawW, drawH, scale, print){
   const box = rsBox(it), bpx = box * scale, rw = Math.max(2.5, RS_RAIL_W * scale), pos = rsPos(it);
   const ink = print ? '#1a1a2e' : 'var(--wd-ink)', acc = print ? '#A15C1E' : 'var(--wd-amber)';
   const alu = '#C9CED4', alu2 = '#B4BAC2';
-  const x0 = -rw, x1 = drawW + rw, yb = -bpx;
+  // 2026-12-27 (حمدي: "ظبطو كيف كان قبل"): السكك والبوكس برّا خط الإطار الخارجي (سماكتو 4.5) - رسمة الشباك/الباب نفسها ما بيتغطى منها ولا خط
+  const og = 2.5;
+  const x0 = -rw - og, x1 = drawW + rw + og, yb = -bpx - og;
   let g = '';
   // السكك (الدلائل) بالجنبين
   g += `<rect x="${x0}" y="0" width="${rw}" height="${drawH}" fill="${alu}" stroke="${ink}" stroke-width="1"/>`;
-  g += `<rect x="${drawW}" y="0" width="${rw}" height="${drawH}" fill="${alu}" stroke="${ink}" stroke-width="1"/>`;
+  g += `<rect x="${drawW + og}" y="0" width="${rw}" height="${drawH}" fill="${alu}" stroke="${ink}" stroke-width="1"/>`;
   // الشفرات النازلة (من تحت البوكس لحد وضعها)
   const ch = drawH * pos;
   if(ch > 0.5){
@@ -14464,7 +14468,8 @@ function rollerShutterSVG(it, drawW, drawH, scale, print){
   if(!print) g += `<g style="cursor:pointer;" onclick="event.stopPropagation();rsEditBox(${it.id})">${ltxt}</g>`;
   // مقاس البوكس عاليسار (بالارتفاع)
   const dx = x0 - 8;
-  g += `<line x1="${dx}" y1="${yb}" x2="${dx}" y2="0" stroke="${acc}" stroke-width="1"/><line x1="${dx - 4}" y1="${yb}" x2="${dx + 4}" y2="${yb}" stroke="${acc}" stroke-width="1"/><line x1="${dx - 4}" y1="0" x2="${dx + 4}" y2="0" stroke="${acc}" stroke-width="1"/>`;
+  const ybb = yb + bpx; // تحت البوكس
+  g += `<line x1="${dx}" y1="${yb}" x2="${dx}" y2="${ybb}" stroke="${acc}" stroke-width="1"/><line x1="${dx - 4}" y1="${yb}" x2="${dx + 4}" y2="${yb}" stroke="${acc}" stroke-width="1"/><line x1="${dx - 4}" y1="${ybb}" x2="${dx + 4}" y2="${ybb}" stroke="${acc}" stroke-width="1"/>`;
   g += `<text x="${dx - 5}" y="${yb + bpx / 2 + 4}" font-size="11" font-weight="700" text-anchor="end" fill="${acc}" font-family="var(--wd-font-mono, monospace)">${box}</text>`;
   // مقطع البوكس من جنب: الماسورة + الموتور + لفّة الشفرات + الشق اللي بتنزل منو الشفرات لعند السكة
   const sx = x0 - 44 - bpx - 16, sy = yb, c = bpx / 2;
@@ -23791,7 +23796,7 @@ function buildPrintSVGCore(it, pageItemCount){
   const frameOuterPx = sliding ? Math.max(3, (it.frameThickness ?? DEFAULT_FRAME_THICKNESS)*K) : Math.max(3, (it.profileThickness||50)*K);
   const archHpx = it.archTop ? Math.max(frameOuterPx*1.5, it.archHeight*K) : 0;
   const rsX = rsExtra(it, K);
-  if(rsOn(it)){ const bp = rsBox(it) * K, rw = Math.max(2.5, RS_RAIL_W * K); rsX.left = Math.max(0, rw + 60 + bp + Math.max(0, 50 - bp / 2) + 4 - estPadSide); }
+  if(rsOn(it)){ const bp = rsBox(it) * K, rw = Math.max(2.5, RS_RAIL_W * K); rsX.left = Math.max(0, rw + 60 + bp + Math.max(0, 50 - bp / 2) + 7 - estPadSide); }
   const padTop = estPadTopBase + archHpx + rsX.top, padSide = estPadSide, padBottom = estPadBottom;
   const totalW = drawW + padSide*2 + rsX.left, totalH = drawH + padTop + padBottom;
 
