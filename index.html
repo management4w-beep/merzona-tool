@@ -14460,11 +14460,14 @@ function rsRollDia(rolledMm){ return Math.sqrt(RS_TUBE_MM * RS_TUBE_MM + 4 * RS_
 function rsCurtainLen(it){ return (+it.height || 0) + 150; } // الفتحة + زيادة اللف جوّا البوكس
 function rsAutoBox(it){ const need = rsRollDia(rsCurtainLen(it)) + 15; return RS_BOXES.find(b => b >= need) || Math.ceil(need / 10) * 10; }
 function rsBox(it){ const b = +(it.rshutter && it.rshutter.boxMm); return b > 0 ? b : rsAutoBox(it); }
+// 2026-12-27 (حمدي: "مبين شوي الاباجور انه نازل... نازل شوي"): الأباجور الجديد بيبلّش نازل شوي (خُمس الفتحة) - مبيّن انه أباجور
+// والدرف والأسهم تحت بيضلوا باينين. ▲ بيطويه كامل، ▽ شوي، ◆ نص، ▼ مسكّر.
+const RS_DEFAULT_POS = 0.2;
 function rsPos(it){ const p = +(it.rshutter && it.rshutter.pos); return isFinite(p) ? Math.min(1, Math.max(0, p)) : 0; }
 function toggleRollerShutter(itemId){
   const it = items.find(i=>i.id===itemId); if(!rsEligible(it)) return;
   pushHistory();
-  if(!it.rshutter) it.rshutter = { on: true, boxMm: 0, pos: 0 }; else it.rshutter.on = !it.rshutter.on;
+  if(!it.rshutter) it.rshutter = { on: true, boxMm: 0, pos: RS_DEFAULT_POS }; else it.rshutter.on = !it.rshutter.on;
   renderGallery();
 }
 function rsMove(itemId, pos){
@@ -14555,7 +14558,7 @@ function rollerShutterSVG(it, drawW, drawH, scale, print){
   if(!print){
     const bx = x1 + 46, by = yb; // بعد خط مقاس الارتفاع
     const btn = (y, t, p, on) => `<g style="cursor:pointer;" onclick="event.stopPropagation();rsMove(${it.id},${p})"><rect x="${bx}" y="${y}" width="22" height="18" rx="4" fill="${on ? 'var(--wd-amber)' : 'var(--wd-bg-deep)'}" stroke="var(--wd-amber)"/><text x="${bx + 11}" y="${y + 13}" font-size="11" text-anchor="middle" fill="${on ? 'var(--wd-bg-deep)' : 'var(--wd-amber)'}">${t}</text></g>`;
-    g += btn(by, '▲', 0, pos <= 0.001) + btn(by + 20, '◆', 0.5, Math.abs(pos - 0.5) < 0.001) + btn(by + 40, '▼', 1, pos >= 0.999);
+    g += btn(by, '▲', 0, pos <= 0.001) + btn(by + 20, '▽', RS_DEFAULT_POS, Math.abs(pos - RS_DEFAULT_POS) < 0.001) + btn(by + 40, '◆', 0.5, Math.abs(pos - 0.5) < 0.001) + btn(by + 60, '▼', 1, pos >= 0.999);
   }
   return `<g class="rshutter">${g}</g>`;
 }
@@ -25537,7 +25540,7 @@ window.getSlideNeighborInfo = getSlideNeighborInfo;
 window.getCycleForLeaf = getCycleForLeaf;
 window.toggleFrostedOverlay = toggleFrostedOverlay;
 window.toggleRollerShutter = toggleRollerShutter; window.rsMove = rsMove; window.rsEditBox = rsEditBox; // 🎚️ أباجور كهربائي (أزرار الكرت والرسمة)
-window.rsAutoBox = rsAutoBox; window.rsBox = rsBox; window.rsPos = rsPos; window.buildPrintSVGCore = buildPrintSVGCore;
+window.rsAutoBox = rsAutoBox; window.rsBox = rsBox; window.rsPos = rsPos; window.RS_DEFAULT_POS = RS_DEFAULT_POS; window.buildPrintSVGCore = buildPrintSVGCore;
 window.cycleLeaf = cycleLeaf;
 window.cycleArch = cycleArch;
 window.toggleArchMerge = toggleArchMerge;
