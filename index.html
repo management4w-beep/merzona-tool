@@ -14411,7 +14411,7 @@ function rsEditBox(itemId){
   pushHistory(); it.rshutter.boxMm = n; renderGallery();
 }
 // المساحة يلي بتنزاد فوق وعاليسار لما يكون في أباجور (عالشاشة والطباعة)
-function rsExtra(it, scale){ if(!rsOn(it)) return { top: 0, left: 0 }; const b = rsBox(it) * scale; return { top: b + 40, left: RS_RAIL_W * scale + b + 34 }; }
+function rsExtra(it, scale){ if(!rsOn(it)) return { top: 0, left: 0 }; const b = rsBox(it) * scale; return { top: b + 40, left: RS_RAIL_W * scale + b + 48 }; }
 // الرسمة: البوكس فوق والسكك بالجنبين والشفرات نازلة حسب وضعها + مقطع البوكس من جنب (كيف بيلف) - print: ألوان الطباعة بلا أزرار
 function rollerShutterSVG(it, drawW, drawH, scale, print){
   if(!rsOn(it)) return '';
@@ -14439,16 +14439,20 @@ function rollerShutterSVG(it, drawW, drawH, scale, print){
   g += `<rect x="${mx}" y="${yb + bpx * 0.2}" width="${mw}" height="${bpx * 0.6}" rx="3" fill="#ffffff" fill-opacity="0.75" stroke="${ink}" stroke-width="0.8"/>`;
   g += `<text x="${mx + mw / 2}" y="${yb + bpx * 0.5 + 4}" font-size="${Math.max(9, Math.min(13, bpx * 0.45))}" text-anchor="middle" fill="${ink}">⚡</text>`;
   // ملصق + مقاس البوكس
-  const lbl = `أباجور كهربائي بموتور · شفرة ${RS_SLAT_MM / 10} سم · بوكس ${box}×${box} ملم`;
-  g += print
-    ? `<text x="${drawW / 2}" y="${yb + bpx / 2 + 4}" font-size="12" font-weight="700" text-anchor="middle" fill="${ink}">${lbl}</text>`
-    : `<g style="cursor:pointer;" onclick="event.stopPropagation();rsEditBox(${it.id})"><text x="${drawW / 2}" y="${yb + bpx / 2 + 4}" font-size="12" font-weight="700" text-anchor="middle" fill="#1a1a2e">${lbl} ✎</text></g>`;
+  const lbl = `أباجور كهربائي بموتور · شفرة ${RS_SLAT_MM / 10} سم · بوكس ${box}×${box} ملم` + (print ? '' : ' ✎');
+  // الكتابة لازم تضل جوا البوكس (عالطباعة الرسمة أصغر): منصغّر الخط، وإذا لسا أعرض منضغطها على عرض البوكس
+  const avail = Math.max(20, (x1 - x0) - mw - 14), lx = x0 + 6 + avail / 2;
+  let fs = Math.min(12, Math.max(6, bpx * 0.62)); const est = lbl.length * fs * 0.6;
+  if(est > avail) fs = Math.max(6, Math.min(fs, avail / (lbl.length * 0.6)));
+  const fit = lbl.length * fs * 0.6 > avail ? ` textLength="${avail.toFixed(1)}" lengthAdjust="spacingAndGlyphs"` : '';
+  const ltxt = `<text x="${lx.toFixed(1)}" y="${(yb + bpx / 2 + fs * 0.35).toFixed(1)}" font-size="${fs.toFixed(1)}" font-weight="700" text-anchor="middle" fill="${print ? ink : '#1a1a2e'}"${fit}>${lbl}</text>`;
+  g += print ? ltxt : `<g style="cursor:pointer;" onclick="event.stopPropagation();rsEditBox(${it.id})">${ltxt}</g>`;
   // مقاس البوكس عاليسار (بالارتفاع)
   const dx = x0 - 8;
   g += `<line x1="${dx}" y1="${yb}" x2="${dx}" y2="0" stroke="${acc}" stroke-width="1"/><line x1="${dx - 4}" y1="${yb}" x2="${dx + 4}" y2="${yb}" stroke="${acc}" stroke-width="1"/><line x1="${dx - 4}" y1="0" x2="${dx + 4}" y2="0" stroke="${acc}" stroke-width="1"/>`;
   g += `<text x="${dx - 5}" y="${yb + bpx / 2 + 4}" font-size="11" font-weight="700" text-anchor="end" fill="${acc}" font-family="var(--wd-font-mono, monospace)">${box}</text>`;
   // مقطع البوكس من جنب: الماسورة + الموتور + لفّة الشفرات + الشق اللي بتنزل منو الشفرات لعند السكة
-  const sx = x0 - 30 - bpx - 16, sy = yb, c = bpx / 2;
+  const sx = x0 - 44 - bpx - 16, sy = yb, c = bpx / 2;
   const rolled = rsCurtainLen(it) - (+it.height || 0) * pos;
   const rr = Math.min(c - 2, rsRollDia(rolled) * scale / 2), rt = Math.max(2, RS_TUBE_MM * scale / 2);
   const gx = sx + bpx - Math.max(3, 12 * scale) - 2; // خط نزول الشفرات (قدّام، جهة الشارع)
@@ -25409,6 +25413,8 @@ window.crossMergeLeaves = crossMergeLeaves;
 window.getSlideNeighborInfo = getSlideNeighborInfo;
 window.getCycleForLeaf = getCycleForLeaf;
 window.toggleFrostedOverlay = toggleFrostedOverlay;
+window.toggleRollerShutter = toggleRollerShutter; window.rsMove = rsMove; window.rsEditBox = rsEditBox; // 🎚️ أباجور كهربائي (أزرار الكرت والرسمة)
+window.rsAutoBox = rsAutoBox; window.rsBox = rsBox; window.rsPos = rsPos; window.buildPrintSVGCore = buildPrintSVGCore;
 window.cycleLeaf = cycleLeaf;
 window.cycleArch = cycleArch;
 window.toggleArchMerge = toggleArchMerge;
