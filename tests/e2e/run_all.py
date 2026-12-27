@@ -907,17 +907,22 @@ async def t_rshutter(p, b, port):
     await ctx.route('**/three.min.js', lambda r: r.fulfill(status=200, content_type='application/javascript', body=open(os.path.join(fx, 'three.min.js'), 'rb').read()))
     await ctx.route('**/OrbitControls.js', lambda r: r.fulfill(status=200, content_type='application/javascript', body=open(os.path.join(fx, 'OrbitControls.js'), 'rb').read()))
     await ctx.route('https://api.mymemory.translated.net/**', lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps({'responseData': {'translatedText': 'MYMEMORY WARNING: YOU USED ALL AVAILABLE FREE TRANSLATIONS FOR TODAY. NEXT AVAILABLE IN 24 HOURS'}, 'responseStatus': 429})))
-    await open_tool(pg, port, [[1985, 1614, 'Hinged Window'], [1991, 2607, 'Hinged Window']])
+    await open_tool(pg, port, [[1985, 1614, 'Hinged Window'], [1991, 2607, 'Hinged Window'], [1985, 1614, 'Aluminum Roller Shutter Madar 5 cm']])
     # الترجمة: حصة خلصانة ← الخانة المقابلة بتضل متل ما هي
     tr = await pg.evaluate("""(async function(){ var row = document.querySelector('#specs-rows .bi-row') || (function(){ addSpecRow && addSpecRow(); return document.querySelector('#specs-rows .bi-row'); })();
       if(!row) return 'no-row'; var en = row.querySelector('textarea:not(.ar)'), ar = row.querySelector('textarea.ar'); ar.value = 'نص عربي'; en.dataset.focusVal = ''; en.value = 'Saudi Glass 24 mm';
       await autoTranslateRow(en); return [en.value, ar.value]; })()""")
     check(tr == ['Saudi Glass 24 mm', 'نص عربي'], 'رسالة حصة الترجمة ما بتنكتب جوا الخانة ' + str(tr))
     check(await pg.evaluate("mzSyBrand('زجاج جارديان 24 مم', true) + '|' + mzSyBrand('زجاج غارديان', true) + '|' + mzSyBrand('Guardian Glass', false)") == 'زجاج سعودي 24 مم|زجاج سعودي|Saudi Glass', 'جارديان/غارديان ← سعودي بعرض سوريا')
+    await pg.evaluate("(function(){ var trs = document.querySelectorAll('#qty-rows tr'), tr = trs[trs.length - 1], i = tr.querySelector('.item-input'); i.value = 'Aluminum Roller Shutter Madar 5 cm'; tr.dataset.itemName = i.value; })()")
     await pg.evaluate("openDesignerFromToolbar()"); await pg.wait_for_timeout(1200)
     ids = await pg.evaluate("WD.__t.items().filter(function(i){return !i.isCameraTemp}).map(function(i){return i.id})")
     check(await pg.evaluate("document.querySelectorAll('.item-card .frost-toggle-btn').length > 0 && Array.from(document.querySelectorAll('.item-card button')).some(function(b){return /أباجور/.test(b.textContent)})"), 'زر 🎚️ أباجور موجود عالبطاقة')
+    # سطر الأباجور نفسه: بلا زر أباجور، وبينطبع بالسكتش بس طالما ما في أباجور مرسوم عالفتحات
+    pre = await pg.evaluate("[!!document.getElementById('card-%d') && !Array.from(document.querySelectorAll('#card-%d button')).some(function(b){return /أباجور/.test(b.textContent)}), window.__mzSketchCount(), (window.__mzPrintHtml({}).match(/class=\"print-item\b/g) || []).length]" % (ids[2], ids[2]))
     await pg.evaluate("toggleRollerShutter(%d); toggleRollerShutter(%d)" % (ids[0], ids[1])); await pg.wait_for_timeout(300)
+    post = await pg.evaluate("[window.__mzSketchCount(), (window.__mzPrintHtml({}).match(/class=\"print-item\b/g) || []).length, /Roller Shutter/.test(window.__mzPrintHtml({}))]")
+    check(pre[0] and pre[1] == 3 and post[0] == 2 and post[2] is False and (pre[2] == 0 or post[1] == pre[2] - 1), 'سطر الأباجور ما بينطبع كشباك لحالو لما الأباجور مرسوم عالفتحات ' + str([pre, post]))
     sk = await pg.evaluate("""(function(id){ var c = document.getElementById('card-' + id), g = c && c.querySelector('svg g.rshutter'); var it = WD.__t.items().find(function(i){return i.id===id});
       return { g: !!g, txt: g ? g.textContent.replace(/\\s+/g,' ') : '', box: rsBox(it), auto: rsAutoBox(it), pos: rsPos(it), lines: g ? g.querySelectorAll('line').length : 0, circ: g ? g.querySelectorAll('circle').length : 0 }; })(%d)""" % ids[0])
     check(sk['g'] and 'بوكس 180×180 ملم' in sk['txt'] and 'مقطع البوكس' in sk['txt'] and sk['circ'] == 2 and sk['pos'] == 0.5 and sk['lines'] > 10, 'السكتش: بوكس 180 (تلقائي لارتفاع 1614) + سكك + شفرات + مقطع البوكس ' + str(sk))
@@ -6285,6 +6290,27 @@ async def main():
     async with async_playwright() as p:
         b = await p.chromium.launch(**({'executable_path': os.environ['MZ_CHROMIUM'], 'args': ['--no-sandbox'] + os.environ.get('MZ_CHROMIUM_ARGS', '').split()} if os.environ.get('MZ_CHROMIUM') else {}))
         only = sys.argv[sys.argv.index('--only') + 1].split(',') if '--only' in sys.argv else None
+        # MZ_CDN_DIR: إذا جهاز الفحص ما بيوصل لـ cdnjs/jsdelivr/unpkg، منخدّم نفس المكتبات (نفس النسخ) من node_modules محلي
+        if os.environ.get('MZ_CDN_DIR'):
+            nm = os.environ['MZ_CDN_DIR']
+            cdn_map = [(r'https://cdnjs\.cloudflare\.com/ajax/libs/html2pdf\.js/0\.10\.1/(.*)', 'html2pdf.js/dist/'), (r'https://cdnjs\.cloudflare\.com/ajax/libs/jspdf/2\.5\.1/(.*)', 'jspdf/dist/'),
+                       (r'https://cdnjs\.cloudflare\.com/ajax/libs/pdf\.js/3\.11\.174/(.*)', 'pdfjs-dist/build/'), (r'https://cdnjs\.cloudflare\.com/ajax/libs/qrcode-generator/1\.4\.4/qrcode\.min\.js', 'qrcode-generator/qrcode.js'),
+                       (r'https://cdnjs\.cloudflare\.com/ajax/libs/three\.js/r128/(.*)', 'three/build/'), (r'https://cdnjs\.cloudflare\.com/ajax/libs/xlsx/0\.18\.5/(.*)', 'xlsx/dist/'),
+                       (r'https://cdn\.jsdelivr\.net/npm/three@0\.128\.0/(.*)', 'three/'), (r'https://unpkg\.com/@ffmpeg/ffmpeg@0\.11\.6/(.*)', '@ffmpeg/ffmpeg/')]
+            import re as _re
+            async def _cdn(route):
+                u = route.request.url.split('?')[0]
+                for rx, base in cdn_map:
+                    m = _re.fullmatch(rx, u)
+                    if m:
+                        f = os.path.join(nm, base + (m.group(1) if m.groups() else ''))
+                        if os.path.isfile(f):
+                            return await route.fulfill(status=200, content_type='application/javascript', body=open(f, 'rb').read())
+                return await route.fallback()
+            _orig_nc = b.new_context
+            async def _nc(*a, **k):
+                c = await _orig_nc(*a, **k); await c.route(_re.compile(r'https://(cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net|unpkg\.com)/.*'), _cdn); return c
+            b.new_context = _nc
         for fn, args in [(t_types_and_roundtrip, ()), (t_rshutter, ()), (t_slow_diag, ()), (t_item_keypick, ()), (t_item_dropdown, ()), (t_idle_no_snapshot_loop, ()), (t_app_icons, ()), (t_old_misguessed, ()), (t_handrail_plan, ()), (t_handrail_template, ()), (t_note_pdf_import, ()), (t_supply_item_change, ()), (t_syria_wording, ()), (t_branch_switch_ref, ()), (t_quote_options, ()), (t_glass_partition, ()), (t_dup_quote_new_client, ()), (t_glass_on_sketch, ()), (t_hr_print_total, ()), (t_row_insert_below, ()), (t_items_manager_audit, ()), (t_print_hides_toasts, ()), (t_plan_any_item, ()), (t_wd_header_toggle, ()), (t_shower_mount, ()), (t_design_partial_ref, ()), (t_handrail_draw, (False,)), (t_handrail_draw, (True,)), (t_edit_panel, (False,)), (t_edit_panel, (True,)), (t_catalog, ()), (t_drive_proxy, ()),
                          (t_share_pdf, ()), (t_deck3d, ()), (t_acct_partners, ()), (t_share_pick, ()), (t_cad_import, ()), (t_quotes_server, ()), (t_company, ()), (t_fx_bar, ()), (t_acct_ai, ()), (t_acct_en, ()), (t_acct_review, ()), (t_dash_en, ()), (t_auth_headers, ()), (t_payroll_auto, ()), (t_warranty_template, ()), (t_hr3d_toolbar, ()), (t_print_titles, ()), (t_dash_accountant, ()), (t_quote_status, ()), (t_tickets, ()), (t_sliding_ids, ()), (t_view_version, ()), (t_shower_wall, ()), (t_camera_quad, ()), (t_house3d, ()), (t_room3d_scenes, ()), (t_room_open_seg, ()), (t_room_giy3d, ()), (t_house3d_items, ()), (t_louver_roof, ()), (t_merge_rows, ()), (t_subtotals, ()), (t_guillotine, ()), (t_real3d, ()), (t_real3d_pergola, ()), (t_pergola_posts, ()), (t_hr_sizes_steppers, ()), (t_survey, ()), (t_cutplan, ()), (t_install_checklist, ()), (t_techcat, ()), (t_curtain_wall, ()), (t_catalog_manage, ()), (t_techcat_video_edit, ()), (t_drafts_back, ()), (t_back_button, ()), (t_design_new_item_confirm, ()), (t_mobile_delete_item, ()), (t_refresh_restore, ()), (t_items_sync, ()), (t_dash_items_mgr, ()), (t_activity_log, ()), (t_proc_products, ()), (t_proc_bars, ()), (t_collections, ()), (t_acct_statement_wa, ()), (t_acct_syp_invoice, ()), (t_owner_stale_session, ()), (t_new_device_login, ()), (t_agent_key, ()), (t_signout, ()), (t_dash_seed_load, ()), (t_users_columns, ()), (t_save_speed, ()), (t_fast_save, ()), (t_fast_save_real_pdf, ()), (t_wa_quote_draft, ()), (t_wa_pdf, ()), (t_price_sync, ()), (t_kitchen, ()), (t_kitchen_smart, ()), (t_kitchen_quote, ()), (t_offline_app, ()), (t_offline_acct, ()), (t_sufiya_site, (tmp,))]:
             if only and fn.__name__ not in only: continue

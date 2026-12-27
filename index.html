@@ -14384,7 +14384,7 @@ function toggleFrostedOverlay(itemId){
    حجم البوكس تلقائي من قطر لفّة الشفرات (طول اللفة = ارتفاع الفتحة + زيادة) وبينعدّل باليد.
    التخزين: it.rshutter = { on, boxMm (0 = تلقائي), pos (0 = مفتوح لفوق ... 1 = مسكّر) } */
 const RS_SLAT_MM = 50, RS_SLAT_T = 9, RS_TUBE_MM = 60, RS_RAIL_W = 25, RS_RAIL_D = 22, RS_BOXES = [137, 150, 165, 180, 205, 250, 300];
-function rsEligible(it){ return !!it && !isHandrail(it) && !isMirror(it) && !isPergola(it) && !isDeck(it) && !isKitchen(it) && !isRoom(it) && !isGableRoof(it) && !isGuillotine(it) && !isShowerDoor(it); }
+function rsEligible(it){ return !!it && !isHandrail(it) && !isMirror(it) && !isPergola(it) && !isDeck(it) && !isKitchen(it) && !isRoom(it) && !isGableRoof(it) && !isGuillotine(it) && !isShowerDoor(it) && !rsIsShutterRow(it); }
 function rsOn(it){ return rsEligible(it) && !!(it.rshutter && it.rshutter.on); }
 // قطر لفّة الشفرات (مم) لطول ملفوف معيّن: مساحة المقطع = π/4·(D² − d²) = سماكة الشفرة × الطول
 function rsRollDia(rolledMm){ return Math.sqrt(RS_TUBE_MM * RS_TUBE_MM + 4 * RS_SLAT_T * Math.max(0, rolledMm) / Math.PI); }
@@ -14411,6 +14411,16 @@ function rsEditBox(itemId){
   pushHistory(); it.rshutter.boxMm = n; renderGallery();
 }
 // المساحة يلي بتنزاد فوق وعاليسار لما يكون في أباجور (عالشاشة والطباعة)
+// سطر الأباجور نفسه بجدول عرض السعر (بند "Roller Shutter"/أباجور): إذا الأباجور مرسوم عالشبابيك/الأبواب، ما منطبعو بالسكتش
+// كشباك لحالو (كان يطلع شباك فاضي بمقاس الأباجور ويلخبط الزبون) - الأباجور باين على فتحاته.
+function rsIsShutterRow(it){
+  if(!it) return false; const re = /roller\s*shutter|أباجور|اباجور/i;
+  if(re.test(String(it.label || ''))) return true;
+  if(!it.sourceRowUid) return false;
+  const tr = document.querySelector('#qty-rows tr[data-row-uid="' + it.sourceRowUid + '"]'); if(!tr) return false;
+  const inp = tr.querySelector('.item-input'); return re.test(String((inp && inp.value) || tr.dataset.itemName || ''));
+}
+function rsHideShutterRows(){ return items.some(rsOn); }
 function rsExtra(it, scale){ if(!rsOn(it)) return { top: 0, left: 0 }; const b = rsBox(it) * scale; return { top: b + 40, left: RS_RAIL_W * scale + b + 48 }; }
 // الرسمة: البوكس فوق والسكك بالجنبين والشفرات نازلة حسب وضعها + مقطع البوكس من جنب (كيف بيلف) - print: ألوان الطباعة بلا أزرار
 function rollerShutterSVG(it, drawW, drawH, scale, print){
@@ -14907,7 +14917,7 @@ window.mzEditGlassNote = mzEditGlassNote; window.__mzPrintHtml = (o) => {
   try{ return buildPrintSheetHTML(o || {}); } finally { paperSize = sv.paperSize; orientation = sv.orientation; }
 };
 window.__mzSketchOrient = () => orientation;
-window.__mzSketchCount = () => items.filter(it => !it.isCameraTemp && !isRoom(it) && !isGableRoof(it)).length; // 📤 لزر أرسل للزبون (السكتش)
+window.__mzSketchCount = () => { const rsHide = rsHideShutterRows(); return items.filter(it => !it.isCameraTemp && !isRoom(it) && !isGableRoof(it) && !(rsHide && rsIsShutterRow(it))).length; }; // 📤 لزر أرسل للزبون (السكتش)
 window.gpToggle = gpToggle; window.gpSetVal = gpSetVal; window.gpApplySplit = gpApplySplit; window.gpCutList = gpCutList; window.__gpSel = () => getSelected(); window.__gpNet = (it) => computeNetMap(it);
 function computeNetMap(it){
   if(isGlassPartition(it)) return computeNetMapPartition(it);
@@ -23872,7 +23882,8 @@ function buildPrintSheetHTML(opts){
   </div>`;
   // بند مستبعد (mfgExcluded) بيُطبع عادي بالطباعة العادية (useMfgSizes=false) - بس بيُشال كليًا من
   // طباعة "مقاسات التصنيع" (useMfgSizes=true)، لأنو حمدي طلب صراحة إمكانية استبعاد بند ما بدو ياه فيها.
-  const rawPrintItems = items.filter(it => !it.isCameraTemp && !isRoom(it) && !isGableRoof(it) && (!useMfgSizes || !it.mfgExcluded));
+  const rsHide = !useMfgSizes && rsHideShutterRows();
+  const rawPrintItems = items.filter(it => !it.isCameraTemp && !isRoom(it) && !isGableRoof(it) && (!useMfgSizes || !it.mfgExcluded) && !(rsHide && rsIsShutterRow(it)));
   const printItems = !useMfgSizes ? rawPrintItems : rawPrintItems.map(it=>{
     if(isHandrail(it) || isMirror(it)) return it;
     const mfg = getMfgSizeMm(it);
@@ -26896,7 +26907,7 @@ function open3DPreview(){
   { const ov = document.getElementById('threeDOverlay'); if(ov && ov.parentElement !== document.body) document.body.appendChild(ov); }
   grid.innerHTML = '';
   // 🆕 2026-11-19 (حمدي: "فيه بيرغولا بس ما ظهرت عالثري دي"): البيرغولا صارت تبين (صورة واقعية، أو المسقط والواجهة إذا الجهاز ما بيدعم)
-  const visibleItems = items.filter(it => !it.isCameraTemp && !isRoom(it) && !isGableRoof(it));
+  const rsHide3 = rsHideShutterRows(); const visibleItems = items.filter(it => !it.isCameraTemp && !isRoom(it) && !isGableRoof(it) && !(rsHide3 && rsIsShutterRow(it)));
   if(!visibleItems.length){
     grid.innerHTML = '<p style="color:#666;font-family:var(--wd-font-ui);padding:20px;">ما في تصاميم بعد لعرضها.</p>';
   } else {
