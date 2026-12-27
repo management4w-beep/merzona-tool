@@ -169,7 +169,7 @@
   // ===== فحص تلقائي لآخر نسخة منشورة (يحل مشكلة "المتصفح عم يعرض نسخة قديمة مخزنة") =====
   // 🔔 لازم تتحدث CURRENT_VERSION هون كل مرة يصير فيها تعديل جديد على هاد الملف، بنفس الوقت يلي
   // بينحدث فيه رقم النسخة تبع "index" جوا ملف version.json (لازم يترفع مع كل تحديث كمان).
-  var CURRENT_VERSION = '2026-12-27.1';
+  var CURRENT_VERSION = '2026-12-27.2';
   window.__mzVersion = CURRENT_VERSION;
   // 🆕 2026-09-25: باغ خطير لقيناه بطلب حمدي "لما بفتح تصميم من الداشبورد بيفتحلي عرض السعر، ولا تغيير
   // بيضبط الموضوع" - السبب الحقيقي: فحص "آخر نسخة منشورة" تحت (checkForUpdate) بيصير أحيانًا (خصوصًا
@@ -2269,7 +2269,7 @@
     </table>
     <div id="mzOptSummary"></div>
     </div>
-    <div class="add-btn-wrap"><button class="small" onclick="addQtyRow()">+ Add row</button> <button class="small" id="house3dBtn" onclick="mzHouseOpen()" title="صمم بيت أو غرفة أو مجلس زجاج بالـ3D وحوّله لبنود بجدول الكميات">🏠 صمم بيتك</button> <button class="small" id="cadImportBtn" onclick="mzCadOpen()" title="اقرا الشبابيك والأبواب ومقاساتها وعددها من مخطط أوتوكاد (DXF)">📐 من مخطط أوتوكاد</button> <button class="small" id="mzGrpBtn" onclick="mzGrpOpenDialog()" title="اختار بنود (مثلاً كل بنود الغرفة) وادمجها تحت اسم واحد بمجموعها - بالطباعة والـPDF بيبين السطر المدموج بس">🧩 دمج بنود تحت اسم واحد</button></div>
+    <div class="add-btn-wrap"><button class="small" onclick="addQtyRow()">+ Add row</button> <button class="small" id="building3dBtn" onclick="mzBuildingOpen()" title="افتح ملف الثري دي تبع مبنى الزبون (FBX / GLB / OBJ) وركّب عليه النوافذ والكرتن وول وادمج الفتحات">🏢 مبنى الزبون 3D</button> <button class="small" id="house3dBtn" onclick="mzHouseOpen()" title="صمم بيت أو غرفة أو مجلس زجاج بالـ3D وحوّله لبنود بجدول الكميات">🏠 صمم بيتك</button> <button class="small" id="cadImportBtn" onclick="mzCadOpen()" title="اقرا الشبابيك والأبواب ومقاساتها وعددها من مخطط أوتوكاد (DXF)">📐 من مخطط أوتوكاد</button> <button class="small" id="mzGrpBtn" onclick="mzGrpOpenDialog()" title="اختار بنود (مثلاً كل بنود الغرفة) وادمجها تحت اسم واحد بمجموعها - بالطباعة والـPDF بيبين السطر المدموج بس">🧩 دمج بنود تحت اسم واحد</button></div>
   </div>
 
   <!-- PAYMENT -->
@@ -7244,6 +7244,57 @@ function mzBuildHouseFromSpec(spec){
   return res;
 }
 window.mzBuildHouseFromSpec = mzBuildHouseFromSpec;
+// 🏢 2026-12-27 (حمدي: "ملف الثري دي تبع الزبون بدي نزل تصميم النوافذ والكرتن وول عندو وادمج نوافذ... ونستفيد منها لغير زباين"):
+// «مبنى الزبون» صفحة لحالها (building.html) جوّا عرض السعر. هون الوصلة: بنود الجدول ← الصفحة، والتصاميم ← المصمم، والملف الخفيف ← مجلد العرض بدرايف.
+const mzBuildingRef = () => (document.getElementById('m-ref')?.value || '').trim().replace(/\s+/g, '');
+const mzBuildingFile = (ref) => ref.replace(/[^a-zA-Z0-9-؀-ۿ]+/g, '_') + '-building.mzb';
+async function mzBuildingFolder(ref){
+  const token = await getGoogleAccessToken(true); if(!token) throw new Error('ما في وصول لجوجل درايف - سجّل دخول أول.');
+  return { token, id: await findRefFolderIdIfExists(ref, getBranchFromRef(ref), token) };
+}
+const mzBuildingHost = {
+  ref: mzBuildingRef,
+  name: () => (document.getElementById('m-project')?.value || document.getElementById('m-client')?.value || '').trim(),
+  rows(){
+    const v = (tr, q) => (tr.querySelector(q) || {}).value || '';
+    return Array.from(document.querySelectorAll('#qty-rows tr')).filter(tr => !tr.dataset.mzCeilingOf).map(tr => ({ tr, name: v(tr, '.item-input').trim(), w: Math.round(parseFloat(v(tr, '.w-input')) || 0), h: Math.round(parseFloat(v(tr, '.h-input')) || 0), qty: parseFloat(v(tr, '.qty-input')) || 1, floor: tr.dataset.elevation || '' }))
+      .filter(r => r.w > 0 && r.h > 0).map(r => ({ id: ensureRowUid(r.tr), name: r.name, w: r.w, h: r.h, qty: r.qty, floor: r.floor }));
+  },
+  // كم بند إلو تصميم من قبل (حتى نسأل قبل ما نبدّلو)
+  designed: (list) => (window.mzBuildingDesigned ? window.mzBuildingDesigned(list.map(x => x.row).filter(Boolean)) : 0),
+  apply(list){
+    const by = (uid) => document.querySelector('#qty-rows tr[data-row-uid="' + uid + '"]'), map = []; let added = 0;
+    document.querySelectorAll('#qty-rows tr').forEach((tr) => { const v = (q) => (tr.querySelector(q) || {}).value || ''; if(list.some(x => !x.row) && !v('.item-input').trim() && !v('.w-input').trim() && !v('.h-input').trim()) tr.remove(); });
+    const RX = { cw: /curtain/i, fixed: /^fixed window/i, slide: /sliding(?!.*door)/i, hinge: /hinged? window|casement/i, tilt: /tilt|awning/i, door: /hinged? door/i, slidedoor: /sliding.*door/i, fold: /^(?!.*fixed).*folding/i };
+    list.forEach((x) => {
+      if(x.row){ if(by(x.row)) map.push(Object.assign({ uid: x.row }, x)); return; }
+      const idx = ITEMS.findIndex(t => RX[x.sys] && RX[x.sys].test(t.en || '')); addQtyRow(String(x.w), String(x.h), '1', '', idx); const L = document.querySelectorAll('#qty-rows tr'), tr = L[L.length - 1]; if(!tr) return;
+      if(idx < 0){ const it = tr.querySelector('.item-input'); if(it){ it.value = x.ar; tr.dataset.itemName = x.ar; } } tr.dataset.elevation = x.floor; added++; map.push(Object.assign({ uid: ensureRowUid(tr) }, x));
+    });
+    try{ renderElevationColumn(); }catch(e){} renumber(); recalc(); openDesignerFromToolbar();
+    const r = window.mzBuildingApplyDesigns(map);
+    return 'التصاميم التي وصلت لعرض السعر: ' + r.done + (added ? '، منها بنود جديدة: ' + added + ' (راجع سعرها)' : '') + '.' + (r.skipped ? ' بنود لم يتغيّر تصميمها لأن نوعها خاص (مثل باب الزجاج بدون إطار والهاندريل): ' + r.skipped + '.' : '') + ' احفظ العرض حتى تثبت.';
+  },
+  async save(blob){
+    const ref = mzBuildingRef(); if(!ref) throw new Error('لازم يكون لعرض السعر رقم مرجعي.');
+    const f = await mzBuildingFolder(ref); if(!f.id) throw new Error('احفظ عرض السعر على درايف أول مرة، وبعدها احفظ المبنى.');
+    await uploadOrUpdateFileInDriveFolder(mzBuildingFile(ref), 'application/octet-stream', blob, f.id, f.token);
+  },
+  async load(){
+    const ref = mzBuildingRef(); if(!ref) return null; const f = await mzBuildingFolder(ref); if(!f.id) return null;
+    const x = await findExactFileInFolder(mzBuildingFile(ref), f.id, f.token); if(!x) return null;
+    const r = await fetchWithTimeout('https://www.googleapis.com/drive/v3/files/' + x.id + '?alt=media', { headers: { Authorization: 'Bearer ' + f.token } }, 120000); if(!r.ok) throw new Error('ما قدرت نزّل المبنى من درايف.');
+    return await r.arrayBuffer();
+  },
+  close(){ const w = document.getElementById('mzBuildingWrap'); if(w) w.remove(); }
+};
+window.mzBuildingHost = mzBuildingHost;
+function mzBuildingOpen(){
+  if(document.getElementById('mzBuildingWrap')) return;
+  const w = document.createElement('div'); w.id = 'mzBuildingWrap'; w.className = 'no-print'; w.style.cssText = 'position:fixed;inset:0;z-index:100060;background:#dfe7ec';
+  const f = document.createElement('iframe'); f.id = 'mzBuildingFrame'; f.title = 'مبنى الزبون'; f.allow = 'fullscreen; clipboard-write'; f.style.cssText = 'width:100%;height:100%;border:0;display:block'; f.src = new URL('building.html?v=2026-12-27.2', document.baseURI).href; w.appendChild(f); document.body.appendChild(w);
+}
+window.mzBuildingOpen = mzBuildingOpen;
 async function shareQuotationToClient(){
   const btn = document.getElementById('shareClientBtn');
   const origText = btn ? btn.textContent : null;
@@ -25453,6 +25504,21 @@ function mzHouseBuildRooms(spec, uidMap){
   return { rooms: rooms.map(r => r.id), gable: gable ? gable.id : null };
 }
 window.mzHouseBuildRooms = mzHouseBuildRooms;
+// 🏢 2026-12-27: تصاميم «مبنى الزبون» ← بنود المصمم. المقاس دايماً من سطر عرض السعر (المجسم ما بيغيّر ولا رقم)، ومن المبنى بس التقسيم واللون
+const MZ_BUILDING_SHAPES = ['window', 'slidingWindow', 'slidingDoor', 'door', 'foldingDoor'];
+function mzBuildingDesigned(uids){ const S = new Set(uids); return items.filter(i => S.has(i.sourceRowUid) && i.layout && (i.layout.kind === 'split' ? !(isSlidingType(i) && i.layout.children.length === 2 && i.layout.children.every(c => c.node.kind === 'leaf' && c.node.type === 'plain')) : (i.layout.type && i.layout.type !== 'plain'))).length; }
+function mzBuildingApplyDesigns(list){
+  let done = 0, skipped = 0, first = null; try{ pushHistory(); }catch(e){}
+  list.forEach((d) => {
+    let i = items.findIndex(x => x.sourceRowUid === d.uid); if(i < 0) return; let it = items[i];
+    if(!MZ_BUILDING_SHAPES.includes(it.shapeType) || !MZ_BUILDING_SHAPES.includes(d.shape)){ skipped++; return; }
+    if(it.shapeType !== d.shape){ const n = makeItem(d.shape); Object.assign(n, { width: it.width, height: it.height, label: it.label, refCode: it.refCode, sourceRowUid: it.sourceRowUid, materialIds: it.materialIds || [] }); items[i] = it = n; }
+    it.layout = cloneLayoutWithFreshIds(d.layout); it.archTop = false; it.r3dColor = d.color; it.r3dGlass = d.glass; delete it.mzUncertainType; done++; if(!first) first = it;
+  });
+  if(first) selectedId = first.id; try{ renderChips(); }catch(e){} try{ loadSelectedIntoControls(); }catch(e){} try{ renderGallery(); }catch(e){} try{ scheduleDesignSave(); }catch(e){}
+  return { done, skipped };
+}
+window.mzBuildingDesigned = mzBuildingDesigned; window.mzBuildingApplyDesigns = mzBuildingApplyDesigns;
 window.deleteItem = deleteItem;
 window.selectItem = selectItem;
 window.getSelected = getSelected;
