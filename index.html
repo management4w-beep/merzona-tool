@@ -11204,6 +11204,13 @@ function getThicknessOptions(it){ return HINGE_THICKNESS_OPTIONS; }
 // سحّاب: فريم خارجي ثابت يلف حول الشباك/الباب كله + كل درفة إلها إطارها الخاص حوالين زجاجها
 const DEFAULT_FRAME_THICKNESS = 48.2;
 const DEFAULT_LEAF_THICKNESS = 80;
+/* 🛠️ 2026-12-27 (حمدي: "التلسكوبيك كتير سلم، يا دوب 1.5 سنتي الاليفيشن تبع المقطع... الباقي كله زجاج"):
+   السحاب النحيل (Telescopic / Slim) رؤيته من برا 15 ملم بس - إطار وضلفة. إذا البند ما إلو سماكة خاصة
+   (يعني لسا عالقيم الافتراضية 48.2/80) منرسمو ومنحسب زجاجو على 15 ملم. أي سماكة كتبها المستخدم بإيدو بتضل متل ما هي. */
+const SLIM_SIGHTLINE_MM = 15;
+function isSlimSliding(it){ return !!it && /telescopic|tele-scopic|تلسكوب|تيليسكوب|تلسكوبي|slim/i.test(String(it.label || '')); }
+function mzFrameT(it){ const v = it.frameThickness ?? DEFAULT_FRAME_THICKNESS; return (isSlimSliding(it) && v === DEFAULT_FRAME_THICKNESS) ? SLIM_SIGHTLINE_MM : v; }
+function mzLeafT(it){ const v = it.leafThickness ?? DEFAULT_LEAF_THICKNESS; return (isSlimSliding(it) && v === DEFAULT_LEAF_THICKNESS) ? SLIM_SIGHTLINE_MM : v; }
 
 /* ---------- TREE NODE HELPERS ---------- */
 let nextNodeId = 1;
@@ -12019,7 +12026,10 @@ function getPageDimsMM(){
   return orientation === 'landscape' ? { w: base.h, h: base.w } : { w: base.w, h: base.h };
 }
 
+let mzPrintA4 = null; // 'portrait' / 'landscape' وقت سكتش الزبون (A4) بس - شوف window.__mzPrintHtml
 function getGridDims(n){
+  // سكتش الزبون A4 عمودي: البندين فوق بعض (مش جنب بعض) لتضل الرسمة عريضة ومقروءة
+  if(mzPrintA4 === 'portrait' && n <= 2) return { cols: 1, rows: n };
   const cols = Math.ceil(Math.sqrt(n));
   const rows = Math.ceil(n/cols);
   return { cols, rows };
@@ -12039,7 +12049,10 @@ function getPrintAvailPx(pageItemCount, forceFullFill){
   const cardChromeW = 24;  // .print-item's own CSS padding/border (left+right)
   const cardChromeH = 95;  // .print-item's own padding/border + title line + caption lines
   const cellW = (contentWpx - gap*(cols-1))/cols - cardChromeW;
-  const cellH = (contentHpx - gap*(rows-1))/rows - cardChromeH;
+  // سكتش الزبون A4: الورقة صغيرة، فمنحسب حساب ترويسة الشركة بالصفحة الأولى + سطور الأباجور والزجاج تحت الرسمة،
+  // وإلا الرسمة بتطلع أطول من الصفحة وبتنقصّ أو بتنزل لصفحة لحالها
+  const a4Extra = mzPrintA4 ? (rows === 1 ? 300 : 110) : 0;
+  const cellH = (contentHpx - gap*(rows-1))/rows - cardChromeH - a4Extra;
   return { availW: Math.max(150, cellW), availH: Math.max(120, cellH) };
 }
 
@@ -13998,8 +14011,8 @@ function renderThicknessOptions(it){
   if(isSlidingType(it)){
     hingeBlock.style.display = 'none';
     slideBlock.style.display = 'block';
-    document.getElementById('inFrameThickness').value = it.frameThickness ?? DEFAULT_FRAME_THICKNESS;
-    document.getElementById('inLeafThickness').value = it.leafThickness ?? DEFAULT_LEAF_THICKNESS;
+    document.getElementById('inFrameThickness').value = mzFrameT(it);
+    document.getElementById('inLeafThickness').value = mzLeafT(it);
     // خيار "درفة وحدة" متاح لباب سحّاب بس (مش شباك سحّاب)
     const isSlidingDoorOnly = it.shapeType === 'slidingDoor';
     slidingLeafBlock.style.display = isSlidingDoorOnly ? 'block' : 'none';
@@ -14922,9 +14935,16 @@ function mzEditGlassNote(id){
 }
 window.mzEditGlassNote = mzEditGlassNote; window.__mzPrintHtml = (o) => {
   // 📤 2026-12-04: السكتش للزبون (A4) بالاتجاه يلي بيختارو (عمودي/أفقي) - مؤقتاً بس، ومنرجّع إعدادات الطباعة متل ما كانت
-  const sv = { paperSize, orientation };
-  if(o && o.orient){ paperSize = 'A4'; orientation = o.orient === 'landscape' ? 'landscape' : 'portrait'; }
-  try{ return buildPrintSheetHTML(o || {}); } finally { paperSize = sv.paperSize; orientation = sv.orientation; }
+  const sv = { paperSize, orientation, itemsPerPage, mzPrintA4 };
+  if(o && o.orient){
+    // 🛠️ 2026-12-27: لما منحوّل لـA4 من ورقة أكبر (A3)، منقسم عدد البنود بالصفحة على نسبة المساحة (4 بـA3 = 2 بـA4)،
+    // وإلا الرسمات بتطلع ربع حجمها وبيصير البروفايل كتلة سودا (هيك كان السكتش للزبون قبل 2026-12-04).
+    const from = PAPER_SIZES[paperSize] || PAPER_SIZES.A3, a4 = PAPER_SIZES.A4;
+    const ratio = (a4.w * a4.h) / (from.w * from.h);
+    if(ratio < 1) itemsPerPage = Math.max(1, Math.round(itemsPerPage * ratio));
+    paperSize = 'A4'; orientation = o.orient === 'landscape' ? 'landscape' : 'portrait'; mzPrintA4 = orientation;
+  }
+  try{ return buildPrintSheetHTML(o || {}); } finally { paperSize = sv.paperSize; orientation = sv.orientation; itemsPerPage = sv.itemsPerPage; mzPrintA4 = sv.mzPrintA4; }
 };
 window.__mzSketchOrient = () => orientation;
 window.__mzSketchCount = () => { const rsHide = rsHideShutterRows(); return items.filter(it => !it.isCameraTemp && !isRoom(it) && !isGableRoof(it) && !(rsHide && rsIsShutterRow(it))).length; }; // 📤 لزر أرسل للزبون (السكتش)
@@ -14956,8 +14976,8 @@ function computeNetMap(it){
 
 function computeNetMapSliding(it){
   const map = {};
-  const ft = it.frameThickness ?? DEFAULT_FRAME_THICKNESS;
-  const lt = it.leafThickness ?? DEFAULT_LEAF_THICKNESS;
+  const ft = mzFrameT(it);
+  const lt = mzLeafT(it);
   const rootW = Math.max(0, it.width - 2*ft);
   const rootH = Math.max(0, it.height - 2*ft);
   (function walk(node, w, h){
@@ -14978,7 +14998,8 @@ function computeNetMapSliding(it){
 function wantsPanelBorder(it, nodeType){
   const wantedTypes = it.shapeType === 'door' || it.shapeType === 'slidingDoor' || it.shapeType === 'slidingWindow';
   const isLouverVariant = nodeType === 'louver' || nodeType === 'louver_right' || nodeType === 'louver_left';
-  return wantedTypes && !isLouverVariant;
+  // 2026-12-27: السحاب النحيل (تلسكوبيك) ما إلو إطار ضلفة باين - "الباقي كله زجاج"، فما منرسم خط الضلفة الداخلي
+  return wantedTypes && !isLouverVariant && !isSlimSliding(it);
 }
 
 function frostedOverlayLines(w, h, color, excludeRects){
@@ -19719,7 +19740,7 @@ function buildRealWindowGroup3D(item, wMM, hMM, thicknessM, doorOpen3D){
   // للأبواب تحديدًا (+٢سم للفريم الخارجي/الكاسينغ الثابت بالحيط، +١سم للورقة المتحركة نفسها) حتى تطلع
   // الأبواب "أسمك" فعليًا وملموسة بصريًا عن الشبابيك/الزجاج الثابت - بالضبط متل المثال يلي عطاه حمدي
   // (فريم ٧سم/ورقة ٦سم لما تكون سماكة البروفايل الافتراضية ٥٠مم: ٥٠+٢٠=٧٠مم، ٥٠+١٠=٦٠مم).
-  const profileMM = isSlidingType(item) ? (item.frameThickness ?? DEFAULT_FRAME_THICKNESS) : (item.profileThickness || 50);
+  const profileMM = isSlidingType(item) ? mzFrameT(item) : (item.profileThickness || 50);
   const FRAME_DEPTH = isDoor3D ? (mm2m(profileMM) + 0.02) : Math.min(0.09, Math.max(0.045, thicknessM));
   const GLASS_DEPTH = isDoor3D ? Math.max(0.02, mm2m(profileMM) + 0.01) : Math.max(0.006, thicknessM*0.18);
 
@@ -19729,8 +19750,8 @@ function buildRealWindowGroup3D(item, wMM, hMM, thicknessM, doorOpen3D){
   // مفصلي/باب عادي = profileThickness لكلن (نفس القيمة الموحدة يلي بيستخدمها computeNetMap تمامًا).
   let outerFrameW, frameW;
   if(isSlidingType(item)){
-    outerFrameW = Math.max(0.02, mm2m(item.frameThickness ?? DEFAULT_FRAME_THICKNESS));
-    frameW = Math.max(0.02, mm2m(item.leafThickness ?? DEFAULT_LEAF_THICKNESS));
+    outerFrameW = Math.max(0.02, mm2m(mzFrameT(item)));
+    frameW = Math.max(0.02, mm2m(mzLeafT(item)));
   } else {
     outerFrameW = Math.max(0.02, mm2m(item.profileThickness || 50));
     frameW = outerFrameW;
@@ -23784,8 +23805,13 @@ function buildPrintSVGCore(it, pageItemCount){
   // (مقطع البوكس بينرسم بالهامش اليسار الموجود أصلاً - ما منصغّر الرسمة عشانه، بس البوكس بياخد من الارتفاع)
   if(rsOn(it)){ const bx = rsBox(it); K = Math.min(K, Math.max(10, targetDrawH - 40)/(H + bx)); }
   const sliding = isSlidingType(it);
+  // 🛠️ 2026-12-27 (حمدي: "الشبابيك والأبواب السحاب ما كانوا هيك كتير عراض، ليش لون أسود؟ ما مبين انه بروفايل"):
+  // الخطوط السودا كانت بسماكة ثابتة (4-12px) مهما صغرت الرسمة، فبالرسمات الصغيرة (بند عريض أو 4 بالصفحة A4) كان
+  // البروفايل يطلع كتلة سودا. هلق سماكة الخطوط بتصغر مع مقياس الرسمة (LS) - بالرسمات العادية (K≥0.15) ما بيتغير شي.
+  const LS = Math.max(0.25, Math.min(1, K / 0.15));
+  const minProfPx = Math.max(1.5, 3 * LS);
   {
-    const probeFrame = sliding ? Math.max(3, (it.frameThickness ?? DEFAULT_FRAME_THICKNESS)*K) : Math.max(3, (it.profileThickness||50)*K);
+    const probeFrame = sliding ? Math.max(minProfPx, mzFrameT(it)*K) : Math.max(minProfPx, (it.profileThickness||50)*K);
     const probeArch = it.archTop ? Math.max(probeFrame*1.5, it.archHeight*K) : 0;
     // إذا في أرش، نعيد تصغير K لأنو ارتفاعه بياخد من نفس ميزانية targetDrawH
     if(it.archTop && (H*K + probeArch) > targetDrawH){
@@ -23793,7 +23819,7 @@ function buildPrintSVGCore(it, pageItemCount){
     }
   }
   const drawW = W*K, drawH = H*K;
-  const frameOuterPx = sliding ? Math.max(3, (it.frameThickness ?? DEFAULT_FRAME_THICKNESS)*K) : Math.max(3, (it.profileThickness||50)*K);
+  const frameOuterPx = sliding ? Math.max(minProfPx, mzFrameT(it)*K) : Math.max(minProfPx, (it.profileThickness||50)*K);
   const archHpx = it.archTop ? Math.max(frameOuterPx*1.5, it.archHeight*K) : 0;
   const rsX = rsExtra(it, K);
   if(rsOn(it)){ const bp = rsBox(it) * K, rw = Math.max(2.5, RS_RAIL_W * K); rsX.left = Math.max(0, rw + 60 + bp + Math.max(0, 50 - bp / 2) + 7 - estPadSide); }
@@ -23804,14 +23830,15 @@ function buildPrintSVGCore(it, pageItemCount){
   const netMap = computeNetMap(it);
   let profilePx = frameOuterPx;
   if(sliding){
-    const leafPx = Math.max(3, (it.leafThickness ?? DEFAULT_LEAF_THICKNESS)*K);
+    const leafPx = Math.max(minProfPx, mzLeafT(it)*K);
     // قانون: الخط الأسود لفاصل درفتين السحّاب (شباك/باب) لازم يكون 3 أضعاف سماكته العادية - الشريط الرمادي (سماكة القطاع الفعلية) يضل زي ما هو بدون تغيير.
     // ملاحظة للمستقبل: بند "باب سحّاب نحيل Slim Sliding System" (لسا رح يُضاف) لازم يُستثنى من هالمضاعفة ويبقى الخط بسماكته الأصلية - لما ينضاف، نضيف شرط هون حسب اسم/نوع البند.
-    const MIDDLE_DIVIDER_LINE_MULTIPLIER = 3;
-    const normalLineWidth = 4;
+    // 🛠️ 2026-12-27: السحاب النحيل (تلسكوبيك/Slim) مستثنى من المضاعفة - خطو بسماكتو العادية (متل ما كانت الملاحظة فوق طالبة)
+    const MIDDLE_DIVIDER_LINE_MULTIPLIER = isSlimSliding(it) ? 1 : 3;
+    const normalLineWidth = 4 * LS;
     renderNodePrint(it, it.layout, 0, 0, drawW, drawH, K, isDoor, out, netMap, leafPx, normalLineWidth * MIDDLE_DIVIDER_LINE_MULTIPLIER);
   } else {
-    renderNodePrint(it, it.layout, 0, 0, drawW, drawH, K, isDoor, out, netMap, profilePx);
+    renderNodePrint(it, it.layout, 0, 0, drawW, drawH, K, isDoor, out, netMap, profilePx, 4 * LS);
   }
 
   let archPiece = '';
@@ -23835,11 +23862,11 @@ function buildPrintSVGCore(it, pageItemCount){
   if(!it.archTop){
     frame += `<rect x="0" y="0" width="${drawW}" height="${profilePx}" fill="#CFD3D8" stroke="none"/>`;
   }
-  frame += `<rect x="${profilePx}" y="${it.archTop?0:profilePx}" width="${Math.max(0,drawW-2*profilePx)}" height="${Math.max(0,drawH-profilePx-(it.archTop?0:profilePx))}" fill="none" stroke="#000000" stroke-width="4"/>`;
+  frame += `<rect x="${profilePx}" y="${it.archTop?0:profilePx}" width="${Math.max(0,drawW-2*profilePx)}" height="${Math.max(0,drawH-profilePx-(it.archTop?0:profilePx))}" fill="none" stroke="#000000" stroke-width="${4 * LS}"/>`;
 
   let doorExtras = '';
   if(isDoor && !sliding){
-    doorExtras += `<line x1="-10" y1="${drawH+9}" x2="${drawW+10}" y2="${drawH+9}" stroke="#1a1a2e" stroke-width="3"/>`;
+    doorExtras += `<line x1="-10" y1="${drawH+9}" x2="${drawW+10}" y2="${drawH+9}" stroke="#1a1a2e" stroke-width="${Math.max(1.2, 3 * LS)}"/>`;
   }
 
   // ---- dimension chains: net (clear, inside-to-inside) close to the drawing, overall total further out ----
@@ -23875,7 +23902,7 @@ function buildPrintSVGCore(it, pageItemCount){
     ${exhaustFansSVG(it, K, true)}
     ${frame}
     ${doorExtras}
-    <rect x="0" y="0" width="${drawW}" height="${drawH}" fill="none" stroke="#000000" stroke-width="4.5"/>
+    <rect x="0" y="0" width="${drawW}" height="${drawH}" fill="none" stroke="#000000" stroke-width="${4.5 * LS}"/>
     ${it.shapeType === 'foldingDoor' ? `
       <path d="M -20.3 -20.3 H ${drawW+20.3} V ${drawH+20.3} H -20.3 Z M -2.3 -2.3 H ${drawW+2.3} V ${drawH+2.3} H -2.3 Z" fill="#CFD3D8" fill-rule="evenodd"/>
       <rect x="-20.3" y="-20.3" width="${drawW+40.6}" height="${drawH+40.6}" fill="none" stroke="#000000" stroke-width="3"/>
@@ -23914,7 +23941,9 @@ function buildPrintSheetHTML(opts){
       pages.push([it]);
     } else {
       buf.push(it);
-      if(buf.length >= itemsPerPage){ pages.push(buf); buf = []; }
+      // سكتش الزبون A4 عمودي: الصفحة الأولى فيها ترويسة الشركة، فمنحط فيها بند أقل (ما بيتقصّ البند التاني)
+      const cap = (mzPrintA4 === 'portrait' && !pages.length) ? Math.max(1, itemsPerPage - 1) : itemsPerPage;
+      if(buf.length >= cap){ pages.push(buf); buf = []; }
     }
   });
   if(buf.length) pages.push(buf);
@@ -25458,6 +25487,7 @@ window.louverMark = louverMark;
 window.cellSymbol = cellSymbol;
 window.computeNetMap = computeNetMap;
 window.computeNetMapSliding = computeNetMapSliding;
+window.isSlimSliding = isSlimSliding; window.mzFrameT = mzFrameT; window.mzLeafT = mzLeafT;
 window.wantsPanelBorder = wantsPanelBorder;
 window.frostedOverlayLines = frostedOverlayLines;
 window.frostedOverlayLabel = frostedOverlayLabel;
@@ -26686,7 +26716,7 @@ function build3DRenderSVG(it){
   const drawW = W*scale, drawH = H*scale;
   const isSliding = isSlidingType(it);
   const isDoor = isDoorLike(it);
-  const frameW = Math.max(7, (isSliding ? (it.frameThickness ?? DEFAULT_FRAME_THICKNESS) : (it.profileThickness||50)) * scale * 0.6);
+  const frameW = Math.max(7, (isSliding ? mzFrameT(it) : (it.profileThickness||50)) * scale * 0.6);
   const gid = 'rndr-' + Math.random().toString(36).slice(2,8);
   const netMap = computeNetMap(it);
 
