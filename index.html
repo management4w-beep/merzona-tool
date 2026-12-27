@@ -9835,7 +9835,9 @@ window.wdApplyBack = function(results){
       }
     }
     if(linkedIdx >= 0){
-      ITEMS[linkedIdx].design = r.design; // تعلّم: هيك التصميم ينحفظ على البند نفسه للمرات الجاية
+      // 🎚️ 2026-12-27: الأباجور (ومواصفة الزجاج الخاصة) تبع هالفتحة بهالعرض بس - ما بينحفظو بقالب البند للمرات الجاية
+      let tpl = r.design; try{ if(tpl && tpl.extra && (tpl.extra.rshutter || tpl.extra.glassNote)){ tpl = JSON.parse(JSON.stringify(tpl)); delete tpl.extra.rshutter; delete tpl.extra.glassNote; } }catch(e){}
+      ITEMS[linkedIdx].design = tpl; // تعلّم: هيك التصميم ينحفظ على البند نفسه للمرات الجاية
       saveItemsToStorage();
     }
   });
