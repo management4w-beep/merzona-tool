@@ -14424,6 +14424,7 @@ function rsIsShutterRow(it){
   const inp = tr.querySelector('.item-input'); return re.test(String((inp && inp.value) || tr.dataset.itemName || ''));
 }
 function rsHideShutterRows(){ return items.some(rsOn); }
+function rsPrintLabel(it){ const b = rsBox(it); return `أباجور كهربائي بموتور · شفرة ${RS_SLAT_MM / 10} سم · بوكس ${b}×${b} ملم / Electric roller shutter · 5 cm slat · box ${b}×${b} mm`; }
 function rsExtra(it, scale){ if(!rsOn(it)) return { top: 0, left: 0 }; const b = rsBox(it) * scale; return { top: b + 40, left: RS_RAIL_W * scale + b + 48 }; }
 // الرسمة: البوكس فوق والسكك بالجنبين والشفرات نازلة حسب وضعها + مقطع البوكس من جنب (كيف بيلف) - print: ألوان الطباعة بلا أزرار
 function rollerShutterSVG(it, drawW, drawH, scale, print){
@@ -14459,7 +14460,8 @@ function rollerShutterSVG(it, drawW, drawH, scale, print){
   if(est > avail) fs = Math.max(6, Math.min(fs, avail / (lbl.length * 0.6)));
   const fit = lbl.length * fs * 0.6 > avail ? ` textLength="${avail.toFixed(1)}" lengthAdjust="spacingAndGlyphs"` : '';
   const ltxt = `<text x="${lx.toFixed(1)}" y="${(yb + bpx / 2 + fs * 0.35).toFixed(1)}" font-size="${fs.toFixed(1)}" font-weight="700" text-anchor="middle" fill="${print ? ink : '#1a1a2e'}"${fit}>${lbl}</text>`;
-  g += print ? ltxt : `<g style="cursor:pointer;" onclick="event.stopPropagation();rsEditBox(${it.id})">${ltxt}</g>`;
+  // عالطباعة الكتابة بتنكتب تحت الرسمة بخط مقروء (rsPrintLabel) - جوا البوكس بتطلع زغيرة كتير
+  if(!print) g += `<g style="cursor:pointer;" onclick="event.stopPropagation();rsEditBox(${it.id})">${ltxt}</g>`;
   // مقاس البوكس عاليسار (بالارتفاع)
   const dx = x0 - 8;
   g += `<line x1="${dx}" y1="${yb}" x2="${dx}" y2="0" stroke="${acc}" stroke-width="1"/><line x1="${dx - 4}" y1="${yb}" x2="${dx + 4}" y2="${yb}" stroke="${acc}" stroke-width="1"/><line x1="${dx - 4}" y1="0" x2="${dx + 4}" y2="0" stroke="${acc}" stroke-width="1"/>`;
@@ -23486,6 +23488,10 @@ function mzItemGlassSpec(it){
     const rows = Array.from(document.querySelectorAll('#specs-rows .bi-row'));
     const r = rows.find(row => (row.dataset.linkedItem || '').split('|').some(n => mzItemKey(n) === key));
     if(r){ const en = (r.querySelector('textarea:not(.ar)') || {}).value || '', ar = (r.querySelector('textarea.ar') || {}).value || ''; if(en.trim() || ar.trim()) return { en: mzShortSpec(en), ar: mzShortSpec(ar, true) }; }
+    // 🛠️ 2026-12-27: عرض فيه مواصفة زجاج وحدة بس (مش مربوطة ببند) = زجاج كل البنود بالعرض - السكتش لازم يطابقها
+    // (كان ياخد زجاج البند الافتراضي من مدير البنود، فيطلع بالسكتش زجاج غير يلي مكتوب بعرض السعر)
+    const free = rows.filter(row => !(row.dataset.linkedItem || '').trim()).filter(row => (((row.querySelector('textarea:not(.ar)') || {}).value || '') + ((row.querySelector('textarea.ar') || {}).value || '')).trim());
+    if(free.length === 1 && !rows.some(row => (row.dataset.linkedItem || '').trim())){ const en = (free[0].querySelector('textarea:not(.ar)') || {}).value || '', ar = (free[0].querySelector('textarea.ar') || {}).value || ''; return { en: mzShortSpec(en), ar: mzShortSpec(ar, true) }; }
   }catch(e){}
   try{
     let c = (typeof ITEMS !== 'undefined' ? ITEMS : []).find(x => mzItemKey(x.en) === key);
@@ -23770,7 +23776,8 @@ function buildPrintSVGCore(it, pageItemCount){
   if(W*K > targetDrawW) K = targetDrawW/W;
   if(H*K > targetDrawH) K = Math.min(K, targetDrawH/H);
   // 🎚️ أباجور: البوكس فوق (بياخد من نفس الارتفاع) ومقطعه عاليسار (بياخد من نفس العرض)
-  if(rsOn(it)){ const bx = rsBox(it); K = Math.min(K, Math.max(10, targetDrawH - 40)/(H + bx), Math.max(10, targetDrawW - 60)/(W + RS_RAIL_W*2 + bx)); }
+  // (مقطع البوكس بينرسم بالهامش اليسار الموجود أصلاً - ما منصغّر الرسمة عشانه، بس البوكس بياخد من الارتفاع)
+  if(rsOn(it)){ const bx = rsBox(it); K = Math.min(K, Math.max(10, targetDrawH - 40)/(H + bx)); }
   const sliding = isSlidingType(it);
   {
     const probeFrame = sliding ? Math.max(3, (it.frameThickness ?? DEFAULT_FRAME_THICKNESS)*K) : Math.max(3, (it.profileThickness||50)*K);
@@ -23784,6 +23791,7 @@ function buildPrintSVGCore(it, pageItemCount){
   const frameOuterPx = sliding ? Math.max(3, (it.frameThickness ?? DEFAULT_FRAME_THICKNESS)*K) : Math.max(3, (it.profileThickness||50)*K);
   const archHpx = it.archTop ? Math.max(frameOuterPx*1.5, it.archHeight*K) : 0;
   const rsX = rsExtra(it, K);
+  if(rsOn(it)){ const bp = rsBox(it) * K, rw = Math.max(2.5, RS_RAIL_W * K); rsX.left = Math.max(0, rw + 60 + bp + Math.max(0, 50 - bp / 2) + 4 - estPadSide); }
   const padTop = estPadTopBase + archHpx + rsX.top, padSide = estPadSide, padBottom = estPadBottom;
   const totalW = drawW + padSide*2 + rsX.left, totalH = drawH + padTop + padBottom;
 
@@ -23926,6 +23934,7 @@ function buildPrintSheetHTML(opts){
         <div class="print-item-caption">الرؤية لهذا ${typeWord} من الخارج / Outside View<br>
           <span class="cls">${cls.en} (${cls.ar})</span></div>
         ${mfgLine}
+        ${rsOn(it) ? `<div class="print-item-glass">🎚️ ${rsPrintLabel(it)}</div>` : ''}
         ${mzGlassLineHtml(it, true)}
         ${refLine}
       </div>`;
