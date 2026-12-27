@@ -938,8 +938,8 @@ async def t_rshutter(p, b, port):
     pr = await pg.evaluate("""(function(id){ var it = WD.__t.items().find(function(i){return i.id===id}); var d = document.createElement('div'); d.innerHTML = buildPrintSVGCore(it, 1); document.body.appendChild(d);
       var s = d.querySelector('svg'), g = s.querySelector('g.rshutter'), vb = s.viewBox.baseVal, bb = g.getBBox(); var r = [!!g, /أباجور كهربائي بموتور · شفرة 5 سم · بوكس 205×205/.test(window.__mzPrintHtml({})), bb.x >= vb.x - 1 && bb.y >= vb.y - 1 && bb.x + bb.width <= vb.x + vb.width + 1, !/rsMove/.test(d.innerHTML)]; d.remove(); return r; })(%d)""" % ids[0])
     check(all(pr), 'الطباعة: الأباجور مرسوم وكامل وبلا أزرار ' + str(pr))
-    gl = await pg.evaluate("(function(){ var rs = Array.from(document.querySelectorAll('#specs-rows .bi-row')); rs.slice(1).forEach(function(r){ r.remove(); }); var r = rs[0], keep = r.dataset.linkedItem; delete r.dataset.linkedItem; var a = /نص عربي/.test(window.__mzPrintHtml({})); if(keep) r.dataset.linkedItem = keep; return [rs.length >= 1, a]; })()")
-    check(gl == [True, True], 'مواصفة زجاج وحدة بالعرض (مش مربوطة) = زجاج السكتش ' + str(gl))
+    gl = await pg.evaluate("(function(){ var rs = Array.from(document.querySelectorAll('#specs-rows .bi-row')); rs.slice(1).forEach(function(r){ r.remove(); }); var r = rs[0], keep = r.dataset.linkedItem; r.dataset.linkedItem = 'Some Other Item'; var a = /نص عربي/.test(window.__mzPrintHtml({})); if(keep) r.dataset.linkedItem = keep; else delete r.dataset.linkedItem; return [rs.length >= 1, a]; })()")
+    check(gl == [True, True], 'مواصفة زجاج وحدة بالعرض (حتى لو مربوطة ببند تاني) = زجاج السكتش ' + str(gl))
     # الثري دي الواقعي
     r3 = await pg.evaluate("""(async function(id){ if(!window.MzReal3D) open3DPreview(); for(var k=0;k<60 && !window.MzReal3D;k++) await new Promise(function(r){setTimeout(r,200)}); var it = WD.__t.items().find(function(i){return i.id===id}), H = window.MZ_R3D_HELPERS;
       function n(o){ var c = Object.assign({}, it, o); var sc = 0; var url = MzReal3D.renderImage(c, H); return url ? url.length : 0; }

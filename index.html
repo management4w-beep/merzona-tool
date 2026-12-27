@@ -23488,10 +23488,10 @@ function mzItemGlassSpec(it){
     const rows = Array.from(document.querySelectorAll('#specs-rows .bi-row'));
     const r = rows.find(row => (row.dataset.linkedItem || '').split('|').some(n => mzItemKey(n) === key));
     if(r){ const en = (r.querySelector('textarea:not(.ar)') || {}).value || '', ar = (r.querySelector('textarea.ar') || {}).value || ''; if(en.trim() || ar.trim()) return { en: mzShortSpec(en), ar: mzShortSpec(ar, true) }; }
-    // 🛠️ 2026-12-27: عرض فيه مواصفة زجاج وحدة بس (مش مربوطة ببند) = زجاج كل البنود بالعرض - السكتش لازم يطابقها
+    // 🛠️ 2026-12-27: عرض فيه مواصفة زجاج وحدة بس (مربوطة ببند تاني أو لأ) = زجاج كل البنود بالعرض - السكتش لازم يطابقها
     // (كان ياخد زجاج البند الافتراضي من مدير البنود، فيطلع بالسكتش زجاج غير يلي مكتوب بعرض السعر)
-    const free = rows.filter(row => !(row.dataset.linkedItem || '').trim()).filter(row => (((row.querySelector('textarea:not(.ar)') || {}).value || '') + ((row.querySelector('textarea.ar') || {}).value || '')).trim());
-    if(free.length === 1 && !rows.some(row => (row.dataset.linkedItem || '').trim())){ const en = (free[0].querySelector('textarea:not(.ar)') || {}).value || '', ar = (free[0].querySelector('textarea.ar') || {}).value || ''; return { en: mzShortSpec(en), ar: mzShortSpec(ar, true) }; }
+    const free = rows.filter(row => (((row.querySelector('textarea:not(.ar)') || {}).value || '') + ((row.querySelector('textarea.ar') || {}).value || '')).trim());
+    if(free.length === 1){ const en = (free[0].querySelector('textarea:not(.ar)') || {}).value || '', ar = (free[0].querySelector('textarea.ar') || {}).value || ''; return { en: mzShortSpec(en), ar: mzShortSpec(ar, true) }; }
   }catch(e){}
   try{
     let c = (typeof ITEMS !== 'undefined' ? ITEMS : []).find(x => mzItemKey(x.en) === key);
