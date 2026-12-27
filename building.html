@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>مبنى الزبون</title>
+<meta name="claude:search" content="أداة ثلاثية الأبعاد تفتح ملف المبنى (FBX أو GLB أو OBJ)، تكشف فتحات النوافذ وتقيسها، ثم تركّب عليها كرتن وول أو سحّاب أو مفصلي أو أبواب، وتدمج عدة نوافذ بكرتن وول واحد من فوق لتحت، وتربط كل فتحة ببند من عرض السعر.">
+<style>
+:root{color-scheme:light;--ink:#16232d;--muted:#56656f;--line:#d5dde3;--accent:#0b6ea8;--soft:#eef2f5;--gold:#8a5f2f;--pick:#b45309}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#dfe7ec;color:var(--ink);font-family:Tajawal,Cairo,"Segoe UI",Tahoma,Arial,sans-serif;font-size:15px;line-height:1.5}
+body{display:flex;flex-direction:column;height:100dvh}
+button,select,input{font:inherit;color:inherit}
+input,select{font-size:16px;border:1px solid var(--line);border-radius:7px;padding:6px 8px;min-height:40px;background:#fff}
+input[type=number]{direction:ltr;text-align:center;width:100%}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible,label:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+button:disabled{opacity:.42;cursor:default}
+[hidden]{display:none!important}
+header{background:var(--ink);color:#fff;display:flex;align-items:center;gap:8px 14px;padding:calc(8px + env(safe-area-inset-top)) 14px 8px;z-index:6}
+header h1{font-size:16px;margin:0;font-weight:700;white-space:nowrap}
+#pname{color:#c4d0d8;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+header button{color:#fff;background:none;border:1px solid rgba(255,255,255,.35);border-radius:8px;padding:5px 12px;min-height:38px;white-space:nowrap}
+#main{flex:1;min-height:0;display:flex;position:relative}
+#stage{position:relative;flex:1;touch-action:none}
+#stage canvas{position:absolute;inset:0;width:100%!important;height:100%!important;display:block;touch-action:none;cursor:grab}
+.float{position:absolute;z-index:2}
+#views{top:10px;right:10px;left:10px;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px}
+#views button{flex:none;border:1px solid var(--line);background:rgba(255,255,255,.94);border-radius:8px;padding:5px 13px;min-height:40px}
+#views button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+#zoom{left:10px;top:64px;display:flex;flex-direction:column;gap:6px}
+#zoom button{width:44px;height:44px;border:1px solid var(--line);border-radius:8px;background:rgba(255,255,255,.94);font-size:20px;line-height:1}
+#msg{right:12px;left:64px;bottom:12px;text-align:center;pointer-events:none}
+#msg span{display:inline-block;background:rgba(22,35,45,.9);color:#fff;border-radius:8px;padding:7px 14px;max-width:100%}
+#msg.bad span{background:#8e2a1b}
+#pickbar{right:10px;left:10px;bottom:10px;background:#fff;border:2px solid var(--pick);border-radius:12px;padding:10px 12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;box-shadow:0 4px 18px rgba(16,35,45,.2)}
+#pickbar p{margin:0;flex:1 1 220px}
+footer{background:#fff;border-top:1px solid var(--line);padding:8px 10px calc(8px + env(safe-area-inset-bottom));display:flex;gap:7px;overflow-x:auto;scrollbar-width:none;align-items:center;z-index:3}
+footer>*{flex:none}
+.b{border:1px solid var(--line);background:#fff;border-radius:8px;padding:6px 14px;min-height:44px;white-space:nowrap}
+.b:hover:not(:disabled){background:var(--soft)}
+.b.p{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.b.p:hover:not(:disabled){background:#095c8d}
+.b.o{background:var(--pick);border-color:var(--pick);color:#fff;font-weight:700}
+.b[aria-pressed=true],.b[aria-pressed=true]:hover:not(:disabled){background:var(--ink);border-color:var(--ink);color:#fff}
+.open{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:14px}
+.open input{width:110px;min-height:44px;padding:0;border:0;accent-color:var(--accent)}
+#sheet{width:372px;flex:none;background:#fff;border-right:1px solid var(--line);overflow:auto;padding:12px 14px 24px;position:relative;z-index:4}
+#sheet h2{font-size:17px;margin:0 0 2px;padding-left:44px;line-height:1.35}
+#sheet h3{font-size:14px;margin:18px 0 7px;color:var(--gold);font-weight:700}
+#x{position:absolute;left:8px;top:8px;width:40px;height:40px;border:0;background:none;font-size:20px;color:var(--muted)}
+.sub{color:var(--muted);font-size:14px;margin:0 0 8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:#fff;border-radius:8px;padding:5px 12px;min-height:42px}
+.chips i{width:18px;height:18px;border-radius:4px;border:1px solid rgba(0,0,0,.25)}
+.chips button[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink);font-weight:700;background:var(--soft)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.two label,.one label{font-size:14px;color:var(--muted);display:block}
+.step{display:flex;align-items:center;gap:8px;margin:8px 0}
+.step span:first-child{flex:1}
+.step b{min-width:34px;text-align:center;font-size:17px;direction:ltr}
+.step button{width:44px;height:44px;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:20px}
+.row{display:flex;flex-wrap:wrap;gap:7px;margin:8px 0}
+#elev{display:block;width:100%;background:var(--soft);border-radius:8px;margin:6px 0;user-select:none;-webkit-user-select:none}
+#elev .c{cursor:pointer}
+#elev .d{cursor:pointer}
+.warn{background:#fdf3e3;border:1px solid #ecd3a5;border-radius:8px;padding:8px 11px;margin:8px 0;font-size:14px}
+.ok{background:#eaf5ee;border:1px solid #bddcc8;border-radius:8px;padding:8px 11px;margin:8px 0;font-size:14px}
+.list{list-style:none;margin:0;padding:0}
+.list li>button{width:100%;text-align:start;display:grid;grid-template-columns:42px 1fr auto;gap:2px 10px;align-items:center;border:0;border-bottom:1px solid var(--soft);background:none;padding:8px 4px;min-height:48px}
+.list li>button:hover{background:var(--soft)}
+.no{background:#fff;border:1.5px solid var(--ink);border-radius:6px;text-align:center;font-weight:700;font-size:14px;direction:ltr}
+.no.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.no.miss{border-color:#c9d2d8;color:var(--muted)}
+.sz{direction:ltr;unicode-bidi:isolate;display:inline-block;font-variant-numeric:tabular-nums;white-space:nowrap}
+.t2{grid-column:2/-1;color:var(--muted);font-size:13px}
+#tabs{display:flex;gap:6px;margin:8px 0}
+#start{position:absolute;inset:0;z-index:5;background:#eef2f5;overflow:auto;display:grid;place-items:center;padding:20px}
+#start>div{max-width:560px;width:100%;background:#fff;border:1px solid var(--line);border-radius:14px;padding:22px}
+#start h2{margin:0 0 6px;font-size:22px;line-height:1.3}
+.file{display:block;text-align:center;cursor:pointer;border-radius:8px;padding:12px 14px;background:var(--accent);color:#fff;font-weight:700;position:relative}
+.file.alt{background:#fff;color:var(--ink);border:1px solid var(--line);font-weight:400}
+.file input{position:absolute;opacity:0;width:1px;height:1px;min-height:0}
+#busy{margin-top:14px}
+#bar{height:8px;border-radius:4px;background:var(--soft);overflow:hidden}
+#bar i{display:block;height:100%;width:0;background:var(--accent)}
+#ov{position:fixed;inset:0;z-index:20;background:rgba(12,20,26,.93);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px}
+#ov img{max-width:100%;max-height:76vh;border-radius:6px}
+#ask{position:fixed;inset:0;z-index:21;background:rgba(12,20,26,.55);display:grid;place-items:center;padding:16px}
+#ask>div{background:#fff;border-radius:12px;padding:18px;max-width:440px;width:100%}
+#ask p{margin:0 0 14px;white-space:pre-line}
+@media(max-width:760px){
+#main{flex-direction:column}
+#sheet{width:auto;border-right:0;border-top:1px solid var(--line);height:52%;box-shadow:0 -6px 20px rgba(16,35,45,.12)}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header><h1>مبنى الزبون</h1><span id="pname"></span><button id="undo" disabled>تراجع</button><button id="proj">المشروع</button><button id="back" hidden>رجوع</button></header>
+<div id="main">
+  <div id="stage">
+    <div id="views" class="float" hidden></div>
+    <div id="zoom" class="float" hidden><button id="zi" aria-label="تكبير">+</button><button id="zo" aria-label="تصغير">−</button></div>
+    <div id="msg" class="float" role="status" hidden><span></span></div>
+    <div id="pickbar" class="float" hidden><p id="ptxt"></p><button class="b o" id="pgo">ادمج</button><button class="b" id="pno">إلغاء</button></div>
+    <div id="start"><div>
+      <h2>افتح مبنى الزبون</h2>
+      <p class="sub">ملف FBX مهما كان حجمه (الأشجار والسيارات تُستبعد وحدها)، أو GLB أو OBJ، أو مشروع محفوظ من هذه الأداة. الملف يُقرأ على جهازك ولا يُرفع.</p>
+      <label class="file">اختر ملف المبنى<input type="file" id="f1" accept=".fbx,.glb,.gltf,.obj,.mzb"></label>
+      <div id="recent" class="row"></div>
+      <div id="busy" hidden><div id="bar"><i></i></div><p id="btxt" class="sub"></p></div>
+      <div id="serr" class="warn" hidden></div>
+    </div></div>
+  </div>
+  <aside id="sheet" hidden></aside>
+</div>
+<footer id="foot" hidden>
+  <button class="b" id="bList">الفتحات</button><button class="b" id="bMerge">دمج</button><button class="b" id="bNew">فتحة جديدة</button><button class="b" id="bAll">ركّب الكل</button>
+  <button class="b" id="bNum" aria-pressed="true">الأرقام</button><button class="b" id="bOrig" aria-pressed="false">قبل</button>
+  <label class="open">فتح الدرف<input type="range" id="rOpen" min="0" max="100" value="0"></label><button class="b" id="bShot">صورة</button>
+</footer>
+<div id="ov" hidden><img alt="صورة المبنى"><div class="row"><button class="b p" id="ovSave">حفظ الصورة</button><button class="b" id="ovX" style="color:var(--ink)">إغلاق</button></div><p id="ovHint" style="margin:0">اضغط مطولاً على الصورة لحفظها أو إرسالها</p></div>
+<div id="ask" hidden><div role="dialog" aria-modal="true"><p id="askT"></p><div class="row"><button class="b p" id="askY"></button><button class="b" id="askN">إلغاء</button></div></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="building-core.js"></script>
+<script src="building3d.js"></script>
+<script src="building-ui.js"></script>
+</body>
+</html>

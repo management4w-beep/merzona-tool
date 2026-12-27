@@ -4,7 +4,7 @@
   if (window.MZ_I18N.lang() === 'en') { var st = document.createElement('style'); st.textContent = 'html.mz-en th{text-align:left}'; document.head.appendChild(st); }
   window.MZ_I18N.add({
     // ---- القوائم ----
-    'اللوحة الرئيسية': 'Home', 'عرض سعر جديد': 'New quotation', 'عروض الأسعار': 'Quotations', 'العقود': 'Contracts', 'الرواتب': 'Payroll', 'العملاء': 'Clients',
+    'اللوحة الرئيسية': 'Home', 'عرض سعر جديد': 'New quotation', 'عروض الأسعار': 'Quotations', 'العقود': 'Contracts', 'مبنى الزبون 3D': 'Client building 3D', 'الرواتب': 'Payroll', 'العملاء': 'Clients',
     'الكتالوجات': 'Catalogs', 'جدول المشاريع': 'Project schedule', 'المسودات والتصاميم': 'Drafts & designs', 'نسخة احتياطية': 'Backup', 'صيانة': 'Maintenance',
     'صيانة شاملة': 'Full maintenance', 'المستخدمين': 'Users', 'المشتريات': 'Procurement', 'تصميم': 'Design', 'الإحصائيات': 'Statistics',
     'بتختبر كل النظام بالخلفية': 'tests the whole system in the background', 'بنسخ معزولة': 'on isolated copies', 'وبتصلّح المشاكل الآمنة وبتعطيك تقرير': 'fixes safe issues and gives you a report',

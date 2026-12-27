@@ -2,7 +2,7 @@
 <!-- saved from url=(0162)file:///C:/Users/Ard%20Jood/Downloads/%D9%84%D9%88%D8%AD%D8%A9_%D8%A5%D8%AD%D8%B5%D8%A7%D8%A6%D9%8A%D8%A7%D8%AA_%D9%85%D9%8A%D8%B1%D8%B2%D9%88%D9%86%D8%A7_41.html -->
 <html lang="ar" dir="rtl"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
 <script src="company.js?v=2026-12-15.1"></script><!-- 🏢 إعدادات الشركة -->
-<script src="mz-i18n.js?v=2026-11-14.2"></script><script src="i18n-en-acct.js?v=2026-12-25.1"></script><script src="i18n-en-dash.js?v=2026-12-25.1"></script><!-- 🌐 اللغة (عربي/English) -->
+<script src="mz-i18n.js?v=2026-11-14.2"></script><script src="i18n-en-acct.js?v=2026-12-25.1"></script><script src="i18n-en-dash.js?v=2026-12-27.1"></script><!-- 🌐 اللغة (عربي/English) -->
 <!-- ===== MERZONA ACCESS GATE - START (لا تحذف هاد القسم إلا إذا بديت تستخدم حماية أقوى متل Cloudflare Access) ===== -->
 <style id="mz-gate-style">body{display:none!important;}</style>
 <script id="mz-error-reporter">
@@ -156,7 +156,7 @@
   // ===== فحص تلقائي لآخر نسخة منشورة (يحل مشكلة "المتصفح عم يعرض نسخة قديمة مخزنة") =====
   // 🔔 لازم تتحدث CURRENT_VERSION هون كل مرة يصير فيها تعديل جديد على هاد الملف، بنفس الوقت يلي
   // بينحدث فيه رقم النسخة تبع "dashboard" جوا ملف version.json (لازم يترفع مع كل تحديث كمان).
-  var CURRENT_VERSION = '2026-12-25.1';
+  var CURRENT_VERSION = '2026-12-27.1';
   window.__mzVersion = CURRENT_VERSION;
   var TOOL_KEY = 'dashboard';
   var VERSION_URL = 'version.json';
@@ -1282,6 +1282,8 @@ table.settlement-sign td b{ display:block; margin-bottom:6px; font-size:13px; }
         <!-- 🎨🏠 2026-12-04 (حمدي: "بدي زر المصمم يكون بالداشبورد تحت عروض الأسعار، وزر الثري دي تبع صمم بيتك بنفس المكان") -->
         <span class="nav-pill" id="designerQuickBtn" title="المصمم (سكتش النوافذ والأبواب) - بيفتح أداة عرض السعر عالمصمم">🎨 المصمم</span>
         <span class="nav-pill" id="house3dTabBtn" title="صمم بيتك أو غرفتك أو مجلسك بالـ3D وحوّله لبنود عرض سعر">🏠 صمم بيتك 3D</span>
+        <!-- 🏢 2026-12-27 (حمدي): ملف الثري دي تبع مبنى الزبون + تركيب النوافذ والكرتن وول عليه ودمج الفتحات -->
+        <span class="nav-pill" id="building3dTabBtn" title="افتح ملف الثري دي تبع مبنى الزبون وركّب عليه النوافذ والكرتن وول وادمج الفتحات">🏢 مبنى الزبون 3D</span>
         <!-- 🛠️ 2026-09-26 (طلب حمدي صراحة: "الغي التصميم اللي بالداشبورد لصير اشتغل من داخل عرض السعر") -
              تبويب أداة السكتش/التصميم المستقلة (designer.html) صار مخفي من هون بشكل متعمد، لأنه ما عم
              يعطي نتيجة مضبوطة (خصوصًا تفاصيل الغرفة/الأضلاع). التصميم هلق لازم يصير حصرًا من *داخل*
@@ -4136,6 +4138,7 @@ function mzOpenQuotationAndRun(fnName){
 }
 document.getElementById('designerQuickBtn').addEventListener('click', ()=>mzOpenQuotationAndRun('openDesignerFromToolbar'));
 document.getElementById('house3dTabBtn').addEventListener('click', ()=>mzOpenQuotationAndRun('mzHouseOpen'));
+document.getElementById('building3dTabBtn').addEventListener('click', ()=>mzOpenQuotationAndRun('mzBuildingOpen'));
 
 window.mzOpenItemsManagerFromDash = mzOpenItemsManagerFromDash;
 
@@ -4441,6 +4444,7 @@ window.applyMerzonaPermissions = function(permissions, isOwner){
     itemsMgrTabBtn: 'quotation',
     designerQuickBtn: 'quotation',
     house3dTabBtn: 'quotation',
+    building3dTabBtn: 'quotation',
     procurementTabBtn: 'procurement',
     accountingTabBtn: 'accounting',
     contractsTabBtn: 'contracts',
@@ -12448,7 +12452,7 @@ window.mzRunMaintenance = runMaintenance;
   var original = [].slice.call(row.children);
   var TOP = ['homeTabBtn', 'quotationTabBtn'];
   var GROUPS = [
-    { label: '💼 المبيعات', ids: ['quotationsTabBtn', 'itemsMgrTabBtn', 'designerQuickBtn', 'house3dTabBtn', 'contractsTabBtn', 'clientsTabBtn', 'catalogsTabBtn'] },
+    { label: '💼 المبيعات', ids: ['quotationsTabBtn', 'itemsMgrTabBtn', 'designerQuickBtn', 'house3dTabBtn', 'building3dTabBtn', 'contractsTabBtn', 'clientsTabBtn', 'catalogsTabBtn'] },
     { label: '🏗 المشاريع', ids: ['pmpTabBtn', 'draftsDesignsTabBtn', 'procurementTabBtn', 'designerTabBtn'] },
     { label: '💰 المالية', ids: ['accountingTabBtn', 'payrollTabBtn'] },
     { label: '📁 الملفات', ids: ['navFilesUAE', 'navFilesSY'] },
