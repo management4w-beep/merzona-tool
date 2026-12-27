@@ -954,6 +954,10 @@ async def t_rshutter(p, b, port):
     sv = await pg.evaluate("WD.__t.items().filter(function(i){return !i.isCameraTemp}).map(function(i){ return i.rshutter ? [i.rshutter.on, i.rshutter.boxMm, i.rshutter.pos] : null; })")
     check(sv[0] == [True, 205, 0.2] and sv[1] == [True, 0, 0.5], 'الأباجور انحفظ مع البنود بعد الحفظ والفتح ' + str(sv))
     if os.environ.get('MZ_SHOT'): await pg.screenshot(path=os.environ['MZ_SHOT'] + '/rs_sketch.png', full_page=False)
+    # ترويسة الـPDF: قيم الخانات (انحطّت بالكود متل فتح مسودة) بتنخبز قبل الالتقاط
+    await pg.evaluate("wdSaveAndClose()"); await pg.wait_for_timeout(600)
+    hd = await pg.evaluate("(async function(){ document.getElementById('m-client').value = 'زبون تجربة'; document.getElementById('m-ref').value = 'S-Q-269999'; await mzRenderQuotationPdf('S-Q-269999'); return [document.getElementById('m-client').getAttribute('value'), document.getElementById('m-ref').getAttribute('value')]; })()")
+    check(hd == ['زبون تجربة', 'S-Q-269999'], 'ترويسة PDF عرض السعر بالقيم الحالية ' + str(hd))
     check(not errs, 'بلا أخطاء ' + str(errs[:2]))
     await ctx.close()
 

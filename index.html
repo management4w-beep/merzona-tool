@@ -9126,6 +9126,9 @@ async function mzDriveUploadPhase(c){
 // 🧾 تجهيز الـPDF من الصفحة (نفس الكود القديم بالحرف - بس صار بفنكشن لحاله ومنرجّع منه الملف ومكان صندوق التوقيع)
 async function mzRenderQuotationPdf(refSafe){
     let signBoxRectMm = null;
+    // 🛠️ 2026-12-27: مكتبة الالتقاط بتقرا قيمة الخانة من الـattribute - عرض انفتح من المسودات (القيم انحطّت بالكود) كان يطلع
+    // بالـPDF بترويسة فاضية (Client company name / M-Q-260 / تاريخ قديم). منخبز القيم الحالية قبل الالتقاط (متل حفظ درايف).
+    try{ document.querySelectorAll('.page input').forEach(el => { if(el.type !== 'checkbox' && el.type !== 'radio' && el.getAttribute('value') !== el.value) el.setAttribute('value', el.value); }); }catch(e){}
     // نسخة PDF من صفحة عرض السعر - نفعّل شكل الطباعة النضيف ونستنى تحميل الخطوط قبل الالتقاط
     const wasMobileMode = document.body.classList.contains('mode-mobile');
     document.body.classList.remove('mode-mobile'); // نفرض شكل سطح المكتب وقت الالتقاط بس، حتى لو كنت عالموبايل، عشان الصفحة تلتقط بعرضها الكامل مش عرض شاشة الموبايل الضيق
