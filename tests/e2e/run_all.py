@@ -897,6 +897,73 @@ async def t_guillotine(p, b, port):
     await ctx.close()
 
 
+async def t_rshutter(p, b, port):
+    """🎚️ أباجور كهربائي (2026-12-27): بالرسمة (بوكس + سكك + شفرات + مقطع البوكس) وبالطباعة وبالثري دي الواقعي، وبينحفظ مع البند.
+    + تصليح الترجمة: رسالة "MYMEMORY WARNING" ما بتنكتب بالخانات + «جارديان» بعرض سوريا بتصير «سعودي»"""
+    print('• 🎚️ أباجور كهربائي + الترجمة')
+    fx = os.path.join(ROOT, 'tests', 'e2e', 'fixtures', 'three')
+    ctx = await new_ctx(p, b); pg = await ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
+    pg.on('dialog', lambda d: asyncio.ensure_future(d.accept('205') if d.type == 'prompt' else d.accept()))
+    await ctx.route('**/three.min.js', lambda r: r.fulfill(status=200, content_type='application/javascript', body=open(os.path.join(fx, 'three.min.js'), 'rb').read()))
+    await ctx.route('**/OrbitControls.js', lambda r: r.fulfill(status=200, content_type='application/javascript', body=open(os.path.join(fx, 'OrbitControls.js'), 'rb').read()))
+    await ctx.route('https://api.mymemory.translated.net/**', lambda r: r.fulfill(status=200, content_type='application/json', body=json.dumps({'responseData': {'translatedText': 'MYMEMORY WARNING: YOU USED ALL AVAILABLE FREE TRANSLATIONS FOR TODAY. NEXT AVAILABLE IN 24 HOURS'}, 'responseStatus': 429})))
+    await open_tool(pg, port, [[1985, 1614, 'Hinged Window'], [1991, 2607, 'Hinged Window'], [1985, 1614, 'Aluminum Roller Shutter Madar 5 cm']])
+    # الترجمة: حصة خلصانة ← الخانة المقابلة بتضل متل ما هي
+    tr = await pg.evaluate("""(async function(){ var row = document.querySelector('#specs-rows .bi-row') || (function(){ addSpecRow && addSpecRow(); return document.querySelector('#specs-rows .bi-row'); })();
+      if(!row) return 'no-row'; var en = row.querySelector('textarea:not(.ar)'), ar = row.querySelector('textarea.ar'); ar.value = 'نص عربي'; en.dataset.focusVal = ''; en.value = 'Saudi Glass 24 mm';
+      await autoTranslateRow(en); return [en.value, ar.value]; })()""")
+    check(tr == ['Saudi Glass 24 mm', 'نص عربي'], 'رسالة حصة الترجمة ما بتنكتب جوا الخانة ' + str(tr))
+    check(await pg.evaluate("mzSyBrand('زجاج جارديان 24 مم', true) + '|' + mzSyBrand('زجاج غارديان', true) + '|' + mzSyBrand('Guardian Glass', false)") == 'زجاج سعودي 24 مم|زجاج سعودي|Saudi Glass', 'جارديان/غارديان ← سعودي بعرض سوريا')
+    await pg.evaluate("(function(){ var trs = document.querySelectorAll('#qty-rows tr'), tr = trs[trs.length - 1], i = tr.querySelector('.item-input'); i.value = 'Aluminum Roller Shutter Madar 5 cm'; tr.dataset.itemName = i.value; })()")
+    await pg.evaluate("openDesignerFromToolbar()"); await pg.wait_for_timeout(1200)
+    ids = await pg.evaluate("WD.__t.items().filter(function(i){return !i.isCameraTemp}).map(function(i){return i.id})")
+    check(await pg.evaluate("document.querySelectorAll('.item-card .frost-toggle-btn').length > 0 && Array.from(document.querySelectorAll('.item-card button')).some(function(b){return /أباجور/.test(b.textContent)})"), 'زر 🎚️ أباجور موجود عالبطاقة')
+    # سطر الأباجور نفسه: بلا زر أباجور، وبينطبع بالسكتش بس طالما ما في أباجور مرسوم عالفتحات
+    pre = await pg.evaluate("[!!document.getElementById('card-%d') && !Array.from(document.querySelectorAll('#card-%d button')).some(function(b){return /أباجور/.test(b.textContent)}), window.__mzSketchCount(), (window.__mzPrintHtml({}).match(/class=\"print-item\b/g) || []).length]" % (ids[2], ids[2]))
+    await pg.evaluate("toggleRollerShutter(%d); toggleRollerShutter(%d)" % (ids[0], ids[1])); await pg.wait_for_timeout(300)
+    post = await pg.evaluate("[window.__mzSketchCount(), (window.__mzPrintHtml({}).match(/class=\"print-item\b/g) || []).length, /Roller Shutter/.test(window.__mzPrintHtml({}))]")
+    check(pre[0] and pre[1] == 3 and post[0] == 2 and post[2] is False and (pre[2] == 0 or post[1] == pre[2] - 1), 'سطر الأباجور ما بينطبع كشباك لحالو لما الأباجور مرسوم عالفتحات ' + str([pre, post]))
+    sk = await pg.evaluate("""(function(id){ var c = document.getElementById('card-' + id), g = c && c.querySelector('svg g.rshutter'); var it = WD.__t.items().find(function(i){return i.id===id});
+      return { g: !!g, txt: g ? g.textContent.replace(/\\s+/g,' ') : '', box: rsBox(it), auto: rsAutoBox(it), pos: rsPos(it), lines: g ? g.querySelectorAll('line').length : 0, circ: g ? g.querySelectorAll('circle').length : 0 }; })(%d)""" % ids[0])
+    check(sk['g'] and 'بوكس 180×180 ملم' in sk['txt'] and 'مقطع البوكس' in sk['txt'] and sk['circ'] == 2 and sk['pos'] == 0.5 and sk['lines'] > 10, 'السكتش: بوكس 180 (تلقائي لارتفاع 1614) + سكك + شفرات + مقطع البوكس ' + str(sk))
+    b2 = await pg.evaluate("rsAutoBox(WD.__t.items().find(function(i){return i.id===%d}))" % ids[1])
+    check(b2 == 205, 'بوكس الباب (2607) تلقائي 205 ' + str(b2))
+    # السكتش ما بيقص: كل عناصر الأباجور جوّا الـ viewBox
+    fit = await pg.evaluate("""(function(id){ var s = document.querySelector('#card-' + id + ' .card-canvas svg'); var vb = s.viewBox.baseVal, bb = s.querySelector('g.rshutter').getBBox();
+      return [bb.x >= vb.x - 1, bb.y >= vb.y - 1, bb.x + bb.width <= vb.x + vb.width + 1, bb.y + bb.height <= vb.y + vb.height + 1]; })(%d)""" % ids[0])
+    check(all(fit), 'الأباجور كامل جوّا الرسمة (ما في قص) ' + str(fit))
+    await pg.evaluate("rsMove(%d, 1)" % ids[0]); await pg.evaluate("rsEditBox(%d)" % ids[0]); await pg.wait_for_timeout(200)
+    st = await pg.evaluate("(function(id){ var it = WD.__t.items().find(function(i){return i.id===id}); return [rsPos(it), rsBox(it)]; })(%d)" % ids[0])
+    check(st == [1, 205], 'الأباجور بينزل (مسكّر) والبوكس بيتعدّل باليد ' + str(st))
+    pr = await pg.evaluate("""(function(id){ var it = WD.__t.items().find(function(i){return i.id===id}); var d = document.createElement('div'); d.innerHTML = buildPrintSVGCore(it, 1); document.body.appendChild(d);
+      var s = d.querySelector('svg'), g = s.querySelector('g.rshutter'), vb = s.viewBox.baseVal, bb = g.getBBox(); var r = [!!g, /أباجور كهربائي بموتور · شفرة 5 سم · بوكس 205×205/.test(window.__mzPrintHtml({})), bb.x >= vb.x - 1 && bb.y >= vb.y - 1 && bb.x + bb.width <= vb.x + vb.width + 1, !/rsMove/.test(d.innerHTML)]; d.remove(); return r; })(%d)""" % ids[0])
+    check(all(pr), 'الطباعة: الأباجور مرسوم وكامل وبلا أزرار ' + str(pr))
+    gl = await pg.evaluate("(function(){ var rs = Array.from(document.querySelectorAll('#specs-rows .bi-row')); rs.slice(1).forEach(function(r){ r.remove(); }); var r = rs[0], keep = r.dataset.linkedItem; r.dataset.linkedItem = 'Some Other Item'; var a = /نص عربي/.test(window.__mzPrintHtml({})); if(keep) r.dataset.linkedItem = keep; else delete r.dataset.linkedItem; return [rs.length >= 1, a]; })()")
+    check(gl == [True, True], 'مواصفة زجاج وحدة بالعرض (حتى لو مربوطة ببند تاني) = زجاج السكتش ' + str(gl))
+    # الثري دي الواقعي
+    r3 = await pg.evaluate("""(async function(id){ if(!window.MzReal3D) open3DPreview(); for(var k=0;k<60 && !window.MzReal3D;k++) await new Promise(function(r){setTimeout(r,200)}); var it = WD.__t.items().find(function(i){return i.id===id}), H = window.MZ_R3D_HELPERS;
+      function n(o){ var c = Object.assign({}, it, o); var sc = 0; var url = MzReal3D.renderImage(c, H); return url ? url.length : 0; }
+      var on = n({}), off = n({ rshutter: { on: false } });
+      return { can: MzReal3D.canRender(it, H), on: on > 1000, off: off > 1000, diff: on !== off }; })(%d)""" % ids[0])
+    check(r3['can'] and r3['on'] and r3['off'] and r3['diff'], 'الثري دي الواقعي بيرسم الأباجور ' + str(r3))
+    await pg.evaluate("(function(id){ var it = WD.__t.items().find(function(i){return i.id===id}); MzReal3D.openViewer(it, window.MZ_R3D_HELPERS, function(){}); })(%d)" % ids[0]); await pg.wait_for_timeout(700)
+    v = await pg.evaluate("[!!document.querySelector('#mzR3dRs'), !!document.querySelector('#mzR3dRsIn'), (document.querySelector('#mzR3dBar')||{}).textContent.indexOf('بوكس 205×205') >= 0]")
+    check(all(v), 'العارض: سلايدر طلوع/نزول + شوف جوّا البوكس + مقاس البوكس ' + str(v))
+    await pg.evaluate("var r = document.querySelector('#mzR3dRs'); r.value = 20; r.dispatchEvent(new Event('input'))"); await pg.click('#mzR3dRsIn'); await pg.wait_for_timeout(400)
+    if os.environ.get('MZ_SHOT'): await pg.screenshot(path=os.environ['MZ_SHOT'] + '/rs_viewer.png')
+    await pg.click('#mzR3dClose'); await pg.wait_for_timeout(200)
+    for k in range(2): await reopen(pg)
+    sv = await pg.evaluate("WD.__t.items().filter(function(i){return !i.isCameraTemp}).map(function(i){ return i.rshutter ? [i.rshutter.on, i.rshutter.boxMm, i.rshutter.pos] : null; })")
+    check(sv[0] == [True, 205, 0.2] and sv[1] == [True, 0, 0.5], 'الأباجور انحفظ مع البنود بعد الحفظ والفتح ' + str(sv))
+    if os.environ.get('MZ_SHOT'): await pg.screenshot(path=os.environ['MZ_SHOT'] + '/rs_sketch.png', full_page=False)
+    # ترويسة الـPDF: قيم الخانات (انحطّت بالكود متل فتح مسودة) بتنخبز قبل الالتقاط
+    await pg.evaluate("wdSaveAndClose()"); await pg.wait_for_timeout(600)
+    hd = await pg.evaluate("(async function(){ document.getElementById('m-client').value = 'زبون تجربة'; document.getElementById('m-ref').value = 'S-Q-269999'; await mzRenderQuotationPdf('S-Q-269999'); return [document.getElementById('m-client').getAttribute('value'), document.getElementById('m-ref').getAttribute('value')]; })()")
+    check(hd == ['زبون تجربة', 'S-Q-269999'], 'ترويسة PDF عرض السعر بالقيم الحالية ' + str(hd))
+    check(not errs, 'بلا أخطاء ' + str(errs[:2]))
+    await ctx.close()
+
+
 async def t_real3d(p, b, port):
     """✨ ثري دي واقعي: كل شباك/باب بينعرض صورة WebGL واقعية + عارض تفاعلي (لون/زجاج) - وإذا ما في WebGL بتضل الرسمة"""
     print('• ✨ ثري دي واقعي')
@@ -6227,9 +6294,30 @@ async def main():
     tmp = prepare(); httpd = serve(tmp); port = httpd.server_address[1]
     print('فحص:', SRC)
     async with async_playwright() as p:
-        b = await p.chromium.launch(**({'executable_path': os.environ['MZ_CHROMIUM'], 'args': ['--no-sandbox']} if os.environ.get('MZ_CHROMIUM') else {}))
+        b = await p.chromium.launch(**({'executable_path': os.environ['MZ_CHROMIUM'], 'args': ['--no-sandbox'] + os.environ.get('MZ_CHROMIUM_ARGS', '').split()} if os.environ.get('MZ_CHROMIUM') else {}))
         only = sys.argv[sys.argv.index('--only') + 1].split(',') if '--only' in sys.argv else None
-        for fn, args in [(t_types_and_roundtrip, ()), (t_slow_diag, ()), (t_item_keypick, ()), (t_item_dropdown, ()), (t_idle_no_snapshot_loop, ()), (t_app_icons, ()), (t_old_misguessed, ()), (t_handrail_plan, ()), (t_handrail_template, ()), (t_note_pdf_import, ()), (t_supply_item_change, ()), (t_syria_wording, ()), (t_branch_switch_ref, ()), (t_quote_options, ()), (t_glass_partition, ()), (t_dup_quote_new_client, ()), (t_glass_on_sketch, ()), (t_hr_print_total, ()), (t_row_insert_below, ()), (t_items_manager_audit, ()), (t_print_hides_toasts, ()), (t_plan_any_item, ()), (t_wd_header_toggle, ()), (t_shower_mount, ()), (t_design_partial_ref, ()), (t_handrail_draw, (False,)), (t_handrail_draw, (True,)), (t_edit_panel, (False,)), (t_edit_panel, (True,)), (t_catalog, ()), (t_drive_proxy, ()),
+        # MZ_CDN_DIR: إذا جهاز الفحص ما بيوصل لـ cdnjs/jsdelivr/unpkg، منخدّم نفس المكتبات (نفس النسخ) من node_modules محلي
+        if os.environ.get('MZ_CDN_DIR'):
+            nm = os.environ['MZ_CDN_DIR']
+            cdn_map = [(r'https://cdnjs\.cloudflare\.com/ajax/libs/html2pdf\.js/0\.10\.1/(.*)', 'html2pdf.js/dist/'), (r'https://cdnjs\.cloudflare\.com/ajax/libs/jspdf/2\.5\.1/(.*)', 'jspdf/dist/'),
+                       (r'https://cdnjs\.cloudflare\.com/ajax/libs/pdf\.js/3\.11\.174/(.*)', 'pdfjs-dist/build/'), (r'https://cdnjs\.cloudflare\.com/ajax/libs/qrcode-generator/1\.4\.4/qrcode\.min\.js', 'qrcode-generator/qrcode.js'),
+                       (r'https://cdnjs\.cloudflare\.com/ajax/libs/three\.js/r128/(.*)', 'three/build/'), (r'https://cdnjs\.cloudflare\.com/ajax/libs/xlsx/0\.18\.5/(.*)', 'xlsx/dist/'),
+                       (r'https://cdn\.jsdelivr\.net/npm/three@0\.128\.0/(.*)', 'three/'), (r'https://unpkg\.com/@ffmpeg/ffmpeg@0\.11\.6/(.*)', '@ffmpeg/ffmpeg/')]
+            import re as _re
+            async def _cdn(route):
+                u = route.request.url.split('?')[0]
+                for rx, base in cdn_map:
+                    m = _re.fullmatch(rx, u)
+                    if m:
+                        f = os.path.join(nm, base + (m.group(1) if m.groups() else ''))
+                        if os.path.isfile(f):
+                            return await route.fulfill(status=200, content_type='application/javascript', body=open(f, 'rb').read())
+                return await route.fallback()
+            _orig_nc = b.new_context
+            async def _nc(*a, **k):
+                c = await _orig_nc(*a, **k); await c.route(_re.compile(r'https://(cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net|unpkg\.com)/.*'), _cdn); return c
+            b.new_context = _nc
+        for fn, args in [(t_types_and_roundtrip, ()), (t_rshutter, ()), (t_slow_diag, ()), (t_item_keypick, ()), (t_item_dropdown, ()), (t_idle_no_snapshot_loop, ()), (t_app_icons, ()), (t_old_misguessed, ()), (t_handrail_plan, ()), (t_handrail_template, ()), (t_note_pdf_import, ()), (t_supply_item_change, ()), (t_syria_wording, ()), (t_branch_switch_ref, ()), (t_quote_options, ()), (t_glass_partition, ()), (t_dup_quote_new_client, ()), (t_glass_on_sketch, ()), (t_hr_print_total, ()), (t_row_insert_below, ()), (t_items_manager_audit, ()), (t_print_hides_toasts, ()), (t_plan_any_item, ()), (t_wd_header_toggle, ()), (t_shower_mount, ()), (t_design_partial_ref, ()), (t_handrail_draw, (False,)), (t_handrail_draw, (True,)), (t_edit_panel, (False,)), (t_edit_panel, (True,)), (t_catalog, ()), (t_drive_proxy, ()),
                          (t_share_pdf, ()), (t_deck3d, ()), (t_acct_partners, ()), (t_share_pick, ()), (t_cad_import, ()), (t_quotes_server, ()), (t_company, ()), (t_fx_bar, ()), (t_acct_ai, ()), (t_acct_en, ()), (t_acct_review, ()), (t_dash_en, ()), (t_auth_headers, ()), (t_payroll_auto, ()), (t_warranty_template, ()), (t_hr3d_toolbar, ()), (t_print_titles, ()), (t_dash_accountant, ()), (t_quote_status, ()), (t_tickets, ()), (t_sliding_ids, ()), (t_view_version, ()), (t_shower_wall, ()), (t_camera_quad, ()), (t_house3d, ()), (t_room3d_scenes, ()), (t_room_open_seg, ()), (t_room_giy3d, ()), (t_house3d_items, ()), (t_louver_roof, ()), (t_merge_rows, ()), (t_subtotals, ()), (t_guillotine, ()), (t_real3d, ()), (t_real3d_pergola, ()), (t_pergola_posts, ()), (t_hr_sizes_steppers, ()), (t_survey, ()), (t_cutplan, ()), (t_install_checklist, ()), (t_techcat, ()), (t_curtain_wall, ()), (t_catalog_manage, ()), (t_techcat_video_edit, ()), (t_drafts_back, ()), (t_back_button, ()), (t_design_new_item_confirm, ()), (t_mobile_delete_item, ()), (t_refresh_restore, ()), (t_items_sync, ()), (t_dash_items_mgr, ()), (t_activity_log, ()), (t_proc_products, ()), (t_proc_bars, ()), (t_collections, ()), (t_acct_statement_wa, ()), (t_acct_syp_invoice, ()), (t_owner_stale_session, ()), (t_new_device_login, ()), (t_agent_key, ()), (t_signout, ()), (t_dash_seed_load, ()), (t_users_columns, ()), (t_save_speed, ()), (t_fast_save, ()), (t_fast_save_real_pdf, ()), (t_wa_quote_draft, ()), (t_wa_pdf, ()), (t_price_sync, ()), (t_kitchen, ()), (t_kitchen_smart, ()), (t_kitchen_quote, ()), (t_offline_app, ()), (t_offline_acct, ()), (t_sufiya_site, (tmp,))]:
             if only and fn.__name__ not in only: continue
             await fn(p, b, port, *args)

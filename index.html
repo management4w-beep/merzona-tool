@@ -169,7 +169,7 @@
   // ===== فحص تلقائي لآخر نسخة منشورة (يحل مشكلة "المتصفح عم يعرض نسخة قديمة مخزنة") =====
   // 🔔 لازم تتحدث CURRENT_VERSION هون كل مرة يصير فيها تعديل جديد على هاد الملف، بنفس الوقت يلي
   // بينحدث فيه رقم النسخة تبع "index" جوا ملف version.json (لازم يترفع مع كل تحديث كمان).
-  var CURRENT_VERSION = '2026-12-25.1';
+  var CURRENT_VERSION = '2026-12-27.1';
   window.__mzVersion = CURRENT_VERSION;
   // 🆕 2026-09-25: باغ خطير لقيناه بطلب حمدي "لما بفتح تصميم من الداشبورد بيفتحلي عرض السعر، ولا تغيير
   // بيضبط الموضوع" - السبب الحقيقي: فحص "آخر نسخة منشورة" تحت (checkForUpdate) بيصير أحيانًا (خصوصًا
@@ -3035,7 +3035,7 @@ function specRowExistsAny(containerId, enText, arText){
    - جملة النظام: "مقاطع الألمنيوم" بدل "المقاطع العازلة للحرارة" (إلا إذا كل البنود GXI).
    البنود بالقائمة نفسها ما بتتغيّر - التعديل بس على نص عرض السعر، وإذا رجع العرض للإمارات بيرجع النص الأصلي. */
 const mzIsGxi = (...t) => t.some(x => /\bGXI\b/i.test(String(x || '')));
-function mzSyBrand(t, ar){ t = String(t || ''); return ar ? t.replace(/غارديان/g, 'سعودي') : t.replace(/\bGuardian\b/gi, 'Saudi'); }
+function mzSyBrand(t, ar){ t = String(t || ''); return ar ? t.replace(/[غج]ارديان/g, 'سعودي') : t.replace(/\bGuardian\b/gi, 'Saudi'); } // 2026-12-27: كمان «جارديان» (بالجيم)
 function mzSyNoThermal(t, ar){
   t = String(t || '');
   if(ar) t = t.replace(/\s+و?حراري(?=[\s،,.)]|$)/g, '').replace(/\s+(ال)?عازل(ة)?(\s+للحرارة)?(?=[\s،,.)]|$)/g, '');
@@ -3422,7 +3422,11 @@ async function autoTranslateRow(el){
   try{
     const resp = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${langpair}`);
     const data = await resp.json();
-    const translated = data && data.responseData && data.responseData.translatedText;
+    let translated = data && data.responseData && data.responseData.translatedText;
+    // 🐞 2026-12-27: لما تخلص حصة الترجمة المجانية، الخدمة بترجّع رسالة تحذير مكان الترجمة ("MYMEMORY WARNING...")
+    // وكانت تنكتب جوا الخانة المقابلة (بالمواصفات والبنود). هلق أي جواب مش ترجمة حقيقية بينهمل والخانة بتضل متل ما هي.
+    if(data && data.responseStatus && Number(data.responseStatus) !== 200) translated = '';
+    if(translated && /MYMEMORY WARNING|USED ALL AVAILABLE FREE TRANSLATIONS|QUERY LENGTH LIMIT|INVALID LANGUAGE PAIR|mymemory\.translated\.net/i.test(translated)) translated = '';
     // 🛠️ 2026-10-10 (بلاغ حمدي): الترجمة كانت تنكتب بس لو الخانة المقابلة فاضية، فتعديل النص بعد أول
     // ترجمة ما كان ينعكس إلا إذا حذفت المقابل. هلق: إذا المقابل فاضي، أو لسا هو بالظبط نص ترجمة تلقائية
     // قديمة (ما لمسه المستخدم يدويًا) منحدّثه. وإذا المستخدم كتب/عدّل المقابل بإيده منتركه متل ما هو.
@@ -9122,6 +9126,9 @@ async function mzDriveUploadPhase(c){
 // 🧾 تجهيز الـPDF من الصفحة (نفس الكود القديم بالحرف - بس صار بفنكشن لحاله ومنرجّع منه الملف ومكان صندوق التوقيع)
 async function mzRenderQuotationPdf(refSafe){
     let signBoxRectMm = null;
+    // 🛠️ 2026-12-27: مكتبة الالتقاط بتقرا قيمة الخانة من الـattribute - عرض انفتح من المسودات (القيم انحطّت بالكود) كان يطلع
+    // بالـPDF بترويسة فاضية (Client company name / M-Q-260 / تاريخ قديم). منخبز القيم الحالية قبل الالتقاط (متل حفظ درايف).
+    try{ document.querySelectorAll('.page input').forEach(el => { if(el.type !== 'checkbox' && el.type !== 'radio' && el.getAttribute('value') !== el.value) el.setAttribute('value', el.value); }); }catch(e){}
     // نسخة PDF من صفحة عرض السعر - نفعّل شكل الطباعة النضيف ونستنى تحميل الخطوط قبل الالتقاط
     const wasMobileMode = document.body.classList.contains('mode-mobile');
     document.body.classList.remove('mode-mobile'); // نفرض شكل سطح المكتب وقت الالتقاط بس، حتى لو كنت عالموبايل، عشان الصفحة تلتقط بعرضها الكامل مش عرض شاشة الموبايل الضيق
@@ -14373,6 +14380,117 @@ function toggleFrostedOverlay(itemId){
   renderGallery();
 }
 
+/* 🎚️ 2026-12-27 أباجور كهربائي فوق الشباك/الباب (حمدي: "بدي اياك تدرس كيف شكل الاباجور وتصميمه... بدي اياك تضيفه 3D وسكتش.
+   هو كهربائي، بينزل وبيطلع... البوكس الداخلي مع ابعاده وكيف بيفتح وبيسكر. السكتش لازم يبين انه في شباك وكمان في اباجور").
+   الشكل: بوكس مقطعه مربع فوق الفتحة، جواته ماسورة لف ثمانية Ø60 فيها موتور أنبوبي (كهربائي). الشفرات (مدار 5 سم) بتنلف على
+   الماسورة لما يطلع، وبتنزل من شق تحت البوكس بين سكتين جانبيات (دلائل) لحتى تسكّر الفتحة، وبآخرها شفرة تحتانية أتقل.
+   حجم البوكس تلقائي من قطر لفّة الشفرات (طول اللفة = ارتفاع الفتحة + زيادة) وبينعدّل باليد.
+   التخزين: it.rshutter = { on, boxMm (0 = تلقائي), pos (0 = مفتوح لفوق ... 1 = مسكّر) } */
+const RS_SLAT_MM = 50, RS_SLAT_T = 9, RS_TUBE_MM = 60, RS_RAIL_W = 25, RS_RAIL_D = 22, RS_BOXES = [137, 150, 165, 180, 205, 250, 300];
+function rsEligible(it){ return !!it && !isHandrail(it) && !isMirror(it) && !isPergola(it) && !isDeck(it) && !isKitchen(it) && !isRoom(it) && !isGableRoof(it) && !isGuillotine(it) && !isShowerDoor(it) && !rsIsShutterRow(it); }
+function rsOn(it){ return rsEligible(it) && !!(it.rshutter && it.rshutter.on); }
+// قطر لفّة الشفرات (مم) لطول ملفوف معيّن: مساحة المقطع = π/4·(D² − d²) = سماكة الشفرة × الطول
+function rsRollDia(rolledMm){ return Math.sqrt(RS_TUBE_MM * RS_TUBE_MM + 4 * RS_SLAT_T * Math.max(0, rolledMm) / Math.PI); }
+function rsCurtainLen(it){ return (+it.height || 0) + 150; } // الفتحة + زيادة اللف جوّا البوكس
+function rsAutoBox(it){ const need = rsRollDia(rsCurtainLen(it)) + 15; return RS_BOXES.find(b => b >= need) || Math.ceil(need / 10) * 10; }
+function rsBox(it){ const b = +(it.rshutter && it.rshutter.boxMm); return b > 0 ? b : rsAutoBox(it); }
+function rsPos(it){ const p = +(it.rshutter && it.rshutter.pos); return isFinite(p) ? Math.min(1, Math.max(0, p)) : 0; }
+function toggleRollerShutter(itemId){
+  const it = items.find(i=>i.id===itemId); if(!rsEligible(it)) return;
+  pushHistory();
+  if(!it.rshutter) it.rshutter = { on: true, boxMm: 0, pos: 0.5 }; else it.rshutter.on = !it.rshutter.on;
+  renderGallery();
+}
+function rsMove(itemId, pos){
+  const it = items.find(i=>i.id===itemId); if(!rsOn(it)) return;
+  pushHistory(); it.rshutter.pos = Math.min(1, Math.max(0, pos)); renderGallery();
+}
+function rsEditBox(itemId){
+  const it = items.find(i=>i.id===itemId); if(!rsOn(it)) return;
+  const auto = rsAutoBox(it);
+  const v = prompt('مقاس البوكس (ملم) - تلقائي حسب الارتفاع: ' + auto + ' ملم\nاكتب 0 لترجع للتلقائي', String(rsBox(it)));
+  if(v == null) return; const n = Math.round(+String(v).replace(/[^\d.]/g, ''));
+  if(!(n >= 0) || (n > 0 && n < 100) || n > 600){ alert('مقاس البوكس لازم يكون بين 100 و600 ملم (أو 0 للتلقائي)'); return; }
+  pushHistory(); it.rshutter.boxMm = n; renderGallery();
+}
+// المساحة يلي بتنزاد فوق وعاليسار لما يكون في أباجور (عالشاشة والطباعة)
+// سطر الأباجور نفسه بجدول عرض السعر (بند "Roller Shutter"/أباجور): إذا الأباجور مرسوم عالشبابيك/الأبواب، ما منطبعو بالسكتش
+// كشباك لحالو (كان يطلع شباك فاضي بمقاس الأباجور ويلخبط الزبون) - الأباجور باين على فتحاته.
+function rsIsShutterRow(it){
+  if(!it) return false; const re = /roller\s*shutter|أباجور|اباجور/i;
+  if(re.test(String(it.label || ''))) return true;
+  if(!it.sourceRowUid) return false;
+  const tr = document.querySelector('#qty-rows tr[data-row-uid="' + it.sourceRowUid + '"]'); if(!tr) return false;
+  const inp = tr.querySelector('.item-input'); return re.test(String((inp && inp.value) || tr.dataset.itemName || ''));
+}
+function rsHideShutterRows(){ return items.some(rsOn); }
+function rsPrintLabel(it){ const b = rsBox(it); return `أباجور كهربائي بموتور · شفرة ${RS_SLAT_MM / 10} سم · بوكس ${b}×${b} ملم / Electric roller shutter · 5 cm slat · box ${b}×${b} mm`; }
+function rsExtra(it, scale){ if(!rsOn(it)) return { top: 0, left: 0 }; const b = rsBox(it) * scale; return { top: b + 40, left: RS_RAIL_W * scale + b + 48 }; }
+// الرسمة: البوكس فوق والسكك بالجنبين والشفرات نازلة حسب وضعها + مقطع البوكس من جنب (كيف بيلف) - print: ألوان الطباعة بلا أزرار
+function rollerShutterSVG(it, drawW, drawH, scale, print){
+  if(!rsOn(it)) return '';
+  const box = rsBox(it), bpx = box * scale, rw = Math.max(2.5, RS_RAIL_W * scale), pos = rsPos(it);
+  const ink = print ? '#1a1a2e' : 'var(--wd-ink)', acc = print ? '#A15C1E' : 'var(--wd-amber)';
+  const alu = '#C9CED4', alu2 = '#B4BAC2';
+  const x0 = -rw, x1 = drawW + rw, yb = -bpx;
+  let g = '';
+  // السكك (الدلائل) بالجنبين
+  g += `<rect x="${x0}" y="0" width="${rw}" height="${drawH}" fill="${alu}" stroke="${ink}" stroke-width="1"/>`;
+  g += `<rect x="${drawW}" y="0" width="${rw}" height="${drawH}" fill="${alu}" stroke="${ink}" stroke-width="1"/>`;
+  // الشفرات النازلة (من تحت البوكس لحد وضعها)
+  const ch = drawH * pos;
+  if(ch > 0.5){
+    g += `<rect x="0" y="0" width="${drawW}" height="${ch}" fill="${alu2}" fill-opacity="${print ? 0.55 : 0.6}" stroke="none"/>`;
+    const step = Math.max(3, RS_SLAT_MM * scale);
+    for(let y = step; y < ch - 1; y += step) g += `<line x1="0" y1="${y.toFixed(1)}" x2="${drawW}" y2="${y.toFixed(1)}" stroke="${ink}" stroke-width="0.7" opacity="0.55"/>`;
+    g += `<rect x="0" y="${Math.max(0, ch - Math.max(2.5, 14 * scale))}" width="${drawW}" height="${Math.max(2.5, 14 * scale)}" fill="#8E959E" stroke="${ink}" stroke-width="0.8"/>`;
+  }
+  // البوكس (واجهة)
+  g += `<rect x="${x0}" y="${yb}" width="${x1 - x0}" height="${bpx}" rx="${Math.min(4, bpx / 6)}" fill="${alu}" stroke="${ink}" stroke-width="1.6"/>`;
+  g += `<line x1="${x0 + 2}" y1="${yb + bpx * 0.5}" x2="${x1 - 2}" y2="${yb + bpx * 0.5}" stroke="${ink}" stroke-width="0.6" opacity="0.35"/>`;
+  // غطا الموتور (جهة اليمين) ⚡
+  const mw = Math.min(bpx * 0.9, 26), mx = x1 - mw - 3;
+  g += `<rect x="${mx}" y="${yb + bpx * 0.2}" width="${mw}" height="${bpx * 0.6}" rx="3" fill="#ffffff" fill-opacity="0.75" stroke="${ink}" stroke-width="0.8"/>`;
+  g += `<text x="${mx + mw / 2}" y="${yb + bpx * 0.5 + 4}" font-size="${Math.max(9, Math.min(13, bpx * 0.45))}" text-anchor="middle" fill="${ink}">⚡</text>`;
+  // ملصق + مقاس البوكس
+  const lbl = `أباجور كهربائي بموتور · شفرة ${RS_SLAT_MM / 10} سم · بوكس ${box}×${box} ملم` + (print ? '' : ' ✎');
+  // الكتابة لازم تضل جوا البوكس (عالطباعة الرسمة أصغر): منصغّر الخط، وإذا لسا أعرض منضغطها على عرض البوكس
+  const avail = Math.max(20, (x1 - x0) - mw - 14), lx = x0 + 6 + avail / 2;
+  let fs = Math.min(12, Math.max(6, bpx * 0.62)); const est = lbl.length * fs * 0.6;
+  if(est > avail) fs = Math.max(6, Math.min(fs, avail / (lbl.length * 0.6)));
+  const fit = lbl.length * fs * 0.6 > avail ? ` textLength="${avail.toFixed(1)}" lengthAdjust="spacingAndGlyphs"` : '';
+  const ltxt = `<text x="${lx.toFixed(1)}" y="${(yb + bpx / 2 + fs * 0.35).toFixed(1)}" font-size="${fs.toFixed(1)}" font-weight="700" text-anchor="middle" fill="${print ? ink : '#1a1a2e'}"${fit}>${lbl}</text>`;
+  // عالطباعة الكتابة بتنكتب تحت الرسمة بخط مقروء (rsPrintLabel) - جوا البوكس بتطلع زغيرة كتير
+  if(!print) g += `<g style="cursor:pointer;" onclick="event.stopPropagation();rsEditBox(${it.id})">${ltxt}</g>`;
+  // مقاس البوكس عاليسار (بالارتفاع)
+  const dx = x0 - 8;
+  g += `<line x1="${dx}" y1="${yb}" x2="${dx}" y2="0" stroke="${acc}" stroke-width="1"/><line x1="${dx - 4}" y1="${yb}" x2="${dx + 4}" y2="${yb}" stroke="${acc}" stroke-width="1"/><line x1="${dx - 4}" y1="0" x2="${dx + 4}" y2="0" stroke="${acc}" stroke-width="1"/>`;
+  g += `<text x="${dx - 5}" y="${yb + bpx / 2 + 4}" font-size="11" font-weight="700" text-anchor="end" fill="${acc}" font-family="var(--wd-font-mono, monospace)">${box}</text>`;
+  // مقطع البوكس من جنب: الماسورة + الموتور + لفّة الشفرات + الشق اللي بتنزل منو الشفرات لعند السكة
+  const sx = x0 - 44 - bpx - 16, sy = yb, c = bpx / 2;
+  const rolled = rsCurtainLen(it) - (+it.height || 0) * pos;
+  const rr = Math.min(c - 2, rsRollDia(rolled) * scale / 2), rt = Math.max(2, RS_TUBE_MM * scale / 2);
+  const gx = sx + bpx - Math.max(3, 12 * scale) - 2; // خط نزول الشفرات (قدّام، جهة الشارع)
+  g += `<g>
+    <rect x="${sx}" y="${sy}" width="${bpx}" height="${bpx}" fill="#ffffff" fill-opacity="${print ? 1 : 0.85}" stroke="${ink}" stroke-width="1.4"/>
+    <circle cx="${sx + c}" cy="${sy + c}" r="${rr.toFixed(1)}" fill="${alu2}" stroke="${ink}" stroke-width="0.8"/>
+    <circle cx="${sx + c}" cy="${sy + c}" r="${rt.toFixed(1)}" fill="#ffffff" stroke="${ink}" stroke-width="1"/>
+    <text x="${sx + c}" y="${sy + c + 3}" font-size="${Math.max(7, Math.min(10, rt))}" text-anchor="middle" fill="${ink}">M</text>
+    <line x1="${(sx + c + rr).toFixed(1)}" y1="${sy + c}" x2="${gx.toFixed(1)}" y2="${sy + bpx}" stroke="${ink}" stroke-width="1.6"/>
+    <line x1="${gx.toFixed(1)}" y1="${sy + bpx}" x2="${gx.toFixed(1)}" y2="${sy + bpx + 18}" stroke="${ink}" stroke-width="1.6"/>
+    <path d="M ${gx + 8} ${sy + bpx + 4} l 4 -6 l 4 6 M ${gx + 8} ${sy + bpx + 14} l 4 6 l 4 -6" fill="none" stroke="${acc}" stroke-width="1.3"/>
+    <text x="${sx + c}" y="${sy - 6}" font-size="10" text-anchor="middle" fill="${acc}" font-weight="700">مقطع البوكس</text>
+    <text x="${sx + c}" y="${sy + bpx + 30}" font-size="9" text-anchor="middle" fill="${ink}">ماسورة Ø${RS_TUBE_MM} + موتور</text>
+  </g>`;
+  // أزرار طلوع/نزول (عالشاشة بس)
+  if(!print){
+    const bx = x1 + 46, by = yb; // بعد خط مقاس الارتفاع
+    const btn = (y, t, p, on) => `<g style="cursor:pointer;" onclick="event.stopPropagation();rsMove(${it.id},${p})"><rect x="${bx}" y="${y}" width="22" height="18" rx="4" fill="${on ? 'var(--wd-amber)' : 'var(--wd-bg-deep)'}" stroke="var(--wd-amber)"/><text x="${bx + 11}" y="${y + 13}" font-size="11" text-anchor="middle" fill="${on ? 'var(--wd-bg-deep)' : 'var(--wd-amber)'}">${t}</text></g>`;
+    g += btn(by, '▲', 0, pos <= 0.001) + btn(by + 20, '◆', 0.5, Math.abs(pos - 0.5) < 0.001) + btn(by + 40, '▼', 1, pos >= 0.999);
+  }
+  return `<g class="rshutter">${g}</g>`;
+}
+
 // 🆕 2026-09-26: طلب حمدي - "بعد ما اخلص من رسمة المسقط، خليني أعمل rotate إلها" - بدل ما يضطر يرجع
 // يفتح أداة الرسم بملء الشاشة بس لتدوير الشكل كامل، زر صغير مباشرة فوق كرت الغرفة بالمعرض (بنفس
 // المكان يلي حدده بالسكرين شوت - جنب زر "🌫️ مضبب") بيدوّر المسقط 90° بكل ضغطة. هاد دوران "عرض" بس -
@@ -14804,7 +14922,7 @@ window.mzEditGlassNote = mzEditGlassNote; window.__mzPrintHtml = (o) => {
   try{ return buildPrintSheetHTML(o || {}); } finally { paperSize = sv.paperSize; orientation = sv.orientation; }
 };
 window.__mzSketchOrient = () => orientation;
-window.__mzSketchCount = () => items.filter(it => !it.isCameraTemp && !isRoom(it) && !isGableRoof(it)).length; // 📤 لزر أرسل للزبون (السكتش)
+window.__mzSketchCount = () => { const rsHide = rsHideShutterRows(); return items.filter(it => !it.isCameraTemp && !isRoom(it) && !isGableRoof(it) && !(rsHide && rsIsShutterRow(it))).length; }; // 📤 لزر أرسل للزبون (السكتش)
 window.gpToggle = gpToggle; window.gpSetVal = gpSetVal; window.gpApplySplit = gpApplySplit; window.gpCutList = gpCutList; window.__gpSel = () => getSelected(); window.__gpNet = (it) => computeNetMap(it);
 function computeNetMap(it){
   if(isGlassPartition(it)) return computeNetMapPartition(it);
@@ -22726,10 +22844,11 @@ function buildItemSVG(it){
   const leftSidePx = hasLeft ? it.showerLeftWidth*scale : 0;
   const rightSidePx = hasRight ? it.showerRightWidth*scale : 0;
   const mullionGap = 3;
-  const padTop = 58 + archHpx, padBottom = (isDoorLike(it) ? 26 : 14) + ((hasLeft||hasRight) ? 30 : 0) + (isShowerDoor(it) ? 24 : 0);
+  const rsX = rsExtra(it, scale); // 🎚️ أباجور: البوكس فوق ومقطعه عاليسار
+  const padTop = 58 + archHpx + rsX.top, padBottom = (isDoorLike(it) ? 26 : 14) + ((hasLeft||hasRight) ? 30 : 0) + (isShowerDoor(it) ? 24 : 0);
   const padSideBase = 62;
-  const leftPad = padSideBase + (hasLeft ? leftSidePx+mullionGap : 0);
-  const rightPad = padSideBase + (hasRight ? rightSidePx+mullionGap : 0);
+  const leftPad = padSideBase + (hasLeft ? leftSidePx+mullionGap : 0) + rsX.left;
+  const rightPad = padSideBase + (hasRight ? rightSidePx+mullionGap : 0) + (rsX.left ? 30 : 0);
   const totalW = drawW + leftPad + rightPad;
   const totalH = drawH + padTop + padBottom;
   const isDoor = isDoorLike(it);
@@ -22772,7 +22891,7 @@ function buildItemSVG(it){
     doorExtras += `<line x1="-8" y1="${drawH+11}" x2="${drawW+8}" y2="${drawH+11}" stroke="var(--wd-ink)" stroke-width="1" opacity="0.5"/>`;
   }
 
-  const dimY = -8 - archHpx - 18;
+  const dimY = -8 - archHpx - 18 - rsX.top;
   let dim = `
     <line x1="0" y1="${dimY}" x2="${drawW}" y2="${dimY}" stroke="var(--wd-amber)" stroke-width="1"/>
     <line x1="0" y1="${dimY-4}" x2="0" y2="${dimY+4}" stroke="var(--wd-amber)" stroke-width="1"/>
@@ -22860,6 +22979,7 @@ function buildItemSVG(it){
     ${out.borders.join('')}
     ${frame}
     ${doorExtras}
+    ${rollerShutterSVG(it, drawW, drawH, scale, false)}
     ${out.dims.join('')}
     ${out.dragHandles.join('')}
     ${out.splitBtns.join('')}
@@ -23368,6 +23488,10 @@ function mzItemGlassSpec(it){
     const rows = Array.from(document.querySelectorAll('#specs-rows .bi-row'));
     const r = rows.find(row => (row.dataset.linkedItem || '').split('|').some(n => mzItemKey(n) === key));
     if(r){ const en = (r.querySelector('textarea:not(.ar)') || {}).value || '', ar = (r.querySelector('textarea.ar') || {}).value || ''; if(en.trim() || ar.trim()) return { en: mzShortSpec(en), ar: mzShortSpec(ar, true) }; }
+    // 🛠️ 2026-12-27: عرض فيه مواصفة زجاج وحدة بس (مربوطة ببند تاني أو لأ) = زجاج كل البنود بالعرض - السكتش لازم يطابقها
+    // (كان ياخد زجاج البند الافتراضي من مدير البنود، فيطلع بالسكتش زجاج غير يلي مكتوب بعرض السعر)
+    const free = rows.filter(row => (((row.querySelector('textarea:not(.ar)') || {}).value || '') + ((row.querySelector('textarea.ar') || {}).value || '')).trim());
+    if(free.length === 1){ const en = (free[0].querySelector('textarea:not(.ar)') || {}).value || '', ar = (free[0].querySelector('textarea.ar') || {}).value || ''; return { en: mzShortSpec(en), ar: mzShortSpec(ar, true) }; }
   }catch(e){}
   try{
     let c = (typeof ITEMS !== 'undefined' ? ITEMS : []).find(x => mzItemKey(x.en) === key);
@@ -23651,6 +23775,9 @@ function buildPrintSVGCore(it, pageItemCount){
   let K = isFoldingType(it) ? 0.4 : 0.3;
   if(W*K > targetDrawW) K = targetDrawW/W;
   if(H*K > targetDrawH) K = Math.min(K, targetDrawH/H);
+  // 🎚️ أباجور: البوكس فوق (بياخد من نفس الارتفاع) ومقطعه عاليسار (بياخد من نفس العرض)
+  // (مقطع البوكس بينرسم بالهامش اليسار الموجود أصلاً - ما منصغّر الرسمة عشانه، بس البوكس بياخد من الارتفاع)
+  if(rsOn(it)){ const bx = rsBox(it); K = Math.min(K, Math.max(10, targetDrawH - 40)/(H + bx)); }
   const sliding = isSlidingType(it);
   {
     const probeFrame = sliding ? Math.max(3, (it.frameThickness ?? DEFAULT_FRAME_THICKNESS)*K) : Math.max(3, (it.profileThickness||50)*K);
@@ -23663,8 +23790,10 @@ function buildPrintSVGCore(it, pageItemCount){
   const drawW = W*K, drawH = H*K;
   const frameOuterPx = sliding ? Math.max(3, (it.frameThickness ?? DEFAULT_FRAME_THICKNESS)*K) : Math.max(3, (it.profileThickness||50)*K);
   const archHpx = it.archTop ? Math.max(frameOuterPx*1.5, it.archHeight*K) : 0;
-  const padTop = estPadTopBase + archHpx, padSide = estPadSide, padBottom = estPadBottom;
-  const totalW = drawW + padSide*2, totalH = drawH + padTop + padBottom;
+  const rsX = rsExtra(it, K);
+  if(rsOn(it)){ const bp = rsBox(it) * K, rw = Math.max(2.5, RS_RAIL_W * K); rsX.left = Math.max(0, rw + 60 + bp + Math.max(0, 50 - bp / 2) + 4 - estPadSide); }
+  const padTop = estPadTopBase + archHpx + rsX.top, padSide = estPadSide, padBottom = estPadBottom;
+  const totalW = drawW + padSide*2 + rsX.left, totalH = drawH + padTop + padBottom;
 
   const out = { cells:[], symbols:[], dims:[], bars:[], leafGeoms:[] };
   const netMap = computeNetMap(it);
@@ -23709,7 +23838,7 @@ function buildPrintSVGCore(it, pageItemCount){
   }
 
   // ---- dimension chains: net (clear, inside-to-inside) close to the drawing, overall total further out ----
-  const chainYtop = -archHpx - 14;
+  const chainYtop = -archHpx - 14 - rsX.top;
   const totalYtop = chainYtop - 34;
   const widthChain = buildDimensionChain(out.leafGeoms, netMap, 'x');
   let dim = renderDimChain(widthChain, 'x', chainYtop, '#A15C1E');
@@ -23731,7 +23860,7 @@ function buildPrintSVGCore(it, pageItemCount){
 
   const frostLinesPrint = it.frostedOverlay ? frostedOverlayLines(drawW, drawH, '#2b6f93', getLouverRects(out.leafGeoms)) : '';
   const frostLabelPrint = it.frostedOverlay ? frostedOverlayLabel(drawW, drawH, '#2b6f93') : '';
-  return `<svg viewBox="${-padSide} ${-padTop} ${totalW} ${totalH}" width="${totalW}" height="${totalH}" xmlns="http://www.w3.org/2000/svg">
+  return `<svg viewBox="${-padSide - rsX.left} ${-padTop} ${totalW} ${totalH}" width="${totalW}" height="${totalH}" xmlns="http://www.w3.org/2000/svg">
     ${dim}
     ${archPiece}
     ${out.cells.join('')}
@@ -23747,6 +23876,7 @@ function buildPrintSVGCore(it, pageItemCount){
       <rect x="-20.3" y="-20.3" width="${drawW+40.6}" height="${drawH+40.6}" fill="none" stroke="#000000" stroke-width="3"/>
       <path d="M -2.3 -2.3 H ${drawW+2.3} V ${drawH+2.3} H -2.3 Z M 0 0 H ${drawW} V ${drawH} H 0 Z" fill="#ffffff" fill-rule="evenodd"/>
     ` : ''}
+    ${rollerShutterSVG(it, drawW, drawH, K, true)}
     ${out.dims.join('')}
     ${frostLabelPrint}
   </svg>`;
@@ -23763,7 +23893,8 @@ function buildPrintSheetHTML(opts){
   </div>`;
   // بند مستبعد (mfgExcluded) بيُطبع عادي بالطباعة العادية (useMfgSizes=false) - بس بيُشال كليًا من
   // طباعة "مقاسات التصنيع" (useMfgSizes=true)، لأنو حمدي طلب صراحة إمكانية استبعاد بند ما بدو ياه فيها.
-  const rawPrintItems = items.filter(it => !it.isCameraTemp && !isRoom(it) && !isGableRoof(it) && (!useMfgSizes || !it.mfgExcluded));
+  const rsHide = !useMfgSizes && rsHideShutterRows();
+  const rawPrintItems = items.filter(it => !it.isCameraTemp && !isRoom(it) && !isGableRoof(it) && (!useMfgSizes || !it.mfgExcluded) && !(rsHide && rsIsShutterRow(it)));
   const printItems = !useMfgSizes ? rawPrintItems : rawPrintItems.map(it=>{
     if(isHandrail(it) || isMirror(it)) return it;
     const mfg = getMfgSizeMm(it);
@@ -23803,6 +23934,7 @@ function buildPrintSheetHTML(opts){
         <div class="print-item-caption">الرؤية لهذا ${typeWord} من الخارج / Outside View<br>
           <span class="cls">${cls.en} (${cls.ar})</span></div>
         ${mfgLine}
+        ${rsOn(it) ? `<div class="print-item-glass">🎚️ ${rsPrintLabel(it)}</div>` : ''}
         ${mzGlassLineHtml(it, true)}
         ${refLine}
       </div>`;
@@ -23970,6 +24102,7 @@ function renderGallery(){
     head.onclick = () => { if(window.mzEdIsSheet && mzEdIsSheet()) mzEditItem(it.id); else selectItem(it.id); };
     head.innerHTML = `<span class="name">${it.label}${it.refCode ? ` <span style="opacity:0.6;font-weight:400;">(${it.refCode})</span>` : ''}</span>
       ${(isHandrail(it) || isMirror(it) || isPergola(it) || isDeck(it) || isKitchen(it)) ? '' : `<button class="frost-toggle-btn${it.frostedOverlay?' active':''}" onclick="event.stopPropagation();toggleFrostedOverlay(${it.id})" title="تفعيل/إلغاء التضبيب على الشكل كامل">🌫️ مضبب</button>`}
+      ${rsEligible(it) ? `<button class="frost-toggle-btn${rsOn(it)?' active':''}" onclick="event.stopPropagation();toggleRollerShutter(${it.id})" title="أباجور كهربائي فوق الشباك/الباب (بوكس + سكك + شفرات بتطلع وبتنزل بالموتور)">🎚️ أباجور</button>` : ''}
       <button class="frost-toggle-btn mz-card-del" onclick="event.stopPropagation();mzDeleteAsk(${it.id})" title="احذف هالبند من التصميم">🗑️ احذف</button>
       ${isRoom(it) ? `<button class="frost-toggle-btn" onclick="event.stopPropagation();rotateRoomPlan(${it.id})" title="دوّر المسقط 90° (بس شكل العرض - ما بيغيّر أي مقاس أو زاوية حقيقية)">🔄 دوّر المسقط</button>` : ''}
       ${isRoom(it) ? `<button class="frost-toggle-btn" onclick="event.stopPropagation();openRoomFloorPreviewFullscreen(${it.id})" title="كبّر المسقط لكامل الشاشة - مفيد لما تكون الزوايا مزنّرة على بعض وصعب تشوفها/تضغط عليها بالحجم الصغير">🔍 كبّر لكامل الشاشة</button>` : ''}
@@ -24518,7 +24651,7 @@ function mzFixMisguessedHandrail(it, rd){
 }
 
 // حقول إضافية (هاندريل / شاور / فورست / مراوح) كانت ما تنحفظ مع التصميم فترجع للقيم الافتراضية بعد إعادة البناء
-const SAVED_EXTRA_KEYS = ['giyPanels','giyDed','giyMods','giyModW','ceilingRow','ceilingRowUid','planForItemId','showerMount','showerClampFloor','showerClampWall','hrDimMode','hrFlatBackup','hrFlatSegs','hrPlan','hrGlassHeight','hrKind','hrMount','hrPanelCount','hrPanelWidth','hrSegments','hrStandoffPairs','hrTotalLength','showerLeftPanel','showerRightPanel','showerLeftWidth','showerRightWidth','showerTotalMode','showerGlassMm','showerWallL','showerWallR','showerWallGap','frostPattern','frostTopClearH','frostBottomClearH','exhaustFans','pgHeight','pgMount','pgPostsPerRow','pgPost','pgBeam','pgSlat','pgSlatGap','pgRoof','pgMaterial','pgPostStyle','pgDblGap','pgCornerF','pgCornerS','pgInfill','pgInfillGap','pgInfillCount','pgInfillDir','pgPostCustom','r3dColor','r3dGlass','r3dBg'];
+const SAVED_EXTRA_KEYS = ['rshutter','giyPanels','giyDed','giyMods','giyModW','ceilingRow','ceilingRowUid','planForItemId','showerMount','showerClampFloor','showerClampWall','hrDimMode','hrFlatBackup','hrFlatSegs','hrPlan','hrGlassHeight','hrKind','hrMount','hrPanelCount','hrPanelWidth','hrSegments','hrStandoffPairs','hrTotalLength','showerLeftPanel','showerRightPanel','showerLeftWidth','showerRightWidth','showerTotalMode','showerGlassMm','showerWallL','showerWallR','showerWallGap','frostPattern','frostTopClearH','frostBottomClearH','exhaustFans','pgHeight','pgMount','pgPostsPerRow','pgPost','pgBeam','pgSlat','pgSlatGap','pgRoof','pgMaterial','pgPostStyle','pgDblGap','pgCornerF','pgCornerS','pgInfill','pgInfillGap','pgInfillCount','pgInfillDir','pgPostCustom','r3dColor','r3dGlass','r3dBg'];
 function buildItemFromSavedDesign(design, uid, label){
   const _it = {
     id: nextId++,
@@ -25303,6 +25436,8 @@ window.crossMergeLeaves = crossMergeLeaves;
 window.getSlideNeighborInfo = getSlideNeighborInfo;
 window.getCycleForLeaf = getCycleForLeaf;
 window.toggleFrostedOverlay = toggleFrostedOverlay;
+window.toggleRollerShutter = toggleRollerShutter; window.rsMove = rsMove; window.rsEditBox = rsEditBox; // 🎚️ أباجور كهربائي (أزرار الكرت والرسمة)
+window.rsAutoBox = rsAutoBox; window.rsBox = rsBox; window.rsPos = rsPos; window.buildPrintSVGCore = buildPrintSVGCore;
 window.cycleLeaf = cycleLeaf;
 window.cycleArch = cycleArch;
 window.toggleArchMerge = toggleArchMerge;
@@ -26784,7 +26919,7 @@ function open3DPreview(){
   { const ov = document.getElementById('threeDOverlay'); if(ov && ov.parentElement !== document.body) document.body.appendChild(ov); }
   grid.innerHTML = '';
   // 🆕 2026-11-19 (حمدي: "فيه بيرغولا بس ما ظهرت عالثري دي"): البيرغولا صارت تبين (صورة واقعية، أو المسقط والواجهة إذا الجهاز ما بيدعم)
-  const visibleItems = items.filter(it => !it.isCameraTemp && !isRoom(it) && !isGableRoof(it));
+  const rsHide3 = rsHideShutterRows(); const visibleItems = items.filter(it => !it.isCameraTemp && !isRoom(it) && !isGableRoof(it) && !(rsHide3 && rsIsShutterRow(it)));
   if(!visibleItems.length){
     grid.innerHTML = '<p style="color:#666;font-family:var(--wd-font-ui);padding:20px;">ما في تصاميم بعد لعرضها.</p>';
   } else {
@@ -26803,7 +26938,8 @@ function open3DPreview(){
 /* ✨ 2026-11-18 (حمدي: "الثري دي ماعم يطلع مرندر واقعي... منقدر نوصل فيه بالتطوير لدرجة يصير حقيقي؟"):
    كل بطاقة شباك/باب بتنعرض صورة واقعية (WebGL - real3d.js) بدل الرسمة، مع زر "🔍 دوّر وشوف" (عارض تفاعلي + لون الألمنيوم
    ونوع الزجاج + تنزيل صورة). إذا الجهاز ما بيدعم أو صار أي خطأ ← بتضل الرسمة القديمة متل ما هي. */
-const MZ_R3D_HELPERS = { pgCalc, pgPostLayout, isDoorLike, isSlidingType, isShowerDoor, isHandrail, isMirror, isRoom, isPergola, isDeck, deckLayoutOf, isGableRoof, DEFAULT_FRAME_THICKNESS, DEFAULT_LEAF_THICKNESS };
+const MZ_R3D_HELPERS = { pgCalc, pgPostLayout, isDoorLike, isSlidingType, isShowerDoor, isHandrail, isMirror, isRoom, isPergola, isDeck, deckLayoutOf, isGableRoof, DEFAULT_FRAME_THICKNESS, DEFAULT_LEAF_THICKNESS,
+  rsOn, rsBox, rsPos, rsRollDia, rsCurtainLen, RS_RAIL_W, RS_RAIL_D, RS_SLAT_MM, RS_SLAT_T, RS_TUBE_MM }; // 🎚️ أباجور
 window.MZ_R3D_HELPERS = MZ_R3D_HELPERS; // للفحوصات
 let mzR3dPromise = null;
 function mzR3dLoad(){

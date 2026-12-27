@@ -597,7 +597,55 @@ function buildScene(it, opts, H){
   scene.add(new THREE.HemisphereLight(0xdfeaf5, 0x7a6f60, 0.22));
   // ضو من ورا (السما) حتى الزجاج يبين
   const back = new THREE.DirectionalLight(0xdbe8ff, 0.35); back.position.set(W/2, y1, -5); scene.add(back);
+  const rs = buildShutter(it, M, H, grp, W, y0, y1, Hh);
+  if(rs) return { scene, focus: new THREE.Vector3(W/2, y0 + (Hh + rs.box)/2, -setback), W: W + rs.rail*2, H: Hh + rs.box, mats: M, shutter: true };
   return { scene, focus: new THREE.Vector3(W/2, y0 + Hh/2, -setback), W, H: Hh, mats: M };
+}
+
+/* ---------- 🎚️ أباجور كهربائي (2026-12-27) ----------
+   حمدي: "بدي اياك تدرس كيف شكل الاباجور وتصميمه... هو كهربائي، بينزل وبيطلع... البوكس الداخلي مع ابعاده وكيف بيفتح وبيسكر".
+   بوكس مربع على الواجهة فوق الفتحة (نفس مقاس المصمم)، جواته ماسورة لف Ø60 مع موتور أنبوبي ولفّة الشفرات (قطرها حسب قديش ملفوف)،
+   سكتين بالجنبين، والشفرات (5 سم) نازلة لحد وضع الأباجور. "شوف جوّا البوكس" بيخلي وجه البوكس شفاف لتبين اللفة والموتور. */
+function buildShutter(it, M, H, grp, W, y0, y1, Hh){
+  if(!H || typeof H.rsOn !== 'function' || !H.rsOn(it)) return null;
+  const THREE = T();
+  const box = H.rsBox(it) / 1000, pos = H.rsPos(it), rail = H.RS_RAIL_W / 1000, railD = H.RS_RAIL_D / 1000, slat = H.RS_SLAT_MM / 1000, st = H.RS_SLAT_T / 1000;
+  const inside = !!it.__rsInside;
+  const alu = M.alu;
+  const shell = inside ? new THREE.MeshStandardMaterial({ color: alu.color.clone(), roughness: alu.roughness, metalness: alu.metalness, envMap: alu.envMap, transparent: true, opacity: 0.22, depthWrite: false }) : alu;
+  const add = (geo, mat, x, y, z)=>{ const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = !inside || mat === alu; m.receiveShadow = true; grp.add(m); return m; };
+  const x0 = -rail, x1 = W + rail, bw = x1 - x0, cx = W/2, by = y1 + box/2, bz = box/2;
+  const t = 0.0015; // سماكة صاج البوكس
+  // البوكس: وجه + سقف + أرضية (فيها شق) + طرفين
+  add(bevelBoxGeo(bw, box, t, 0.0007), shell, cx, by, box - t/2);
+  add(bevelBoxGeo(bw, t, box, 0.0007), shell, cx, y1 + box - t/2, bz);
+  add(new THREE.BoxGeometry(bw, t, box - 0.035), shell, cx, y1 + t/2, (box + 0.035)/2);
+  [x0 + t/2, x1 - t/2].forEach(x=> add(new THREE.BoxGeometry(t, box, box), x === x1 - t/2 && !inside ? alu : shell, x, by, bz));
+  // السكك (الدلائل) بالجنبين
+  [x0 + rail/2, W + rail/2].forEach(x=> add(bevelBoxGeo(rail, Hh, railD, 0.002), alu, x, y0 + Hh/2, railD/2));
+  // جوّا البوكس: ماسورة + موتور + لفّة الشفرات
+  const rolledMm = H.rsCurtainLen(it) - (+it.height || 0) * pos;
+  const rr = Math.min(box/2 - 0.004, H.rsRollDia(rolledMm) / 2000);
+  const cyl = (r, len, mat, x)=>{ const g = new THREE.CylinderGeometry(r, r, len, 28); g.rotateZ(Math.PI/2); return add(g, mat, x, by, bz); };
+  const rollMat = new THREE.MeshStandardMaterial({ color: alu.color.clone().multiplyScalar(0.85), roughness: 0.55, metalness: 0.4, envMap: alu.envMap });
+  cyl(rr, W - 0.01, rollMat, cx);
+  cyl(0.03, bw - 0.01, M.steel, cx);
+  cyl(0.0225, Math.min(0.55, W * 0.4), new THREE.MeshStandardMaterial({ color: 0x1f6fb2, roughness: 0.4, metalness: 0.3 }), x1 - Math.min(0.55, W * 0.4)/2 - 0.02);
+  // الشفرة من اللفة لعند السكة (من شق البوكس)
+  const zc = railD/2;
+  { const p0 = new THREE.Vector3(0, by - rr * 0.2, bz - rr), p1 = new THREE.Vector3(0, y1, zc); const len = p0.distanceTo(p1);
+    const m = add(new THREE.BoxGeometry(W, len, st), rollMat, cx, (p0.y + p1.y)/2, (p0.z + p1.z)/2); m.rotation.x = Math.atan2(p0.z - p1.z, p0.y - p1.y); }
+  // الشفرات النازلة
+  const down = Hh * pos;
+  if(down > 0.002){
+    const n = Math.max(1, Math.floor(down / slat));
+    const sg = bevelBoxGeo(W + rail * 0.9, slat - 0.0015, st, 0.003);
+    for(let i = 0; i < n; i++) add(sg, alu, cx, y1 - slat * (i + 0.5), zc);
+    const rest = down - n * slat;
+    if(rest > 0.003) add(bevelBoxGeo(W + rail * 0.9, rest, st, 0.0015), alu, cx, y1 - n * slat - rest/2, zc);
+    add(bevelBoxGeo(W + rail * 0.9, 0.016, st * 2, 0.003), M.gasket, cx, y1 - down + 0.008, zc);
+  }
+  return { box, rail };
 }
 
 /* ---------- ⛱️ البيرغولا (2026-11-19) ----------
@@ -812,6 +860,9 @@ function openViewer(it, H, onSave){
       ${isPg ? `<span style="margin-inline-start:10px">السقف:</span>${Object.keys(PG_ROOFS).map(k=> chip('roof', k, PG_ROOFS[k], (it.pgRoof || 'slats') === k)).join('')}` : ''}
       <span style="margin-inline-start:10px">الزجاج:</span>${Object.keys(GLASS).map(k=> chip('glass', k, GLASS[k].ar, opts.glass === k)).join('')}`}
       <span style="margin-inline-start:10px">الخلفية:</span>${chip('bg', 'facade', 'واجهة', opts.bg === 'facade')}${chip('bg', 'studio', 'استوديو', opts.bg === 'studio')}
+      ${(H.rsOn && H.rsOn(it)) ? `<span style="flex-basis:100%;height:0"></span><label style="display:flex;align-items:center;gap:6px">🎚️ الأباجور: فوق <input id="mzR3dRs" type="range" min="0" max="100" value="${Math.round((H.rsPos(it)) * 100)}" style="width:160px"> مسكّر</label>
+        <button id="mzR3dRsIn" style="font:inherit;font-size:13px;padding:6px 10px;border-radius:16px;cursor:pointer;border:1px solid #556;background:rgba(255,255,255,0.06);color:#fff;">👁️ شوف جوّا البوكس</button>
+        <span style="font-size:12px;color:#9ab;">بوكس ${H.rsBox(it)}×${H.rsBox(it)} ملم · ماسورة Ø${H.RS_TUBE_MM} مع موتور · شفرة ${H.RS_SLAT_MM / 10} سم</span>` : ''}
       ${slim ? `<span style="flex-basis:100%;height:0"></span><span>طريقة الفتح:</span>${chip('omode', 'left', slim.kind === 'tele' ? '⟵ الدرف ورا بعض لليسار' : '⟵ طي لليسار', slim.mode === 'left')}${chip('omode', 'right', slim.kind === 'tele' ? 'الدرف ورا بعض لليمين ⟶' : 'طي لليمين ⟶', slim.mode === 'right')}${chip('omode', 'center', '⟷ فتح من النص', slim.mode === 'center')}
         <label style="display:flex;align-items:center;gap:6px;margin-inline-start:10px">🚪 فتح <input id="mzR3dOpen" type="range" min="0" max="100" value="0" style="width:160px"></label>` : ''}
     </div>`;
@@ -859,6 +910,8 @@ function openViewer(it, H, onSave){
     rebuild(true);
   });
   { const rg = ov.querySelector('#mzR3dOpen'); if(rg) rg.addEventListener('input', ()=>{ it.__r3dOpen = (+rg.value || 0) / 100; rebuild(true); }); }
+  { const rg = ov.querySelector('#mzR3dRs'); if(rg) rg.addEventListener('input', ()=>{ it.rshutter.pos = (+rg.value || 0) / 100; try{ if(onSave) onSave(it); }catch(err){} rebuild(true); }); }
+  { const b = ov.querySelector('#mzR3dRsIn'); if(b) b.addEventListener('click', ()=>{ it.__rsInside = !it.__rsInside; b.style.background = it.__rsInside ? '#00B8D4' : 'rgba(255,255,255,0.06)'; rebuild(true); }); }
   if(isDk){
     const xb = ov.querySelector('#mzR3dDeckX');
     xb.addEventListener('click', ()=>{ if(!info || !info.deck) return; const m = info.deck.toggle(); xb.textContent = m === 'explode' ? '🧩 جمّع (قطعة قطعة)' : '🧩 تفكيك وتجميع'; });
@@ -876,7 +929,7 @@ function openViewer(it, H, onSave){
     a.download = (String(it.label || 'design').replace(/[\\/:*?"<>|]+/g, '_')) + ' - 3D.png'; document.body.appendChild(a); a.click(); a.remove();
   });
   ov.querySelector('#mzR3dClose').addEventListener('click', closeViewer);
-  VW = { ov, info: ()=> info, cam: ()=> ({ cam, controls, render(){ dirty = true; } }), stop(){ try{ delete it.__r3dOpen; }catch(e){} cancelAnimationFrame(raf); window.removeEventListener('resize', onResize); if(controls) controls.dispose(); if(info) disposeScene(info.scene); } };
+  VW = { ov, info: ()=> info, cam: ()=> ({ cam, controls, render(){ dirty = true; } }), stop(){ try{ delete it.__r3dOpen; delete it.__rsInside; }catch(e){} cancelAnimationFrame(raf); window.removeEventListener('resize', onResize); if(controls) controls.dispose(); if(info) disposeScene(info.scene); } };
   return true;
 }
 function closeViewer(){
