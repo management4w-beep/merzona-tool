@@ -897,6 +897,52 @@ async def t_guillotine(p, b, port):
     await ctx.close()
 
 
+async def t_slim_sketch(p, b, port):
+    """🪟 2026-12-27 (حمدي: السحاب بالسكتش "كتير عراض وأسود" + التلسكوبيك "يا دوب 1.5 سنتي والباقي كله زجاج"):
+    سكتش الزبون A4 = بندين بالصفحة (مش 4)، الخطوط بتصغر مع الرسمة، والتلسكوبيك إطار وضلفة 15 ملم"""
+    print('• 🪟 سكتش الزبون A4 + التلسكوبيك النحيل')
+    ctx = await new_ctx(p, b); pg = await ctx.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)[:200]))
+    pg.on('dialog', lambda d: asyncio.ensure_future(d.accept()))
+    await open_tool(pg, port, [[3950, 2400, 'Telescopic Door Sliding System'], [4255, 2247, "Aluminum's Sliding Door X 500 S"], [1700, 1200, "Aluminum's Sliding Window X 500 S"], [911, 2191, 'Aluminum Door']])
+    await pg.evaluate("openDesignerFromToolbar()"); await pg.wait_for_timeout(1200)
+    # بنود الاختبار مش بالكتالوج: منعطيها الاسم والنوع متل البنود الحقيقية (باب سحّاب)
+    await pg.evaluate("""(function(){ var its = WD.__t.items().filter(function(i){return !i.isCameraTemp}); var names = ['Telescopic Door Sliding System', "Aluminum's Sliding Door X 500 S", "Aluminum's Sliding Window X 500 S"];
+      [0,1,2].forEach(function(k){ selectItem(its[k].id); setShape(k === 2 ? 'slidingWindow' : 'slidingDoor'); its[k].label = names[k];
+        if(its[k].layout.kind === 'leaf') splitLeaf(its[k].id, its[k].layout.id, 'row'); }); })()""")
+    await pg.wait_for_timeout(300)
+    r = await pg.evaluate("""(function(){ var its = WD.__t.items().filter(function(i){return !i.isCameraTemp});
+      var t = its.find(function(i){ return /Telescopic/.test(i.label); }), s = its.find(function(i){ return /Sliding Door X 500/.test(i.label); });
+      var nm = computeNetMap(t), leaves = Object.keys(nm).map(function(k){ return nm[k]; });
+      return { tSl: isSlidingType(t), slim: isSlimSliding(t), sSlim: isSlimSliding(s), ft: mzFrameT(t), lt: mzLeafT(t), sft: mzFrameT(s), slt: mzLeafT(s), n: leaves.length,
+        w: leaves.map(function(l){ return Math.round(l.w); }), h: leaves.map(function(l){ return Math.round(l.h); }) }; })()""")
+    n = r['n'] or 1
+    check(r['tSl'] and r['slim'] and not r['sSlim'] and r['ft'] == 15 and r['lt'] == 15 and r['sft'] == 48.2 and r['slt'] == 80, 'التلسكوبيك 15 ملم إطار وضلفة، والسحاب العادي على حالو ' + str(r))
+    check(all(abs(w - ((3950 - 30) / n - 30)) <= 1 for w in r['w']) and all(h == 2340 for h in r['h']), 'زجاج التلسكوبيك محسوب على 15 ملم ' + str(r))
+    # سماكة يدوية بتضل متل ما هي
+    man = await pg.evaluate("""(function(){ var t = WD.__t.items().find(function(i){ return /Telescopic/.test(i.label); }); var o = [t.frameThickness, t.leafThickness];
+      t.frameThickness = 20; var v = mzFrameT(t); t.frameThickness = o[0]; return v; })()""")
+    check(man == 20, 'سماكة التلسكوبيك اليدوية ما بتتغيّر ' + str(man))
+    land = await pg.evaluate("""(function(){ var d = document.createElement('div'); d.innerHTML = window.__mzPrintHtml({orient:'landscape'});
+      var pages = Array.from(d.querySelectorAll('.print-page')).map(function(p){ return p.querySelectorAll('.print-item').length; });
+      var maxDiv = 0; d.querySelectorAll('.print-item svg line').forEach(function(l){ if(l.getAttribute('stroke') === '#000000') maxDiv = Math.max(maxDiv, +l.getAttribute('stroke-width') || 0); });
+      return { pages: pages, maxDiv: maxDiv }; })()""")
+    port_ = await pg.evaluate("""(function(){ var d = document.createElement('div'); d.innerHTML = window.__mzPrintHtml({orient:'portrait'});
+      return Array.from(d.querySelectorAll('.print-page')).map(function(p){ return p.querySelectorAll('.print-item').length; }); })()""")
+    check(land['pages'] == [2, 2] and port_ == [1, 2, 1], 'سكتش الزبون A4: بندين بالصفحة (العمودي: بند واحد بصفحة الترويسة) ' + str(land) + str(port_))
+    check(0 < land['maxDiv'] <= 12, 'خط الفاصل الأسود ما بيكبر عن العادي ' + str(land))
+    # الطباعة العادية (A3) ما تغيّرت بعد سكتش الزبون: 4 بالصفحة
+    a3 = await pg.evaluate("""(function(){ var d = document.createElement('div'); d.innerHTML = window.__mzPrintHtml({}); return Array.from(d.querySelectorAll('.print-page')).map(function(p){ return p.querySelectorAll('.print-item').length; }); })()""")
+    check(a3 == [4], 'الطباعة العادية (A3) ضلت 4 بالصفحة ' + str(a3))
+    # التلسكوبيك: الفاصل بسماكة عادية (مش ×3) وما في خط ضلفة داخلي
+    tdiv = await pg.evaluate("""(function(){ var t = WD.__t.items().find(function(i){ return /Telescopic/.test(i.label); }), s = WD.__t.items().find(function(i){ return /Sliding Door X 500/.test(i.label); });
+      function mx(it){ var d = document.createElement('div'); d.innerHTML = buildPrintSVGCore(it, 1); var m = 0, pb = 0; d.querySelectorAll('line').forEach(function(l){ if(l.getAttribute('stroke') === '#000000') m = Math.max(m, +l.getAttribute('stroke-width') || 0); });
+        d.querySelectorAll('rect').forEach(function(r){ if(r.getAttribute('stroke') === '#2b6f93' && r.getAttribute('opacity') === '0.6') pb++; }); return [m, pb]; }
+      return [mx(t), mx(s)]; })()""")
+    check(tdiv[1][0] < 12, 'خط الفاصل الأسود بالباب العريض (4255) بيصغر مع الرسمة - ما عاد 12px ثابت ' + str(tdiv))
+    check(tdiv[0][0] > 0 and tdiv[1][0] >= tdiv[0][0] * 2.5 and tdiv[0][1] == 0 and tdiv[1][1] > 0, 'التلسكوبيك: فاصل رفيع وبلا خط ضلفة، والسحاب العادي على حالو ' + str(tdiv))
+    check(not errs, 'بلا أخطاء ' + str(errs))
+    await ctx.close()
+
 async def t_rshutter(p, b, port):
     """🎚️ أباجور كهربائي (2026-12-27): بالرسمة (بوكس + سكك + شفرات + مقطع البوكس) وبالطباعة وبالثري دي الواقعي، وبينحفظ مع البند.
     + تصليح الترجمة: رسالة "MYMEMORY WARNING" ما بتنكتب بالخانات + «جارديان» بعرض سوريا بتصير «سعودي»"""
@@ -6324,7 +6370,7 @@ async def main():
             async def _nc(*a, **k):
                 c = await _orig_nc(*a, **k); await c.route(_re.compile(r'https://(cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net|unpkg\.com)/.*'), _cdn); return c
             b.new_context = _nc
-        for fn, args in [(t_types_and_roundtrip, ()), (t_rshutter, ()), (t_slow_diag, ()), (t_item_keypick, ()), (t_item_dropdown, ()), (t_idle_no_snapshot_loop, ()), (t_app_icons, ()), (t_old_misguessed, ()), (t_handrail_plan, ()), (t_handrail_template, ()), (t_note_pdf_import, ()), (t_supply_item_change, ()), (t_syria_wording, ()), (t_branch_switch_ref, ()), (t_quote_options, ()), (t_glass_partition, ()), (t_dup_quote_new_client, ()), (t_glass_on_sketch, ()), (t_hr_print_total, ()), (t_row_insert_below, ()), (t_items_manager_audit, ()), (t_print_hides_toasts, ()), (t_plan_any_item, ()), (t_wd_header_toggle, ()), (t_shower_mount, ()), (t_design_partial_ref, ()), (t_handrail_draw, (False,)), (t_handrail_draw, (True,)), (t_edit_panel, (False,)), (t_edit_panel, (True,)), (t_catalog, ()), (t_drive_proxy, ()),
+        for fn, args in [(t_types_and_roundtrip, ()), (t_rshutter, ()), (t_slim_sketch, ()), (t_slow_diag, ()), (t_item_keypick, ()), (t_item_dropdown, ()), (t_idle_no_snapshot_loop, ()), (t_app_icons, ()), (t_old_misguessed, ()), (t_handrail_plan, ()), (t_handrail_template, ()), (t_note_pdf_import, ()), (t_supply_item_change, ()), (t_syria_wording, ()), (t_branch_switch_ref, ()), (t_quote_options, ()), (t_glass_partition, ()), (t_dup_quote_new_client, ()), (t_glass_on_sketch, ()), (t_hr_print_total, ()), (t_row_insert_below, ()), (t_items_manager_audit, ()), (t_print_hides_toasts, ()), (t_plan_any_item, ()), (t_wd_header_toggle, ()), (t_shower_mount, ()), (t_design_partial_ref, ()), (t_handrail_draw, (False,)), (t_handrail_draw, (True,)), (t_edit_panel, (False,)), (t_edit_panel, (True,)), (t_catalog, ()), (t_drive_proxy, ()),
                          (t_share_pdf, ()), (t_deck3d, ()), (t_acct_partners, ()), (t_share_pick, ()), (t_cad_import, ()), (t_quotes_server, ()), (t_company, ()), (t_fx_bar, ()), (t_acct_ai, ()), (t_acct_en, ()), (t_acct_review, ()), (t_dash_en, ()), (t_auth_headers, ()), (t_payroll_auto, ()), (t_warranty_template, ()), (t_hr3d_toolbar, ()), (t_print_titles, ()), (t_dash_accountant, ()), (t_quote_status, ()), (t_tickets, ()), (t_sliding_ids, ()), (t_view_version, ()), (t_shower_wall, ()), (t_camera_quad, ()), (t_house3d, ()), (t_room3d_scenes, ()), (t_room_open_seg, ()), (t_room_giy3d, ()), (t_house3d_items, ()), (t_louver_roof, ()), (t_merge_rows, ()), (t_subtotals, ()), (t_guillotine, ()), (t_real3d, ()), (t_real3d_pergola, ()), (t_pergola_posts, ()), (t_hr_sizes_steppers, ()), (t_survey, ()), (t_cutplan, ()), (t_install_checklist, ()), (t_techcat, ()), (t_curtain_wall, ()), (t_catalog_manage, ()), (t_techcat_video_edit, ()), (t_drafts_back, ()), (t_back_button, ()), (t_design_new_item_confirm, ()), (t_mobile_delete_item, ()), (t_refresh_restore, ()), (t_items_sync, ()), (t_dash_items_mgr, ()), (t_activity_log, ()), (t_proc_products, ()), (t_proc_bars, ()), (t_collections, ()), (t_acct_statement_wa, ()), (t_acct_syp_invoice, ()), (t_owner_stale_session, ()), (t_new_device_login, ()), (t_agent_key, ()), (t_signout, ()), (t_dash_seed_load, ()), (t_users_columns, ()), (t_save_speed, ()), (t_fast_save, ()), (t_fast_save_real_pdf, ()), (t_wa_quote_draft, ()), (t_wa_pdf, ()), (t_price_sync, ()), (t_kitchen, ()), (t_kitchen_smart, ()), (t_kitchen_quote, ()), (t_offline_app, ()), (t_offline_acct, ()), (t_sufiya_site, (tmp,))]:
             if only and fn.__name__ not in only: continue
             await fn(p, b, port, *args)
