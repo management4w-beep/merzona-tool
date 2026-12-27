@@ -14,12 +14,16 @@ button,select,input{font:inherit;color:inherit}
 input,select{font-size:16px;border:1px solid var(--line);border-radius:7px;padding:6px 8px;min-height:40px;background:#fff}
 input[type=number]{direction:ltr;text-align:center;width:100%}
 button{cursor:pointer}
-button:focus-visible,input:focus-visible,select:focus-visible,label:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+button:focus-visible,input:focus-visible,select:focus-visible,.file:focus-within{outline:2px solid var(--accent);outline-offset:2px}
 button:disabled{opacity:.42;cursor:default}
 [hidden]{display:none!important}
 header{background:var(--ink);color:#fff;display:flex;align-items:center;gap:8px 14px;padding:calc(8px + env(safe-area-inset-top)) 14px 8px;z-index:6}
 header h1{font-size:16px;margin:0;font-weight:700;white-space:nowrap}
-#pname{color:#c4d0d8;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+#who{flex:1;min-width:0;display:flex;align-items:center;gap:4px 14px}
+#pname{color:#c4d0d8;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#sst{font-size:13px;white-space:nowrap;color:#9fe0b4;margin-inline-start:auto}
+#sst.w{color:#c4d0d8}#sst.b{color:#ffc27a}
+header #save{background:#0b6ea8;border-color:#0b6ea8;font-weight:700}
 header button{color:#fff;background:none;border:1px solid rgba(255,255,255,.35);border-radius:8px;padding:5px 12px;min-height:38px;white-space:nowrap}
 #main{flex:1;min-height:0;display:flex;position:relative}
 #stage{position:relative;flex:1;touch-action:none}
@@ -62,8 +66,12 @@ footer>*{flex:none}
 .step button{width:44px;height:44px;border:1px solid var(--line);border-radius:8px;background:#fff;font-size:20px}
 .row{display:flex;flex-wrap:wrap;gap:7px;margin:8px 0}
 #elev{display:block;width:100%;background:var(--soft);border-radius:8px;margin:6px 0;user-select:none;-webkit-user-select:none}
-#elev .c{cursor:pointer}
 #elev .d{cursor:pointer}
+#eH>*{fill:transparent;cursor:pointer}
+#eH .bar{cursor:ns-resize;touch-action:none}
+#eH .bar.v{cursor:ew-resize}
+#sheet.big{width:min(760px,64vw)}
+.b.ic{display:inline-flex;align-items:center;gap:8px}
 .warn{background:#fdf3e3;border:1px solid #ecd3a5;border-radius:8px;padding:8px 11px;margin:8px 0;font-size:14px}
 .ok{background:#eaf5ee;border:1px solid #bddcc8;border-radius:8px;padding:8px 11px;margin:8px 0;font-size:14px}
 .list{list-style:none;margin:0;padding:0}
@@ -85,19 +93,27 @@ footer>*{flex:none}
 #bar{height:8px;border-radius:4px;background:var(--soft);overflow:hidden}
 #bar i{display:block;height:100%;width:0;background:var(--accent)}
 #ov{position:fixed;inset:0;z-index:20;background:rgba(12,20,26,.93);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px}
-#ov img{max-width:100%;max-height:76vh;border-radius:6px}
+#ov img,#ov video{max-width:100%;max-height:74vh;border-radius:6px;background:#000}
+#ovP{width:min(420px,90%);text-align:center}
+#ovP div{height:10px;border-radius:5px;background:rgba(255,255,255,.2);overflow:hidden}
+#ovP i{display:block;height:100%;width:0;background:#3aa0dd}
 #ask{position:fixed;inset:0;z-index:21;background:rgba(12,20,26,.55);display:grid;place-items:center;padding:16px}
 #ask>div{background:#fff;border-radius:12px;padding:18px;max-width:440px;width:100%}
 #ask p{margin:0 0 14px;white-space:pre-line}
 @media(max-width:760px){
+header{flex-wrap:wrap}
+header h1{display:none}
+header button{flex:1;padding:5px 6px}
+#who{order:9;flex:1 0 100%}
 #main{flex-direction:column}
-#sheet{width:auto;border-right:0;border-top:1px solid var(--line);height:52%;box-shadow:0 -6px 20px rgba(16,35,45,.12)}
+#sheet,#sheet.big{width:auto;border-right:0;border-top:1px solid var(--line);height:52%;box-shadow:0 -6px 20px rgba(16,35,45,.12)}
+#sheet.big{height:84%}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
-<header><h1>مبنى الزبون</h1><span id="pname"></span><button id="undo" disabled>تراجع</button><button id="proj">المشروع</button><button id="back" hidden>رجوع</button></header>
+<header><h1>مبنى الزبون</h1><div id="who"><span id="pname"></span><span id="sst" role="status"></span></div><button id="undo" disabled>تراجع</button><button id="proj">المشروع</button><button id="save" hidden>حفظ</button><button id="back" hidden>رجوع</button></header>
 <div id="main">
   <div id="stage">
     <div id="views" class="float" hidden></div>
@@ -118,14 +134,14 @@ footer>*{flex:none}
 <footer id="foot" hidden>
   <button class="b" id="bList">الفتحات</button><button class="b" id="bMerge">دمج</button><button class="b" id="bNew">فتحة جديدة</button><button class="b" id="bAll">ركّب الكل</button>
   <button class="b" id="bNum" aria-pressed="true">الأرقام</button><button class="b" id="bOrig" aria-pressed="false">قبل</button>
-  <label class="open">فتح الدرف<input type="range" id="rOpen" min="0" max="100" value="0"></label><button class="b" id="bShot">صورة</button>
+  <label class="open">فتح الدرف<input type="range" id="rOpen" min="0" max="100" value="0"></label><button class="b" id="bShot">صورة</button><button class="b" id="bVid">فيديو</button>
 </footer>
-<div id="ov" hidden><img alt="صورة المبنى"><div class="row"><button class="b p" id="ovSave">حفظ الصورة</button><button class="b" id="ovX" style="color:var(--ink)">إغلاق</button></div><p id="ovHint" style="margin:0">اضغط مطولاً على الصورة لحفظها أو إرسالها</p></div>
+<div id="ov" hidden><img alt="صورة المبنى"><video controls loop muted playsinline hidden></video><div id="ovP" hidden><p></p><div><i></i></div></div><div class="row"><button class="b p" id="ovSave">حفظ الصورة</button><button class="b" id="ovSend" style="color:var(--ink)" hidden>أرسله</button><button class="b" id="ovX" style="color:var(--ink)">إغلاق</button></div><p id="ovHint" style="margin:0">اضغط مطولاً على الصورة لحفظها أو إرسالها</p></div>
 <div id="ask" hidden><div role="dialog" aria-modal="true"><p id="askT"></p><div class="row"><button class="b p" id="askY"></button><button class="b" id="askN">إلغاء</button></div></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-<script src="building-core.js"></script>
-<script src="building3d.js"></script>
-<script src="building-ui.js"></script>
+<script src="building-core.js?v=2026-12-27.3"></script>
+<script src="building3d.js?v=2026-12-27.3"></script>
+<script src="building-ui.js?v=2026-12-27.3"></script>
 </body>
 </html>

@@ -169,7 +169,7 @@
   // ===== فحص تلقائي لآخر نسخة منشورة (يحل مشكلة "المتصفح عم يعرض نسخة قديمة مخزنة") =====
   // 🔔 لازم تتحدث CURRENT_VERSION هون كل مرة يصير فيها تعديل جديد على هاد الملف، بنفس الوقت يلي
   // بينحدث فيه رقم النسخة تبع "index" جوا ملف version.json (لازم يترفع مع كل تحديث كمان).
-  var CURRENT_VERSION = '2026-12-27.2';
+  var CURRENT_VERSION = '2026-12-27.3';
   window.__mzVersion = CURRENT_VERSION;
   // 🆕 2026-09-25: باغ خطير لقيناه بطلب حمدي "لما بفتح تصميم من الداشبورد بيفتحلي عرض السعر، ولا تغيير
   // بيضبط الموضوع" - السبب الحقيقي: فحص "آخر نسخة منشورة" تحت (checkForUpdate) بيصير أحيانًا (خصوصًا
@@ -2269,7 +2269,7 @@
     </table>
     <div id="mzOptSummary"></div>
     </div>
-    <div class="add-btn-wrap"><button class="small" onclick="addQtyRow()">+ Add row</button> <button class="small" id="building3dBtn" onclick="mzBuildingOpen()" title="افتح ملف الثري دي تبع مبنى الزبون (FBX / GLB / OBJ) وركّب عليه النوافذ والكرتن وول وادمج الفتحات">🏢 مبنى الزبون 3D</button> <button class="small" id="house3dBtn" onclick="mzHouseOpen()" title="صمم بيت أو غرفة أو مجلس زجاج بالـ3D وحوّله لبنود بجدول الكميات">🏠 صمم بيتك</button> <button class="small" id="cadImportBtn" onclick="mzCadOpen()" title="اقرا الشبابيك والأبواب ومقاساتها وعددها من مخطط أوتوكاد (DXF)">📐 من مخطط أوتوكاد</button> <button class="small" id="mzGrpBtn" onclick="mzGrpOpenDialog()" title="اختار بنود (مثلاً كل بنود الغرفة) وادمجها تحت اسم واحد بمجموعها - بالطباعة والـPDF بيبين السطر المدموج بس">🧩 دمج بنود تحت اسم واحد</button></div>
+    <div class="add-btn-wrap"><button class="small" onclick="addQtyRow()">+ Add row</button> <button class="small" id="building3dBtn" dir="rtl" onclick="mzBuildingOpen()" title="افتح ملف الثري دي تبع مبنى الزبون (FBX / GLB / OBJ)، ركّب عليه النوافذ والكرتن وول وقسّمها، ادمج الفتحات والزوايا والبرندة، عدّل الجدران، وصوّر فيديو حول المبنى">🏢 مبنى الزبون 3D</button> <button class="small" id="house3dBtn" onclick="mzHouseOpen()" title="صمم بيت أو غرفة أو مجلس زجاج بالـ3D وحوّله لبنود بجدول الكميات">🏠 صمم بيتك</button> <button class="small" id="cadImportBtn" onclick="mzCadOpen()" title="اقرا الشبابيك والأبواب ومقاساتها وعددها من مخطط أوتوكاد (DXF)">📐 من مخطط أوتوكاد</button> <button class="small" id="mzGrpBtn" onclick="mzGrpOpenDialog()" title="اختار بنود (مثلاً كل بنود الغرفة) وادمجها تحت اسم واحد بمجموعها - بالطباعة والـPDF بيبين السطر المدموج بس">🧩 دمج بنود تحت اسم واحد</button></div>
   </div>
 
   <!-- PAYMENT -->
@@ -7252,6 +7252,10 @@ async function mzBuildingFolder(ref){
   const token = await getGoogleAccessToken(true); if(!token) throw new Error('ما في وصول لجوجل درايف - سجّل دخول أول.');
   return { token, id: await findRefFolderIdIfExists(ref, getBranchFromRef(ref), token) };
 }
+async function mzBuildingStamp(ref, f){ // وقت آخر حفظ لملف المبنى بمجلد العرض
+  const q = encodeURIComponent(`name = '${mzBuildingFile(ref)}' and '${f.id}' in parents and trashed = false`), r = await fetchWithTimeout(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,modifiedTime)`, { headers: { Authorization: 'Bearer ' + f.token } }, 20000), d = await r.json();
+  return (d.files && d.files[0] && d.files[0].modifiedTime) || null;
+}
 const mzBuildingHost = {
   ref: mzBuildingRef,
   name: () => (document.getElementById('m-project')?.value || document.getElementById('m-client')?.value || '').trim(),
@@ -7275,16 +7279,18 @@ const mzBuildingHost = {
     const r = window.mzBuildingApplyDesigns(map);
     return 'التصاميم التي وصلت لعرض السعر: ' + r.done + (added ? '، منها بنود جديدة: ' + added + ' (راجع سعرها)' : '') + '.' + (r.skipped ? ' بنود لم يتغيّر تصميمها لأن نوعها خاص (مثل باب الزجاج بدون إطار والهاندريل): ' + r.skipped + '.' : '') + ' احفظ العرض حتى تثبت.';
   },
-  async save(blob){
+  async save(blob, force){
     const ref = mzBuildingRef(); if(!ref) throw new Error('لازم يكون لعرض السعر رقم مرجعي.');
     const f = await mzBuildingFolder(ref); if(!f.id) throw new Error('احفظ عرض السعر على درايف أول مرة، وبعدها احفظ المبنى.');
-    await uploadOrUpdateFileInDriveFolder(mzBuildingFile(ref), 'application/octet-stream', blob, f.id, f.token);
+    // نسخة انحفظت من جهاز تاني بعد ما فتحنا: ما منكتب فوقها إلا إذا وافق الموظف (force)
+    if(!force){ const t = await mzBuildingStamp(ref, f); if(t && t !== this.seen) throw new Error('newer'); }
+    await uploadOrUpdateFileInDriveFolder(mzBuildingFile(ref), 'application/octet-stream', blob, f.id, f.token); this.seen = await mzBuildingStamp(ref, f);
   },
   async load(){
     const ref = mzBuildingRef(); if(!ref) return null; const f = await mzBuildingFolder(ref); if(!f.id) return null;
-    const x = await findExactFileInFolder(mzBuildingFile(ref), f.id, f.token); if(!x) return null;
+    const x = await findExactFileInFolder(mzBuildingFile(ref), f.id, f.token); if(!x) return null; const seen = await mzBuildingStamp(ref, f);
     const r = await fetchWithTimeout('https://www.googleapis.com/drive/v3/files/' + x.id + '?alt=media', { headers: { Authorization: 'Bearer ' + f.token } }, 120000); if(!r.ok) throw new Error('ما قدرت نزّل المبنى من درايف.');
-    return await r.arrayBuffer();
+    const b = await r.arrayBuffer(); this.seen = seen; return b;
   },
   close(){ const w = document.getElementById('mzBuildingWrap'); if(w) w.remove(); }
 };
@@ -7292,7 +7298,7 @@ window.mzBuildingHost = mzBuildingHost;
 function mzBuildingOpen(){
   if(document.getElementById('mzBuildingWrap')) return;
   const w = document.createElement('div'); w.id = 'mzBuildingWrap'; w.className = 'no-print'; w.style.cssText = 'position:fixed;inset:0;z-index:100060;background:#dfe7ec';
-  const f = document.createElement('iframe'); f.id = 'mzBuildingFrame'; f.title = 'مبنى الزبون'; f.allow = 'fullscreen; clipboard-write'; f.style.cssText = 'width:100%;height:100%;border:0;display:block'; f.src = new URL('building.html?v=2026-12-27.2', document.baseURI).href; w.appendChild(f); document.body.appendChild(w);
+  const f = document.createElement('iframe'); f.id = 'mzBuildingFrame'; f.title = 'مبنى الزبون'; f.allow = 'fullscreen; clipboard-write'; f.style.cssText = 'width:100%;height:100%;border:0;display:block'; f.src = new URL('building.html?v=2026-12-27.3', document.baseURI).href; w.appendChild(f); document.body.appendChild(w);
 }
 window.mzBuildingOpen = mzBuildingOpen;
 async function shareQuotationToClient(){
