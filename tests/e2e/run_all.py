@@ -104,6 +104,14 @@ async def t_sliding_ids(p, b, port):
     await pg.evaluate("(function(){ var it = WD.__t.items()[0]; splitLeaf(it.id, it.layout.children[5].node.id, 'col'); })()"); await pg.wait_for_timeout(300)
     allIds = await pg.evaluate("(function(){ var out=[]; (function w(n){ out.push(n.id); if(n.kind==='split') n.children.forEach(function(c){ w(c.node); }); })(WD.__t.items()[0].layout); return out; })()")
     check(len(allIds) == len(set(allIds)), 'التقسيم الجديد بمعرّفات جديدة ' + str(allIds))
+    # 🛠️ 2026-12-29 حمدي: "لما عم بقسم الفتحة تبع السحاب ما عم بقدر حط تحت سحاب" ← الثابت الجديد فوق، والسحّاب بيضل تحت وبيتبدّل
+    sp = await pg.evaluate("""(function(){ var it = WD.__t.items()[0], c = it.layout.children[5].node; if(c.kind !== 'split') return null;
+      var top = c.children[0].node, bot = c.children[1].node; var cyc = getCycleForLeaf(it, bot.id), cycT = getCycleForLeaf(it, top.id);
+      return { dir: c.direction, top: top.type, bot: bot.type, cyc: cyc, cycT: cycT, botId: bot.id, itId: it.id }; })()""")
+    check(sp and sp['dir'] == 'col' and sp['top'] == 'plain' and sp['bot'] == tt[5] and 'slide_left' in sp['cyc'] and 'slide_left' in sp['cycT'], 'تقسيم درفة سحّاب فوق/تحت: الثابت فوق والسحّاب تحت، وكل قسم فيه يصير سحّاب ' + str(sp))
+    await pg.evaluate("(function(){ var it = WD.__t.items()[0]; var b = it.layout.children[4].node; splitLeaf(it.id, b.id, 'col'); var c = it.layout.children[4].node; var bot = c.children[1].node; bot.type = 'plain'; cycleLeaf(it.id, bot.id); })()"); await pg.wait_for_timeout(300)
+    tb = await pg.evaluate("(function(){ var c = WD.__t.items()[0].layout.children[4].node; return [c.children[0].node.type, c.children[1].node.type]; })()")
+    check(tb[0] == 'plain' and tb[1] in ('slide_left', 'slide_right'), 'جزء تحتاني ثابت بالكبسة بيصير سحّاب ' + str(tb))
     check(not errs, 'بلا أخطاء ' + str(errs[:2]))
     await ctx.close()
 

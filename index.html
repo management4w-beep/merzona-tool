@@ -14275,7 +14275,8 @@ function splitLeaf(itemId, nodeId, direction){
     node.direction = direction;
     delete node.type;
     // بالفولدينغ، تقسيم فوق/تحت (col) بالذات: الجزء الجديد (ثابت) لازم يطلع فوق، والدرفة الأصلية تضل تحت - هيك متوقع المستخدم إنه القسم الجديد يضاف "فوق" الباب
-    if(it.shapeType === 'foldingDoor' && direction === 'col'){
+    // وكمان بالسحّاب (حمدي: "بالأبواب السحاب أحياناً بحط فوق ثابت، فلازم تحت يضل سحاب"): الثابت الجديد فوق، والدرفة الأصلية تحت
+    if((it.shapeType === 'foldingDoor' || isSlidingType(it)) && direction === 'col'){
       node.children = [ {frac:50, node: leaf(newLeafType)}, {frac:50, node: leaf(originalType)} ];
     } else {
       node.children = [ {frac:50, node: leaf(originalType)}, {frac:50, node: leaf(newLeafType)} ];
@@ -14396,10 +14397,13 @@ function crossMergeLeaves(itemId, leafAId, leafBId){
 function getSlideNeighborInfo(it, leafId){
   const path = findLeafPath(it.layout, leafId);
   if(!path || !path.length) return { hasLeft:false, hasRight:false };
-  const last = path[path.length-1];
-  const parent = last.node, idx = last.idx;
-  if(parent.direction !== 'row') return { hasLeft:false, hasRight:false };
-  return { hasLeft: idx > 0, hasRight: idx < parent.children.length-1 };
+  // 🛠️ 2026-12-29 (حمدي: "لما عم بقسم الفتحة تبع السحاب ما عم بقدر حط تحت سحاب، عم تضل بس ثابتة"): كانت الدرفة لازم تكون
+  // ولد مباشر لتقسيم جنب بعض، فإذا قسمت عمود فوق/تحت ما عاد في سحّاب للجزء التحتاني. هلق منطلع لأقرب تقسيم جنب بعض (row) فوقها.
+  for(let i = path.length - 1; i >= 0; i--){
+    const parent = path[i].node, idx = path[i].idx;
+    if(parent.direction === 'row') return { hasLeft: idx > 0, hasRight: idx < parent.children.length-1 };
+  }
+  return { hasLeft:false, hasRight:false };
 }
 
 function isTransomAboveFolding(it, leafId){
